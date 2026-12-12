@@ -100,6 +100,8 @@ add_library(podclass_core STATIC
     src/jobs/job_pool.cpp
     src/services/lesson_service.cpp
     src/services/library_service.cpp
+    src/services/longform_planner.cpp
+    src/services/longform_validator.cpp
     src/services/answer_prompt.cpp
     src/services/tutor_service.cpp
     src/services/tutor_json.cpp
@@ -192,6 +194,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/podcast_engine_test.cpp
         tests/unit/episode_test.cpp
         tests/unit/library_test.cpp
+        tests/unit/longform_planner_test.cpp
         tests/unit/podcast_routes_test.cpp
         tests/unit/podcast_render_test.cpp
         tests/unit/podcast_repository_test.cpp

@@ -6,6 +6,7 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 
 ### Phase 9 — Long-Form Listening & Library (in progress)
 
+- Task 2: long-form planner: outline of 2-12 parts (3-10 min each) from the notes, validated, one repair call, length within 50% of the target (flagged beyond 20%). 496 unit tests.
 - Task 1: `DELETE /lessons/{id}` and `/podcasts/{id}` remove rows, tutor answers and audio files; shared files (same hash) are kept while another item uses them. 482 unit tests.
 
 ### Phase 8 — Podcast Studio (complete, two criteria partly proven)

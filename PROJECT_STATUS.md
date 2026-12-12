@@ -9,8 +9,8 @@ Live milestone tracker for **PodClass**. Updated at the end of every task.
 | Field | Value |
 | :--- | :--- |
 | **Current phase** | Phase 9 — Long-Form Listening & Library *(in progress)* |
-| **Last completed task** | Phase 9, Task 1 — safe deletion of lessons and podcasts ([notes](docs/learning/phase-9-task-1.md)) |
-| **Next task** | Phase 9, Task 2 — long-form planner (outline and chunking) |
+| **Last completed task** | Phase 9, Task 2 — long-form planner ([notes](docs/learning/phase-9-task-2.md)) |
+| **Next task** | Phase 9, Task 3 — long-form session service (generate part n+1 while part n plays) |
 | **Open gates** | G1–G8 in [docs/PHASE_0_REVIEW.md](docs/PHASE_0_REVIEW.md#6-open-gates-carried-forward) |
 
 ---
