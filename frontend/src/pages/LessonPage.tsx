@@ -1,7 +1,9 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, type ApiClient } from "../api/client";
 import type { LessonStatus, Segment } from "../api/types";
 import type { Connection } from "../lesson/lessonState";
+import { OfflineButton } from "../offline/OfflineControls";
+import type { OfflineLibrary } from "../offline/offlineLibrary";
 import { useLesson, type EventSourceFactory } from "../lesson/useLesson";
 import { PlayerBar, formatTime } from "../player/PlayerBar";
 import { usePlaybackMemory } from "../player/usePlaybackMemory";
@@ -90,10 +92,13 @@ export interface LessonPageProps {
   recorder?: RecorderDeps;
   /** What the browser remembers (recent lessons, playback position). */
   store: LessonStore;
+  /** Lessons kept on this device. Without it the page works as before. */
+  offline?: OfflineLibrary;
 }
 
-export function LessonPage({ api, lessonId, onNew, createEventSource, createAudio, recorder, store }: LessonPageProps) {
-  const { lesson, connection, loadError, notFound } = useLesson(api, lessonId, createEventSource);
+export function LessonPage({ api, lessonId, onNew, createEventSource, createAudio, recorder, store, offline }: LessonPageProps) {
+  const savedCopy = useMemo(() => (offline ? (id: string) => offline.get(id) : undefined), [offline]);
+  const { lesson, connection, loadError, notFound, fromDevice } = useLesson(api, lessonId, createEventSource, savedCopy);
   const segments = lesson?.segments ?? NO_SEGMENTS;
   const { state: player, controller } = usePlayer(api, segments, lesson !== null && lesson.status !== "generating", createAudio);
   const { saved } = usePlaybackMemory(store, lessonId, lesson === null ? null : lesson.title, player);
@@ -198,6 +203,7 @@ export function LessonPage({ api, lessonId, onNew, createEventSource, createAudi
             {lesson.error.message}
           </p>
         )}
+        {offline && <OfflineButton api={api} offline={offline} lessonId={lessonId} completed={lesson.status === "completed"} fromDevice={fromDevice} />}
         <div className="row">
           {generating && (
             <button onClick={() => void stop()} disabled={stopping}>

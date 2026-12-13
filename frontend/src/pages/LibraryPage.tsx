@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import { ApiError, type ApiClient } from "../api/client";
 import type { ItemKind, LibraryItem } from "../api/types";
+import { SavedOnDevice } from "../offline/OfflineControls";
+import type { OfflineLibrary } from "../offline/offlineLibrary";
 import { formatTime } from "../player/PlayerBar";
 import { lessonHash, podcastHash, sessionHash } from "../router";
 
@@ -65,7 +67,7 @@ function ItemList({ items, onDelete, confirming, setConfirming }: {
   );
 }
 
-export function LibraryPage({ api, searchDelayMs = SEARCH_DELAY_MS }: { api: ApiClient; searchDelayMs?: number }) {
+export function LibraryPage({ api, offline, searchDelayMs = SEARCH_DELAY_MS }: { api: ApiClient; offline?: OfflineLibrary; searchDelayMs?: number }) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<ItemKind | "">("");
@@ -143,6 +145,8 @@ export function LibraryPage({ api, searchDelayMs = SEARCH_DELAY_MS }: { api: Api
           </p>
         )}
       </section>
+
+      {offline && <SavedOnDevice offline={offline} />}
 
       {showResume && (
         <section className="card" aria-label="Continue listening">

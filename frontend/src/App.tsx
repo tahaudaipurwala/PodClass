@@ -8,6 +8,7 @@ import { LibraryPage } from "./pages/LibraryPage";
 import { SessionPage, SessionStartPage } from "./pages/SessionPages";
 import { PodcastStudioPage } from "./pages/PodcastStudioPage";
 import { lessonHash, libraryHash, podcastHash, sessionHash, sessionsHash, studioHash, useRoute } from "./router";
+import { OfflineLibrary } from "./offline/offlineLibrary";
 import { PwaBar } from "./pwa/PwaBar";
 import { usePwa } from "./pwa/usePwa";
 import "./styles.css";
@@ -16,6 +17,7 @@ export function App() {
   const route = useRoute();
   const api = useMemo(() => createApiClient(), []);
   const store = useMemo(() => createStore(), []);
+  const offline = useMemo(() => new OfflineLibrary(), []);
   const pwa = usePwa();
   const goNew = () => {
     window.location.hash = "";
@@ -40,7 +42,7 @@ export function App() {
       <PwaBar pwa={pwa} />
       <main id="main" tabIndex={-1}>
         {route.page === "library" ? (
-          <LibraryPage api={api} />
+          <LibraryPage api={api} offline={offline} />
         ) : route.page === "sessions" ? (
           <SessionStartPage
             api={api}
@@ -61,7 +63,7 @@ export function App() {
           <PodcastPage key={route.id} api={api} podcastId={route.id} onGone={() => (window.location.hash = studioHash)} />
         ) : route.page === "lesson" ? (
           // key: a different lesson id starts from a clean state
-          <LessonPage key={route.id} api={api} store={store} lessonId={route.id} onNew={goNew} />
+          <LessonPage key={route.id} api={api} store={store} offline={offline} lessonId={route.id} onNew={goNew} />
         ) : (
           <InputPage
             api={api}

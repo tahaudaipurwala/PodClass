@@ -1,7 +1,8 @@
 /**
  * What the browser remembers (and nothing more):
  *   - a short list of lessons opened here: id, title, dates. NEVER the notes the user pasted,
- *     NEVER audio (the server keeps both),
+ *     NEVER audio (the server keeps both). The one exception is a lesson the person explicitly chose
+ *     to "Save for offline" (src/offline): that copy lives in separate caches and is removable,
  *   - where the listener stopped in each lesson: part number and second.
  * Everything is best-effort: storage can be missing, full or blocked (private windows), and the
  * app must then work exactly as before, just without "continue".

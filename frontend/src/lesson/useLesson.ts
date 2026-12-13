@@ -1,7 +1,7 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useState } from "react";
 import type { ApiClient } from "../api/client";
 import { ApiError } from "../api/client";
-import { TERMINAL_EVENTS } from "../api/types";
+import { TERMINAL_EVENTS, type Lesson } from "../api/types";
 import { initialLessonState, lessonReducer, type LessonState } from "./lessonState";
 
 /** The part of the browser's EventSource that we use (so tests can fake it). */
@@ -35,8 +35,11 @@ export function useLesson(
   api: ApiClient,
   lessonId: string | null,
   createEventSource: EventSourceFactory = browserEventSource,
-): LessonState {
+  /** A copy kept on this device. Used only when the server cannot be reached (not for "not found"). */
+  savedCopy?: (id: string) => Promise<Lesson | null>,
+): LessonState & { fromDevice: boolean } {
   const [state, dispatch] = useReducer(lessonReducer, initialLessonState);
+  const [fromDevice, setFromDevice] = useState(false);
 
   useEffect(() => {
     if (lessonId === null) return;
@@ -86,7 +89,18 @@ export function useLesson(
       })
       .catch((error: unknown) => {
         if (disposed || (error instanceof DOMException && error.name === "AbortError")) return;
-        dispatch({ type: "load-failed", message: describe(error), notFound: error instanceof ApiError && error.status === 404 });
+        const unreachable = error instanceof ApiError && error.code === "network";
+        const fail = () => dispatch({ type: "load-failed", message: describe(error), notFound: error instanceof ApiError && error.status === 404 });
+        if (!unreachable || !savedCopy) return fail();
+        savedCopy(lessonId)
+          .then((copy) => {
+            if (disposed) return;
+            if (copy === null) return fail();
+            setFromDevice(true);
+            dispatch({ type: "snapshot", lesson: copy });
+            dispatch({ type: "connection", connection: "closed" });
+          })
+          .catch(() => !disposed && fail());
       });
 
     return () => {
@@ -94,7 +108,7 @@ export function useLesson(
       abort.abort();
       closeSource();
     };
-  }, [api, lessonId, createEventSource]);
+  }, [api, lessonId, createEventSource, savedCopy]);
 
-  return lessonId === null ? initialLessonState : state;
+  return { ...(lessonId === null ? initialLessonState : state), fromDevice };
 }

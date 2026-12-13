@@ -5,6 +5,7 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 ## [Unreleased]
 
 ### Phase 10 — PWA, Android & iOS Build Configuration (in progress)
+- **Task 2 — offline lessons.** Explicit "Save for offline" (text + audio in the Cache API), service worker answers saved audio with Range, saved copy used when the server is unreachable, "Saved on this device" in the library, removal with shared-audio reference counting; 279 unit and 22 Chromium tests pass. Single lessons only; Chromium only.
 - **Task 1 — PWA manifest and service worker.** Installable manifest and icons, shell cached for offline start, API never cached, update prompt, offline notice, install button; 263 unit and 21 Chromium tests pass; found and fixed a `Vary: Origin` cache-match bug. Chromium/desktop only.
 
 ### Phase 9 — Long-Form Listening & Library (complete, with open items)
