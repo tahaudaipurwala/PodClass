@@ -83,3 +83,23 @@ TEST(Settings, DescribeNeverPrintsTheKey) {
 }
 
 }  // namespace
+
+TEST(LoadSettings, CorsOriginsAreOffByDefaultAndParsedStrictly) {
+    const auto none = load_settings([](std::string_view) -> std::optional<std::string> { return std::nullopt; });
+    EXPECT_TRUE(none.cors_origins.empty());
+    EXPECT_TRUE(none.cors_invalid.empty());
+
+    const auto some = load_settings([](std::string_view name) -> std::optional<std::string> {
+        if (name == "PODCLASS_CORS_ORIGINS") return " https://localhost , http://10.0.2.2:5173,,https://app.example.com ";
+        return std::nullopt;
+    });
+    EXPECT_EQ(some.cors_origins, (std::vector<std::string>{"https://localhost", "http://10.0.2.2:5173", "https://app.example.com"}));
+    EXPECT_TRUE(some.cors_invalid.empty());
+
+    const auto bad = load_settings([](std::string_view name) -> std::optional<std::string> {
+        if (name == "PODCLASS_CORS_ORIGINS") return "*,https://ok.example,https://x.example/path,ftp://a,https://u@h.example,https://UP.example,https://h:99999x,https://";
+        return std::nullopt;
+    });
+    EXPECT_EQ(bad.cors_origins, (std::vector<std::string>{"https://ok.example"}));
+    EXPECT_EQ(bad.cors_invalid.size(), 7U);
+}

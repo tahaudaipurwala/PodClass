@@ -6,6 +6,8 @@
 
 #include <cstddef>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "api/api_types.hpp"
 #include "api/rate_limiter.hpp"
@@ -17,6 +19,9 @@ struct GatewayOptions {
     std::size_t max_body_bytes = 1U << 20;  // 1 MiB; 20,000 Hindi characters are ~60 KB
     double rate_burst = 30;                 // requests allowed at once, per client IP
     double rate_per_second = 5;             // steady refill
+    // Web origins allowed to call the API from another site (exact match, e.g. "https://localhost"
+    // for the Android app). Empty = no cross-origin access: no CORS header is ever sent.
+    std::vector<std::string> cors_origins;
 };
 
 class ApiGateway {

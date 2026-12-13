@@ -67,7 +67,7 @@ function ItemList({ items, onDelete, confirming, setConfirming }: {
   );
 }
 
-export function LibraryPage({ api, offline, searchDelayMs = SEARCH_DELAY_MS }: { api: ApiClient; offline?: OfflineLibrary; searchDelayMs?: number }) {
+export function LibraryPage({ api, offline, searchDelayMs = SEARCH_DELAY_MS }: { api: ApiClient; offline?: OfflineLibrary | undefined; searchDelayMs?: number }) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<ItemKind | "">("");

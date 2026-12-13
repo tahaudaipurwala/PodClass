@@ -38,6 +38,8 @@ bool to_method(const std::string& name, api::Method& out) {
         out = api::Method::Patch;
     } else if (name == "DELETE") {
         out = api::Method::Delete;
+    } else if (name == "OPTIONS") {
+        out = api::Method::Options;
     } else {
         return false;
     }
@@ -162,6 +164,7 @@ Result<int> HttpServer::start() {
     server.Put(".*", dispatch);
     server.Patch(".*", dispatch);
     server.Delete(".*", dispatch);
+    server.Options(".*", dispatch);  // CORS preflight; the gateway answers it (or refuses it)
 
     // Statuses produced by the library itself (413, 408, 400 ...) arrive with an
     // empty body: give them the same envelope as every other error.

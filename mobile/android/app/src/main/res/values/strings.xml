@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PodClass</string>
+    <string name="title_activity_main">PodClass</string>
+    <string name="package_name">app.podclass.tutor</string>
+    <string name="custom_url_scheme">app.podclass.tutor</string>
+</resources>

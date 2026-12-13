@@ -1,0 +1,11 @@
+{
+  "appId": "app.podclass.tutor",
+  "appName": "PodClass",
+  "webDir": "../frontend/dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

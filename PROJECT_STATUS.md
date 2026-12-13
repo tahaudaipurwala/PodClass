@@ -9,8 +9,8 @@ Live milestone tracker for **PodClass**. Updated at the end of every task.
 | Field | Value |
 | :--- | :--- |
 | **Current phase** | Phase 10 — PWA, Android & iOS Build Configuration *(in progress)* |
-| **Last completed task** | Phase 10, Task 2 — save lessons for offline playback ([notes](docs/learning/phase-10-task-2.md)) |
-| **Next task** | Phase 10, Task 3 — Capacitor Android project |
+| **Last completed task** | Phase 10, Task 3 — Capacitor Android project (project generated and checked; **no APK built yet**) ([notes](docs/learning/phase-10-task-3.md)) |
+| **Next task** | Phase 10, Task 4 — Android build on a real device (needs your Windows run of docs/ANDROID_BUILD.md) |
 | **Open gates** | G1–G8 in [docs/PHASE_0_REVIEW.md](docs/PHASE_0_REVIEW.md#6-open-gates-carried-forward) |
 
 ---

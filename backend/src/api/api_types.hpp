@@ -17,7 +17,7 @@
 
 namespace podclass::api {
 
-enum class Method { Get, Post, Put, Patch, Delete };
+enum class Method { Get, Post, Put, Patch, Delete, Options };
 
 [[nodiscard]] const char* to_string(Method method) noexcept;
 

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { createApiClient } from "./api/client";
 import { createStore } from "./storage/createStore";
 import { InputPage } from "./pages/InputPage";
@@ -9,19 +9,33 @@ import { SessionPage, SessionStartPage } from "./pages/SessionPages";
 import { PodcastStudioPage } from "./pages/PodcastStudioPage";
 import { lessonHash, libraryHash, podcastHash, sessionHash, sessionsHash, studioHash, useRoute } from "./router";
 import { OfflineLibrary } from "./offline/offlineLibrary";
+import { isNativeApp, getServerAddress } from "./native/serverAddress";
+import { ServerPage } from "./pages/ServerPage";
 import { PwaBar } from "./pwa/PwaBar";
 import { usePwa } from "./pwa/usePwa";
 import "./styles.css";
 
 export function App() {
   const route = useRoute();
-  const api = useMemo(() => createApiClient(), []);
+  const native = useMemo(() => isNativeApp(), []);
+  const [address] = useState(() => (native ? getServerAddress() : null));
+  // In the browser the API is on the page's own origin; in the app it is the person's server.
+  const api = useMemo(() => createApiClient(address !== null ? { baseUrl: address } : {}), [address]);
   const store = useMemo(() => createStore(), []);
-  const offline = useMemo(() => new OfflineLibrary(), []);
+  // Saved lessons rely on the service worker, which the app does not use (its files are on the phone).
+  const offline = useMemo(() => (native ? undefined : new OfflineLibrary()), [native]);
   const pwa = usePwa();
   const goNew = () => {
     window.location.hash = "";
   };
+
+  if (native && (address === null || route.page === "server")) {
+    return (
+      <main id="main" tabIndex={-1}>
+        <ServerPage onSaved={() => window.location.replace(window.location.pathname)} />
+      </main>
+    );
+  }
 
   return (
     <>
@@ -37,6 +51,7 @@ export function App() {
           <a href={studioHash}>Podcast studio</a>
           <a href={sessionsHash}>Long session</a>
           <a href={libraryHash}>Library</a>
+          {native && <a href="#/server">Server</a>}
         </nav>
       </header>
       <PwaBar pwa={pwa} />

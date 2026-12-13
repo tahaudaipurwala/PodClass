@@ -93,7 +93,7 @@ export interface LessonPageProps {
   /** What the browser remembers (recent lessons, playback position). */
   store: LessonStore;
   /** Lessons kept on this device. Without it the page works as before. */
-  offline?: OfflineLibrary;
+  offline?: OfflineLibrary | undefined;
 }
 
 export function LessonPage({ api, lessonId, onNew, createEventSource, createAudio, recorder, store, offline }: LessonPageProps) {

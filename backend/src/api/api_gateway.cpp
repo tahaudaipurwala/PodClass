@@ -25,6 +25,19 @@ void add_security_headers(ApiResponse& r, const std::string& request_id) {
     }
 }
 
+bool origin_allowed(const std::vector<std::string>& allowed, const std::string& origin) {
+    return !origin.empty() && std::find(allowed.begin(), allowed.end(), origin) != allowed.end();
+}
+
+// Only for an origin on the list. No cookies or credentials are involved in this API, so
+// Access-Control-Allow-Credentials is never sent; the origin is echoed (never "*").
+void add_cors_headers(ApiResponse& r, const std::string& origin) {
+    r.headers.emplace_back("Access-Control-Allow-Origin", origin);
+    r.headers.emplace_back("Vary", "Origin");
+    r.headers.emplace_back("Access-Control-Expose-Headers",
+                           "X-Request-Id, Retry-After, Content-Range, Accept-Ranges, Content-Length");
+}
+
 }  // namespace
 
 ApiGateway::ApiGateway(Router router, GatewayOptions options, RateLimiter::Clock clock)
@@ -35,8 +48,22 @@ ApiGateway::ApiGateway(Router router, GatewayOptions options, RateLimiter::Clock
 
 ApiResponse ApiGateway::handle(ApiRequest request) {
     ApiResponse response;
+    const auto origin = request.header("origin");
+    const bool cors = origin_allowed(options_.cors_origins, origin);
     try {
-        if (const auto decision = limiter_.allow(request.client_ip); !decision.allowed) {
+        if (request.method == Method::Options) {
+            // A browser's permission check before a cross-origin call. Answered here, never routed.
+            if (!cors || request.header("access-control-request-method").empty()) {
+                response = error_response(403, "forbidden", "this origin may not call the API", false,
+                                          request.request_id);
+            } else {
+                response.status = 204;
+                response.content_type = "text/plain";
+                response.headers.emplace_back("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE");
+                response.headers.emplace_back("Access-Control-Allow-Headers", "Content-Type, Last-Event-ID, Range");
+                response.headers.emplace_back("Access-Control-Max-Age", "600");
+            }
+        } else if (const auto decision = limiter_.allow(request.client_ip); !decision.allowed) {
             response = error_response(429, "rate_limited",
                                       "too many requests; slow down and retry shortly", true,
                                       request.request_id);
@@ -91,6 +118,9 @@ ApiResponse ApiGateway::handle(ApiRequest request) {
             error_response(500, "internal", "unexpected server error", false, request.request_id);
     }
     add_security_headers(response, request.request_id);
+    if (cors) {
+        add_cors_headers(response, origin);
+    }
     return response;
 }
 

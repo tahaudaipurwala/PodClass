@@ -143,3 +143,102 @@ TEST(ApiError, DomainErrorsMapToStatusAndRetryable) {
     EXPECT_EQ(r.status, 429);
     EXPECT_EQ(nlohmann::json::parse(r.body)["error"]["code"], "rate_limited");
 }
+
+// ---- CORS (Phase 10, Task 3: the Android app calls the API from https://localhost) ----
+
+namespace {
+
+ApiRequest with_origin(ApiRequest r, const std::string& origin) {
+    r.headers["origin"] = origin;
+    return r;
+}
+
+ApiRequest preflight(const std::string& path, const std::string& origin) {
+    ApiRequest r = get(path);
+    r.method = Method::Options;
+    r.headers["origin"] = origin;
+    r.headers["access-control-request-method"] = "POST";
+    return r;
+}
+
+std::string header_of(const ApiResponse& r, const std::string& name) {
+    for (const auto& [k, v] : r.headers) {
+        if (k == name) return v;
+    }
+    return {};
+}
+
+GatewayOptions app_origin() {
+    GatewayOptions o;
+    o.cors_origins = {"https://localhost"};
+    return o;
+}
+
+}  // namespace
+
+TEST(Cors, NoHeadersAtAllByDefault) {
+    auto gw = make_gateway();
+    const auto r = gw.handle(with_origin(get("/api/v1/health"), "https://localhost"));
+    EXPECT_EQ(r.status, 200);
+    EXPECT_EQ(header_of(r, "Access-Control-Allow-Origin"), "");
+    EXPECT_EQ(gw.handle(preflight("/api/v1/echo", "https://localhost")).status, 403);
+}
+
+TEST(Cors, AllowedOriginGetsItsOwnOriginEchoedAndVary) {
+    auto gw = make_gateway(app_origin());
+    const auto r = gw.handle(with_origin(get("/api/v1/health"), "https://localhost"));
+    EXPECT_EQ(header_of(r, "Access-Control-Allow-Origin"), "https://localhost");
+    EXPECT_EQ(header_of(r, "Vary"), "Origin");
+    EXPECT_NE(header_of(r, "Access-Control-Expose-Headers").find("Content-Range"), std::string::npos);
+    EXPECT_EQ(header_of(r, "Access-Control-Allow-Credentials"), "");  // no cookies in this API, ever
+}
+
+TEST(Cors, OtherOriginsAndLookalikesGetNothing) {
+    auto gw = make_gateway(app_origin());
+    for (const char* origin : {"https://evil.example", "http://localhost", "https://localhost:8443",
+                               "https://localhost.evil.example", "null", "*", "HTTPS://LOCALHOST"}) {
+        const auto r = gw.handle(with_origin(get("/api/v1/health"), origin));
+        EXPECT_EQ(header_of(r, "Access-Control-Allow-Origin"), "") << origin;
+    }
+}
+
+TEST(Cors, ErrorsCarryTheHeaderToo) {
+    auto gw = make_gateway(app_origin());
+    const auto r = gw.handle(with_origin(get("/api/v1/nope"), "https://localhost"));
+    EXPECT_EQ(r.status, 404);
+    EXPECT_EQ(header_of(r, "Access-Control-Allow-Origin"), "https://localhost");  // else the app could not read the message
+    const auto limited = [] {
+        GatewayOptions o = app_origin();
+        o.rate_burst = 1;
+        auto g = make_gateway(o);
+        (void)g.handle(with_origin(get("/api/v1/health"), "https://localhost"));
+        return g.handle(with_origin(get("/api/v1/health"), "https://localhost"));
+    }();
+    EXPECT_EQ(limited.status, 429);
+    EXPECT_EQ(header_of(limited, "Access-Control-Allow-Origin"), "https://localhost");
+}
+
+TEST(Cors, PreflightIsAnsweredWithoutRoutingOrABody) {
+    auto gw = make_gateway(app_origin());
+    const auto r = gw.handle(preflight("/api/v1/echo", "https://localhost"));
+    EXPECT_EQ(r.status, 204);
+    EXPECT_EQ(r.body, "");
+    EXPECT_EQ(header_of(r, "Access-Control-Allow-Origin"), "https://localhost");
+    EXPECT_NE(header_of(r, "Access-Control-Allow-Methods").find("DELETE"), std::string::npos);
+    const auto allowed_headers = header_of(r, "Access-Control-Allow-Headers");
+    EXPECT_NE(allowed_headers.find("Content-Type"), std::string::npos);
+    EXPECT_NE(allowed_headers.find("Last-Event-ID"), std::string::npos);
+    EXPECT_NE(allowed_headers.find("Range"), std::string::npos);
+    // even for a path that does not exist: the permission check is about the origin
+    EXPECT_EQ(gw.handle(preflight("/api/v1/whatever", "https://localhost")).status, 204);
+}
+
+TEST(Cors, PreflightFromAnOtherOriginOrWithoutAMethodIsRefused) {
+    auto gw = make_gateway(app_origin());
+    const auto other = gw.handle(preflight("/api/v1/echo", "https://evil.example"));
+    EXPECT_EQ(other.status, 403);
+    EXPECT_EQ(header_of(other, "Access-Control-Allow-Origin"), "");
+    auto plain = preflight("/api/v1/echo", "https://localhost");
+    plain.headers.erase("access-control-request-method");
+    EXPECT_EQ(gw.handle(plain).status, 403);  // a bare OPTIONS is not a preflight
+}

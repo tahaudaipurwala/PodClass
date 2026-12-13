@@ -14,6 +14,8 @@ const char* to_string(Method method) noexcept {
             return "PATCH";
         case Method::Delete:
             return "DELETE";
+        case Method::Options:
+            return "OPTIONS";
     }
     return "GET";
 }

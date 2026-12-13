@@ -6,6 +6,7 @@ export type Route =
   | { page: "podcasts" }
   | { page: "podcast"; id: string }
   | { page: "library" }
+  | { page: "server" }
   | { page: "sessions" }
   | { page: "session"; id: string };
 
@@ -15,6 +16,7 @@ const SESSION_ID = /^ses_[0-9a-f]{16}$/;
 
 /** "#/lesson/lsn_…" → lesson page; anything else (including a malformed id) → the input page. */
 export function parseHash(hash: string): Route {
+  if (hash === "#/server") return { page: "server" };
   if (hash === "#/library" || hash === "#/library/") return { page: "library" };
   if (hash === "#/session" || hash === "#/session/") return { page: "sessions" };
   const session = /^#\/session\/([^/?#]+)$/.exec(hash)?.[1];

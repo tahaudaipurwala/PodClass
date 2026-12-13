@@ -1,0 +1,21 @@
+{
+  "name": "podclass-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Capacitor wrapper that puts the PodClass web app (../frontend/dist) into an Android app. iOS: see docs/IOS_BUILD.md.",
+  "scripts": {
+    "sync": "npm --prefix ../frontend run build && cap sync android",
+    "check:android": "node scripts/checkAndroid.mjs",
+    "open:android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

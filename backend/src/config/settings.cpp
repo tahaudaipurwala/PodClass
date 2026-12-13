@@ -128,6 +128,41 @@ EnvLookup layered(EnvLookup primary, std::map<std::string, std::string> dotenv) 
     };
 }
 
+bool is_valid_origin(std::string_view origin) noexcept {
+    std::string_view rest;
+    if (origin.starts_with("https://")) {
+        rest = origin.substr(8);
+    } else if (origin.starts_with("http://")) {
+        rest = origin.substr(7);
+    } else {
+        return false;
+    }
+    const auto colon = rest.find(':');
+    const auto host = rest.substr(0, colon);
+    if (host.empty() || host.front() == '.' || host.back() == '.' || host.front() == '-') {
+        return false;
+    }
+    for (const char c : host) {
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-';
+        if (!ok) {
+            return false;  // upper case, '*', '@', '/', '?' and everything else
+        }
+    }
+    if (colon == std::string_view::npos) {
+        return true;
+    }
+    const auto port = rest.substr(colon + 1);
+    if (port.empty() || port.size() > 5) {
+        return false;
+    }
+    for (const char c : port) {
+        if (c < '0' || c > '9') {
+            return false;
+        }
+    }
+    return true;
+}
+
 Settings load_settings(const EnvLookup& env) {
     Settings s;
     s.gemini_api_key = non_empty(env, "GEMINI_API_KEY").value_or("");
@@ -147,6 +182,20 @@ Settings load_settings(const EnvLookup& env) {
         s.https_proxy = non_empty(env, "https_proxy");
     }
     s.ca_cert_file = non_empty(env, "PODCLASS_CA_CERT_FILE").value_or("");
+    if (const auto list = non_empty(env, "PODCLASS_CORS_ORIGINS")) {
+        std::string_view rest = *list;
+        while (!rest.empty()) {
+            const auto comma = rest.find(',');
+            auto entry = rest.substr(0, comma);
+            rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
+            while (!entry.empty() && entry.front() == ' ') entry.remove_prefix(1);
+            while (!entry.empty() && entry.back() == ' ') entry.remove_suffix(1);
+            if (entry.empty()) {
+                continue;
+            }
+            (is_valid_origin(entry) ? s.cors_origins : s.cors_invalid).emplace_back(entry);
+        }
+    }
     return s;
 }
 

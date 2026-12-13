@@ -10,6 +10,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 #include <string_view>
 
 #include "domain/result.hpp"
@@ -49,6 +50,10 @@ struct Settings {
     std::string espeak_path;        // PODCLASS_ESPEAK_PATH: espeak-ng program for Hindi (default: "espeak-ng" on PATH)
     std::optional<std::string> https_proxy;  // HTTPS_PROXY / https_proxy (optional)
     std::string ca_cert_file;                // PODCLASS_CA_CERT_FILE (optional extra CA bundle)
+    // PODCLASS_CORS_ORIGINS: comma-separated web origins that may call the API from another site
+    // (e.g. the Android app's https://localhost). Empty = none, the safe default. Exact match, no '*'.
+    std::vector<std::string> cors_origins;
+    std::vector<std::string> cors_invalid;   // entries that were not a plain origin (the server refuses to start)
 
     // For logs and the CLI: never prints the key, only whether it is set.
     [[nodiscard]] std::string describe() const;
@@ -58,5 +63,8 @@ inline constexpr std::string_view kDefaultGeminiModel = "gemini-3.5-flash";
 inline constexpr std::string_view kDefaultGroqModel = "openai/gpt-oss-120b";
 
 [[nodiscard]] Settings load_settings(const EnvLookup& env);
+
+// "scheme://host[:port]" with scheme http or https; no path, query, credentials or wildcard.
+[[nodiscard]] bool is_valid_origin(std::string_view origin) noexcept;
 
 }  // namespace podclass::config

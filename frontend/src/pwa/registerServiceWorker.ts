@@ -41,7 +41,9 @@ export async function registerServiceWorker(
   win: Window & typeof globalThis = window,
   production: boolean = import.meta.env.PROD,
 ): Promise<boolean> {
-  if (!production || !canUseServiceWorker(win)) return false;
+  // Inside the mobile app the files are on the phone already, and a worker would only add a second cache to get wrong.
+  const native = (win as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() === true;
+  if (!production || native || !canUseServiceWorker(win)) return false;
   const container = win.navigator.serviceWorker;
   let registration: ServiceWorkerRegistration;
   try {

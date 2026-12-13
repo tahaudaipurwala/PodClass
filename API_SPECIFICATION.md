@@ -312,3 +312,8 @@ A lesson that belongs to a session cannot be deleted on its own (`409`). Session
 | `DELETE /api/v1/bookmarks/{id}` | `200` / `404`. |
 
 Deleting a lesson, podcast or session also deletes its progress and bookmarks.
+
+
+## Cross-origin access (CORS)
+
+Off by default. Set `PODCLASS_CORS_ORIGINS` (comma-separated exact origins such as `https://localhost`, the Android app) and the server will, for a request whose `Origin` is on the list, echo that origin in `Access-Control-Allow-Origin` (with `Vary: Origin` and `Access-Control-Expose-Headers: X-Request-Id, Retry-After, Content-Range, Accept-Ranges, Content-Length`) on every response, errors included. `OPTIONS` with `Access-Control-Request-Method` from a listed origin gets `204` with `Allow-Methods: GET, POST, PUT, PATCH, DELETE`, `Allow-Headers: Content-Type, Last-Event-ID, Range`, `Max-Age: 600`; from any other origin `403`. No wildcard, no credentials. An invalid entry stops the server at start-up (exit code 2).

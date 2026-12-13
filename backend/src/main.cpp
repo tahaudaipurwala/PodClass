@@ -89,6 +89,13 @@ int main(int argc, char** argv) {
     if (!data_dir_override.empty()) {
         settings.data_dir = data_dir_override;
     }
+    if (!settings.cors_invalid.empty()) {
+        // Loud, not silent: a typo here would otherwise leave the app blocked with no explanation.
+        std::cerr << "error: PODCLASS_CORS_ORIGINS has an entry that is not a plain origin like "
+                     "https://localhost (no path, no '*'): "
+                  << settings.cors_invalid.front() << '\n';
+        return 2;
+    }
 
     const auto chain =
         podclass::app::make_llm_chain(settings, podclass::app::make_http_client(settings));
@@ -187,8 +194,9 @@ int main(int argc, char** argv) {
     if (chain.provider->supports_images()) ocr = std::make_shared<podclass::providers::LlmOcrEngine>(chain.provider);
     podclass::api::register_ocr_routes(router, image_store, ocr);
     podclass::api::register_stt_routes(router, listener);
-    auto gateway = std::make_shared<podclass::api::ApiGateway>(std::move(router),
-                                                               podclass::api::GatewayOptions{});
+    podclass::api::GatewayOptions gateway_options;
+    gateway_options.cors_origins = settings.cors_origins;
+    auto gateway = std::make_shared<podclass::api::ApiGateway>(std::move(router), gateway_options);
     podclass::transport::HttpServer server(gateway, options);
     const auto port = server.start();
     if (!port) {

@@ -666,10 +666,27 @@ function handleLongForm(req, res, url, path) {
   return false;
 }
 
+// Cross-origin access like the real server's PODCLASS_CORS_ORIGINS: only the listed origins, echoed back,
+// preflight answered, nothing sent to anyone else.
+const CORS_ORIGINS = (process.env.MOCK_CORS_ORIGINS ?? "http://127.0.0.1:4173").split(",");
+
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   const path = url.pathname;
   let match;
+
+  const origin = req.headers.origin;
+  if (typeof origin === "string" && CORS_ORIGINS.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Expose-Headers", "X-Request-Id, Retry-After, Content-Range, Accept-Ranges, Content-Length");
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE", "Access-Control-Allow-Headers": "Content-Type, Last-Event-ID, Range", "Access-Control-Max-Age": "600" });
+      return res.end();
+    }
+  } else if (req.method === "OPTIONS") {
+    return error(res, 403, "forbidden", "this origin may not call the API");
+  }
 
   if (req.method === "GET" && path === "/api/v1/health") return send(res, 200, { status: "ok", service: "podclass-mock" });
   if (handlePodcasts(req, res, url, path)) return;
