@@ -40,12 +40,16 @@ export function useListeningProgress(api: ApiClient, kind: ItemKind, id: string,
   const index = state.currentIndex;
 
   // part changed (or play began): tell the server straight away
+  // Not while "loading": after "Continue" the player is still at 0 s until the saved second is
+  // applied, and saving that would overwrite the very place we are resuming from (found in the
+  // real-browser run, Phase 9 Task 6).
+  const settled = status === "playing" || status === "paused";
   useEffect(() => {
-    if (!enabled || index === null) return;
+    if (!enabled || index === null || !settled) return;
     if (lastPlace.current === index) return;
     lastPlace.current = index;
     save.current(false);
-  }, [enabled, index]);
+  }, [enabled, index, settled]);
 
   // pause / finish
   useEffect(() => {

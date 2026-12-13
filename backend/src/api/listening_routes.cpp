@@ -1,3 +1,4 @@
+#include <ctime>
 #include "api/listening_routes.hpp"
 
 #include "services/lesson_prompt.hpp"
@@ -196,6 +197,8 @@ void register_listening_routes(Router& router, std::shared_ptr<storage::IListeni
                          out["kind"] = std::string(storage::to_string(bookmark.kind));
                          out["item_id"] = bookmark.item_id;
                          out["note"] = bookmark.note;
+                         // The same shape as the list entries (the web app's parser requires it). Seconds, like the stored value.
+                         out["created_at"] = static_cast<std::int64_t>(std::time(nullptr));
                          return json_response(201, out);
                      }});
 

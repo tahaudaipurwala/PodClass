@@ -9,8 +9,8 @@ Live milestone tracker for **PodClass**. Updated at the end of every task.
 | Field | Value |
 | :--- | :--- |
 | **Current phase** | Phase 9 — Long-Form Listening & Library *(in progress)* |
-| **Last completed task** | Phase 9, Task 5 — web library, long-session player, bookmarks, resume ([notes](docs/learning/phase-9-task-5.md)) |
-| **Next task** | Phase 9, Task 6 — acceptance runs (real browser gap measurement, resume, deletion) |
+| **Last completed task** | Phase 9, Task 6 — real-browser acceptance runs, two bugs fixed ([notes](docs/learning/phase-9-task-6.md)) |
+| **Next task** | Phase 9, Task 7 — phase review (`docs/PHASE_9_REVIEW.md`) |
 | **Open gates** | G1–G8 in [docs/PHASE_0_REVIEW.md](docs/PHASE_0_REVIEW.md#6-open-gates-carried-forward) |
 
 ---

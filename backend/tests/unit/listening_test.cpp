@@ -231,6 +231,10 @@ TEST(ListeningRoutes, BookmarksCreateListDelete) {
     ASSERT_EQ(made.status, 201) << made.body;
     const auto bm = json::parse(made.body);
     EXPECT_EQ(bm["note"], "check this");
+    // The created reply has every field a list entry has (a web client rejected it when created_at was missing).
+    const auto listed_first = json::parse(r.call(api::Method::Get, "/api/v1/bookmarks", "", {{"kind", "lesson"}, {"id", a}}).body)["bookmarks"][0];
+    for (const auto& [key, value] : listed_first.items()) EXPECT_TRUE(bm.contains(key)) << "missing " << key;
+    EXPECT_GT(bm["created_at"].get<std::int64_t>(), 0);
     const auto list = json::parse(r.call(api::Method::Get, "/api/v1/bookmarks", "", {{"kind", "lesson"}, {"id", a}}).body);
     ASSERT_EQ(list["bookmarks"].size(), 1U);
     EXPECT_EQ(list["bookmarks"][0]["segment"], 1);

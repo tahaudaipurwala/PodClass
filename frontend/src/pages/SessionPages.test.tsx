@@ -77,6 +77,7 @@ describe("SessionPage", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Listen to the lesson" }));
     expect(fake.plays[0]).toContain("0".repeat(64));
+    act(() => fake.fire("playing")); // the browser says the sound has started
     await waitFor(() => expect(api.putProgress).toHaveBeenCalledWith("session", SES_ID, { part: 0, segment: 0, offset_ms: 0, completed: false }));
     expect(screen.getByRole("status", { name: "Player status" })).toHaveTextContent("Part 1 of 3 · section 1");
   });

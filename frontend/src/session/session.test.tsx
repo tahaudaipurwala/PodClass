@@ -102,6 +102,18 @@ describe("positionOf / useListeningProgress", () => {
     }
   });
 
+  it("does not save the not-yet-sought 0 s while a resumed part is loading", () => {
+    const putProgress = vi.fn((..._args: unknown[]) => Promise.resolve());
+    const api = { putProgress } as unknown as ApiClient;
+    const { rerender } = renderHook(({ s }) => useListeningProgress(api, "session", SES_ID, s), {
+      initialProps: { s: playerState({ status: "loading", currentIndex: 1000, position: 0 }) },
+    });
+    expect(putProgress).not.toHaveBeenCalled();
+    rerender({ s: playerState({ status: "playing", currentIndex: 1000, position: 8.7 }) });
+    expect(putProgress).toHaveBeenCalledTimes(1);
+    expect(putProgress).toHaveBeenLastCalledWith("session", SES_ID, { part: 1, segment: 0, offset_ms: 8700, completed: false });
+  });
+
   it("does nothing when disabled and survives a failed save", async () => {
     const putProgress = vi.fn().mockRejectedValue(new ApiError(0, "network", "x", true));
     const api = { putProgress } as unknown as ApiClient;
