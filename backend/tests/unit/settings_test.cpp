@@ -101,5 +101,8 @@ TEST(LoadSettings, CorsOriginsAreOffByDefaultAndParsedStrictly) {
         return std::nullopt;
     });
     EXPECT_EQ(bad.cors_origins, (std::vector<std::string>{"https://ok.example"}));
+    EXPECT_TRUE(podclass::config::is_valid_origin("capacitor://localhost"));  // the iOS app
+    EXPECT_FALSE(podclass::config::is_valid_origin("capacitor://"));
+    EXPECT_FALSE(podclass::config::is_valid_origin("file://localhost"));
     EXPECT_EQ(bad.cors_invalid.size(), 7U);
 }

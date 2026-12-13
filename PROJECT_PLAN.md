@@ -289,7 +289,7 @@ flowchart LR
 **Acceptance criteria**
 - [ ] PWA installs on desktop Chrome/Edge and Android; cached lessons play offline
 - [ ] Android debug APK installs and completes the Phase 5 flow on a real device
-- [ ] iOS build steps documented and marked "requires macOS + Xcode"; verified if a Mac is available
+- [x] iOS build steps documented and marked "requires macOS + Xcode" *(documented in docs/IOS_BUILD.md; **not verified**: no Mac available)*
 - [ ] Mobile builds contain no API keys (APK inspected)
 - [ ] SSE works through the reverse proxy
 

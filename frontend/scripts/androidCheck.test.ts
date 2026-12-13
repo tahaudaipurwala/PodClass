@@ -46,3 +46,23 @@ describe("Android file scan", () => {
     expect(scanTree(dir).findings).toEqual([]);
   });
 });
+
+// @ts-expect-error plain .mjs module without types
+import { checkInfoPlist } from "../../mobile/scripts/checkIos.mjs";
+
+const PLIST = `<dict>
+<key>NSMicrophoneUsageDescription</key><string>Only for spoken questions.</string>
+<key>UIBackgroundModes</key><array><string>audio</string></array></dict>`;
+
+describe("iOS Info.plist check", () => {
+  it("accepts the shipped plist", () => {
+    expect(checkInfoPlist(PLIST)).toEqual([]);
+  });
+  it("flags a missing microphone text, other prompts, relaxed https and other background modes", () => {
+    expect(checkInfoPlist(PLIST.replace("Only for spoken questions.", " ")).join()).toMatch(/NSMicrophoneUsageDescription/);
+    expect(checkInfoPlist(PLIST.replace("</dict>", "<key>NSCameraUsageDescription</key><string>x</string></dict>")).join()).toMatch(/NSCameraUsageDescription/);
+    expect(checkInfoPlist(PLIST.replace("</dict>", "<key>NSAppTransportSecurity</key><dict/></dict>")).join()).toMatch(/https only/);
+    expect(checkInfoPlist(PLIST.replace("<string>audio</string>", "<string>audio</string><string>location</string>")).join()).toMatch(/UIBackgroundModes/);
+    expect(checkInfoPlist(PLIST.replace("<key>UIBackgroundModes</key><array><string>audio</string></array>", "")).join()).toMatch(/UIBackgroundModes/);
+  });
+});

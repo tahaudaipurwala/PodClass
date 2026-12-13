@@ -134,6 +134,8 @@ bool is_valid_origin(std::string_view origin) noexcept {
         rest = origin.substr(8);
     } else if (origin.starts_with("http://")) {
         rest = origin.substr(7);
+    } else if (origin.starts_with("capacitor://")) {
+        rest = origin.substr(12);  // the iOS app's own address (iOS reserves http/https for the web view itself)
     } else {
         return false;
     }

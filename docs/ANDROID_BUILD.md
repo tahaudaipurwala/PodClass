@@ -28,7 +28,7 @@ Command line alternative (after Android Studio has installed the SDK): `cd andro
 
 ## Pointing the app at your server
 1. Start the server with the app's origin allowed:
-   `PODCLASS_CORS_ORIGINS=https://localhost` (in `backend/.env`), then start `podclass_server`.
+   `PODCLASS_CORS_ORIGINS=https://localhost` (in `backend/.env`; add `,capacitor://localhost` for the iOS app), then start `podclass_server`.
 2. **A phone on your Wi-Fi** needs an `https://` address. Without a certificate, use a tunnel or a reverse proxy that provides one; the app refuses plain `http://` for anything except localhost.
 3. **An emulator or a phone on a USB cable, for development:** run `adb reverse tcp:8080 tcp:8080`, then type `http://localhost:8080` into the app. This works in **debug builds only**.
 4. Type the address in the app's first screen. "Test and save" asks `/api/v1/health` first. Change it later under **Server** in the menu.
@@ -43,4 +43,4 @@ Command line alternative (after Android Studio has installed the SDK): `cd andro
 - "Save for offline" is **not available in the app** (it needs the browser's service worker). The app needs the server.
 - Lesson audio **may stop when the screen turns off or the app goes to the background**: Android pauses a WebView's audio. A background-audio plugin is planned (Phase 10 Task 4) once this is confirmed on a device.
 - Microphone permission pop-up and the voice question flow are untested in the WebView.
-- Not signed for release; not on any store. iOS needs a Mac with Xcode: see the iOS notes later in Phase 10.
+- Not signed for release; not on any store. iOS needs a Mac with Xcode: see docs/IOS_BUILD.md.

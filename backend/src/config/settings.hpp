@@ -64,7 +64,7 @@ inline constexpr std::string_view kDefaultGroqModel = "openai/gpt-oss-120b";
 
 [[nodiscard]] Settings load_settings(const EnvLookup& env);
 
-// "scheme://host[:port]" with scheme http or https; no path, query, credentials or wildcard.
+// "scheme://host[:port]" with scheme http, https or capacitor (the iOS app); no path, query, credentials or wildcard.
 [[nodiscard]] bool is_valid_origin(std::string_view origin) noexcept;
 
 }  // namespace podclass::config
