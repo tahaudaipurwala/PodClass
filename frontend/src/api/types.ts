@@ -253,3 +253,90 @@ export const MIN_PODCAST_MINUTES = 1;
 export const MAX_PODCAST_MINUTES = 30;
 /** The pause the server puts between two turns; used to follow the speaker while the episode plays. */
 export const PODCAST_PAUSE_MS = 400;
+
+// ---- Long sessions, library, progress and bookmarks (API_SPECIFICATION.md, sections 2e-2g) ----
+
+export type SessionStatus = "planning" | "running" | "completed" | "failed" | "cancelled";
+export type SessionPartStatus = "pending" | "generating" | "ready" | "failed";
+
+export interface SessionPart {
+  index: number;
+  title: string;
+  focus: string;
+  minutes: number;
+  status: SessionPartStatus;
+  /** The ordinary lesson that holds this part's segments; null until the part has been started. */
+  lesson_id: string | null;
+}
+
+export interface Session {
+  id: string;
+  status: SessionStatus;
+  title: string;
+  language: string;
+  level: string;
+  voice: string;
+  minutes: number;
+  planned_minutes: number;
+  playing_part: number;
+  parts: SessionPart[];
+  error: LessonError | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface CreateSessionRequest {
+  notes: string;
+  language?: "en" | "hi";
+  level?: string;
+  voice?: string;
+  minutes?: number;
+}
+
+/** Limits of the session request (API_SPECIFICATION.md section 2f). */
+export const MIN_SESSION_MINUTES = 6;
+export const MAX_SESSION_MINUTES = 60;
+
+export type ItemKind = "lesson" | "podcast" | "session";
+export const ITEM_KINDS: readonly ItemKind[] = ["lesson", "podcast", "session"];
+
+/** Where a listener is: `part` is a session part (0 otherwise), `segment` a lesson segment or podcast turn. */
+export interface ListenPosition {
+  part: number;
+  segment: number;
+  offset_ms: number;
+}
+
+export interface Progress extends ListenPosition {
+  completed: boolean;
+  updated_at: number;
+}
+
+export interface Bookmark extends ListenPosition {
+  id: string;
+  kind: ItemKind;
+  item_id: string;
+  note: string;
+  created_at: number;
+}
+
+export interface LibraryItem {
+  kind: ItemKind;
+  id: string;
+  title: string;
+  language: string;
+  status: string;
+  created_at: number;
+  duration_ms: number;
+  parts: number;
+  bookmarks: number;
+  progress: Progress | null;
+}
+
+export interface LibraryQuery {
+  q?: string;
+  kind?: ItemKind;
+  inProgress?: boolean;
+  limit?: number;
+  offset?: number;
+}

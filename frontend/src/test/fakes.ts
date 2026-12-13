@@ -146,3 +146,60 @@ export function voicedPodcast(over: Partial<Podcast> = {}): Podcast {
     ...over,
   });
 }
+
+import type { Bookmark, LibraryItem, Session, SessionPart } from "../api/types";
+
+export const SES_ID = "ses_0123456789abcdef";
+export const PART_LESSONS = ["lsn_00000000000000a0", "lsn_00000000000000a1", "lsn_00000000000000a2"];
+
+export function sessionPart(index: number, over: Partial<SessionPart> = {}): SessionPart {
+  return {
+    index,
+    title: `Part title ${index + 1}`,
+    focus: `What part ${index + 1} covers in some detail.`,
+    minutes: 7,
+    status: "ready",
+    lesson_id: PART_LESSONS[index] ?? null,
+    ...over,
+  };
+}
+
+/** A session of three parts; by default all ready and completed. */
+export function session(over: Partial<Session> = {}): Session {
+  return {
+    id: SES_ID,
+    status: "completed",
+    title: "Thermodynamics, end to end",
+    language: "en",
+    level: "school",
+    voice: "",
+    minutes: 20,
+    planned_minutes: 21,
+    playing_part: 0,
+    parts: [0, 1, 2].map((i) => sessionPart(i)),
+    error: null,
+    created_at: 1,
+    updated_at: 1,
+    ...over,
+  };
+}
+
+export function bookmark(over: Partial<Bookmark> = {}): Bookmark {
+  return { id: "bm_0123456789abcdef", kind: "session", item_id: SES_ID, part: 1, segment: 2, offset_ms: 4000, note: "the key idea", created_at: 1, ...over };
+}
+
+export function libraryItem(over: Partial<LibraryItem> = {}): LibraryItem {
+  return {
+    kind: "lesson",
+    id: "lsn_0123456789abcdef",
+    title: "Batteries",
+    language: "en",
+    status: "ready",
+    created_at: 1,
+    duration_ms: 180000,
+    parts: 1,
+    bookmarks: 0,
+    progress: null,
+    ...over,
+  };
+}

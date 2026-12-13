@@ -31,6 +31,17 @@ import type {
   PodcastVoices,
   RenderStatus,
   CreatePodcastRequest,
+  Bookmark,
+  CreateSessionRequest,
+  ItemKind,
+  LibraryItem,
+  LibraryQuery,
+  ListenPosition,
+  Progress,
+  Session,
+  SessionPart,
+  SessionPartStatus,
+  SessionStatus,
 } from "./types";
 import { HOST_ROLES } from "./types";
 
@@ -51,6 +62,12 @@ export class ApiError extends Error {
 const AUDIO_PATH = /^\/api\/v1\/audio\/[0-9a-f]{64}\.wav$/;
 const STATUSES: readonly string[] = ["generating", "completed", "failed", "cancelled"];
 const PODCAST_ID = /^pod_[0-9a-f]{16}$/;
+const SESSION_ID = /^ses_[0-9a-f]{16}$/;
+const BOOKMARK_ID = /^bm_[0-9a-f]{16}$/;
+const LESSON_ID_RE = /^lsn_[0-9a-f]{16}$/;
+const SESSION_STATUSES: readonly string[] = ["planning", "running", "completed", "failed", "cancelled"];
+const PART_STATUSES: readonly string[] = ["pending", "generating", "ready", "failed"];
+const KINDS: readonly string[] = ["lesson", "podcast", "session"];
 const PODCAST_STATUSES: readonly string[] = ["generating", "ready", "failed", "cancelled"];
 const RENDER_STATUSES: readonly string[] = ["none", "rendering", "done", "failed", "cancelled"];
 
@@ -401,6 +418,112 @@ function parsePodcastSummary(value: unknown): PodcastSummary {
   return { id, status: parsePodcastStatus(value["status"]), title, language, hosts: parseHosts(value["hosts"]), minutes, turn_count, created_at };
 }
 
+const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+
+function parseSessionPart(value: unknown): SessionPart {
+  if (!isObject(value)) bad("session part");
+  const { index, title, focus, minutes, status, lesson_id } = value;
+  if (
+    !isInt(index) ||
+    typeof title !== "string" ||
+    typeof focus !== "string" ||
+    typeof minutes !== "number" ||
+    typeof status !== "string" ||
+    !PART_STATUSES.includes(status) ||
+    !(lesson_id === null || (typeof lesson_id === "string" && LESSON_ID_RE.test(lesson_id)))
+  ) {
+    bad("session part");
+  }
+  return { index, title, focus, minutes, status: status as SessionPartStatus, lesson_id };
+}
+
+export function parseSession(value: unknown): Session {
+  if (!isObject(value)) bad("session");
+  const { id, status, title, language, level, voice, minutes, planned_minutes, playing_part, parts, created_at, updated_at } = value;
+  if (
+    typeof id !== "string" ||
+    !SESSION_ID.test(id) ||
+    typeof status !== "string" ||
+    !SESSION_STATUSES.includes(status) ||
+    typeof title !== "string" ||
+    typeof language !== "string" ||
+    typeof level !== "string" ||
+    typeof voice !== "string" ||
+    typeof minutes !== "number" ||
+    typeof planned_minutes !== "number" ||
+    !isInt(playing_part) ||
+    !Array.isArray(parts) ||
+    typeof created_at !== "number" ||
+    typeof updated_at !== "number"
+  ) {
+    bad("session");
+  }
+  return {
+    id,
+    status: status as SessionStatus,
+    title,
+    language,
+    level,
+    voice,
+    minutes,
+    planned_minutes,
+    playing_part,
+    parts: parts.map(parseSessionPart),
+    error: parseLessonError(value["error"]),
+    created_at,
+    updated_at,
+  };
+}
+
+function parseListenPosition(value: Record<string, unknown>, what: string): ListenPosition {
+  const { part, segment, offset_ms } = value;
+  if (!isInt(part) || !isInt(segment) || !isInt(offset_ms)) bad(what);
+  return { part, segment, offset_ms };
+}
+
+export function parseProgress(value: unknown): Progress | null {
+  if (value === null || value === undefined) return null;
+  if (!isObject(value) || typeof value["completed"] !== "boolean" || typeof value["updated_at"] !== "number") bad("progress");
+  return { ...parseListenPosition(value, "progress"), completed: value["completed"], updated_at: value["updated_at"] };
+}
+
+export function parseBookmark(value: unknown): Bookmark {
+  if (!isObject(value)) bad("bookmark");
+  const { id, kind, item_id, note, created_at } = value;
+  if (
+    typeof id !== "string" ||
+    !BOOKMARK_ID.test(id) ||
+    typeof kind !== "string" ||
+    !KINDS.includes(kind) ||
+    typeof item_id !== "string" ||
+    typeof note !== "string" ||
+    typeof created_at !== "number"
+  ) {
+    bad("bookmark");
+  }
+  return { ...parseListenPosition(value, "bookmark"), id, kind: kind as ItemKind, item_id, note, created_at };
+}
+
+export function parseLibraryItem(value: unknown): LibraryItem {
+  if (!isObject(value)) bad("library item");
+  const { kind, id, title, language, status, created_at, duration_ms, parts, bookmarks } = value;
+  if (
+    typeof kind !== "string" ||
+    !KINDS.includes(kind) ||
+    typeof id !== "string" ||
+    typeof title !== "string" ||
+    typeof language !== "string" ||
+    typeof status !== "string" ||
+    typeof created_at !== "number" ||
+    typeof duration_ms !== "number" ||
+    !isInt(parts) ||
+    !isInt(bookmarks)
+  ) {
+    bad("library item");
+  }
+  return { kind: kind as ItemKind, id, title, language, status, created_at, duration_ms, parts, bookmarks, progress: parseProgress(value["progress"]) };
+}
+
 export interface ApiClientOptions {
   /** "" (default) = same origin; Vite proxies /api in development. */
   baseUrl?: string;
@@ -452,6 +575,22 @@ export interface ApiClient {
   /** Stops a script that is still being written. */
   cancelPodcast(id: string, signal?: AbortSignal): Promise<void>;
   deletePodcast(id: string, signal?: AbortSignal): Promise<void>;
+  /** Starts a long listening session. The reply is only the id: poll getSession. */
+  createSession(request: CreateSessionRequest, signal?: AbortSignal): Promise<{ id: string }>;
+  getSession(id: string, signal?: AbortSignal): Promise<Session>;
+  cancelSession(id: string, signal?: AbortSignal): Promise<void>;
+  /** Writes the parts that are not ready yet (failed or cancelled sessions). */
+  resumeSession(id: string, signal?: AbortSignal): Promise<void>;
+  /** Tells the server which part is being listened to; it writes up to one part ahead. */
+  setSessionPosition(id: string, part: number, signal?: AbortSignal): Promise<void>;
+  deleteSession(id: string, signal?: AbortSignal): Promise<void>;
+  deleteLesson(id: string, signal?: AbortSignal): Promise<void>;
+  listLibrary(query?: LibraryQuery, signal?: AbortSignal): Promise<LibraryItem[]>;
+  getProgress(kind: ItemKind, id: string, signal?: AbortSignal): Promise<Progress | null>;
+  putProgress(kind: ItemKind, id: string, position: ListenPosition & { completed?: boolean }, signal?: AbortSignal): Promise<void>;
+  createBookmark(kind: ItemKind, id: string, position: ListenPosition, note: string, signal?: AbortSignal): Promise<Bookmark>;
+  listBookmarks(kind: ItemKind, id: string, signal?: AbortSignal): Promise<Bookmark[]>;
+  deleteBookmark(id: string, signal?: AbortSignal): Promise<void>;
   /** URL of the SSE stream (EventSource cannot send headers, so this is a plain URL). */
   eventsUrl(id: string): string;
   /**
@@ -504,6 +643,15 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   const podcastPath = (id: string): string => {
     if (!PODCAST_ID.test(id)) bad("podcast id");
     return `/api/v1/podcasts/${id}`;
+  };
+  const sessionPath = (id: string): string => {
+    if (!SESSION_ID.test(id)) bad("session id");
+    return `/api/v1/sessions/${id}`;
+  };
+  const itemPath = (kind: ItemKind, id: string): string => {
+    const ok = kind === "lesson" ? LESSON_ID_RE.test(id) : kind === "podcast" ? PODCAST_ID.test(id) : SESSION_ID.test(id);
+    if (!KINDS.includes(kind) || !ok) bad("item id");
+    return `${kind}/${id}`;
   };
   const tutorPath = (id: string) => `/api/v1/lessons/${encodeURIComponent(id)}/tutor`;
 
@@ -626,6 +774,64 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
     async deletePodcast(id, signal) {
       await request(podcastPath(id), { method: "DELETE", ...(signal ? { signal } : {}) });
+    },
+    async createSession(req, signal) {
+      const body = await request("/api/v1/sessions", { ...json(req), ...(signal ? { signal } : {}) });
+      if (!isObject(body) || typeof body["id"] !== "string" || !SESSION_ID.test(body["id"])) bad("create response");
+      return { id: body["id"] };
+    },
+    async getSession(id, signal) {
+      return parseSession(await request(sessionPath(id), signal ? { signal } : {}));
+    },
+    async cancelSession(id, signal) {
+      await request(`${sessionPath(id)}/cancel`, { method: "POST", ...(signal ? { signal } : {}) });
+    },
+    async resumeSession(id, signal) {
+      await request(`${sessionPath(id)}/resume`, { method: "POST", ...(signal ? { signal } : {}) });
+    },
+    async setSessionPosition(id, part, signal) {
+      await request(`${sessionPath(id)}/position`, { ...json({ part }), method: "PUT", ...(signal ? { signal } : {}) });
+    },
+    async deleteSession(id, signal) {
+      await request(sessionPath(id), { method: "DELETE", ...(signal ? { signal } : {}) });
+    },
+    async deleteLesson(id, signal) {
+      await request(`/api/v1/lessons/${itemPath("lesson", id).split("/")[1]}`, { method: "DELETE", ...(signal ? { signal } : {}) });
+    },
+    async listLibrary(query = {}, signal) {
+      const params = new URLSearchParams();
+      const text = (query.q ?? "").trim();
+      if (text !== "") params.set("q", text.slice(0, 100));
+      if (query.kind !== undefined) params.set("kind", query.kind);
+      if (query.inProgress === true) params.set("filter", "in_progress");
+      params.set("limit", String(query.limit ?? 50));
+      params.set("offset", String(query.offset ?? 0));
+      const body = await request(`/api/v1/library?${params.toString()}`, signal ? { signal } : {});
+      if (!isObject(body) || !Array.isArray(body["items"])) bad("library");
+      return body["items"].map(parseLibraryItem);
+    },
+    async getProgress(kind, id, signal) {
+      const body = await request(`/api/v1/progress/${itemPath(kind, id)}`, signal ? { signal } : {});
+      if (!isObject(body)) bad("progress");
+      return parseProgress(body["progress"]);
+    },
+    async putProgress(kind, id, position, signal) {
+      await request(`/api/v1/progress/${itemPath(kind, id)}`, { ...json(position), method: "PUT", ...(signal ? { signal } : {}) });
+    },
+    async createBookmark(kind, id, position, note, signal) {
+      itemPath(kind, id);
+      return parseBookmark(await request("/api/v1/bookmarks", { ...json({ kind, id, ...position, note }), ...(signal ? { signal } : {}) }));
+    },
+    async listBookmarks(kind, id, signal) {
+      const params = new URLSearchParams({ kind, id });
+      itemPath(kind, id);
+      const body = await request(`/api/v1/bookmarks?${params.toString()}`, signal ? { signal } : {});
+      if (!isObject(body) || !Array.isArray(body["bookmarks"])) bad("bookmark list");
+      return body["bookmarks"].map(parseBookmark);
+    },
+    async deleteBookmark(id, signal) {
+      if (!BOOKMARK_ID.test(id)) bad("bookmark id");
+      await request(`/api/v1/bookmarks/${id}`, { method: "DELETE", ...(signal ? { signal } : {}) });
     },
     imageUrl: (id) => (IMAGE_ID.test(id) ? `${base}/api/v1/images/${id}` : null),
     eventsUrl: (id) => `${base}/api/v1/lessons/${encodeURIComponent(id)}/events`,

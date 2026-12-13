@@ -5,6 +5,7 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 ## [Unreleased]
 
 ### Phase 9 — Long-Form Listening & Library (in progress)
+- **Task 5 — web library and long-session player.** Session start form, session page (outline, one flattened playlist, waits for unwritten parts, saves and resumes position, bookmarks, stop/resume writing), library page (search, kind filter, continue listening, delete with confirmation); 13 API client calls with strict parsers; 246 unit and 18 Chromium e2e tests pass against the mock backend. Not gapless-measured yet; real-server/browser runs are Task 6.
 
 - Task 4: `GET /library` (lessons, podcasts, sessions; title search, kind and in-progress filters), `PUT/GET /progress/{kind}/{id}`, bookmarks (`POST/GET/DELETE /bookmarks`); migration v7 with cleanup triggers. 523 unit tests.
 - Task 3: long-form sessions: `/api/v1/sessions` (create, poll, cancel, resume, position, delete); parts are written one after another, at most one part ahead of the listener; migration v6; part brief for lessons; part lessons cannot be deleted alone. 512 unit tests, TSan-clean session tests. Real-voice run: 20.9 min of audio, about 127 s to write a part that plays 312 s.

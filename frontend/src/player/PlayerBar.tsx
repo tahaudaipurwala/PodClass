@@ -17,7 +17,11 @@ export interface PlayerBarProps {
   controller: PlayerController;
   partCount: number | null; // known only when the lesson is complete
   /** Where the listener stopped last time; offered before the first play. */
-  resume?: { part: number; seconds: number } | null;
+  resume?: { part: number; seconds: number; label?: string } | null;
+  /** Called when the listener chooses "Continue" (the page may tell the server first). */
+  onResume?: () => void;
+  /** How to name the current item; sessions show "Part 2 · segment 3" for a playlist index. */
+  describe?: (index: number) => string;
   /** Replaces the play/pause button's action (the page uses it to leave the tutor first). */
   onPlayPause?: () => void;
   /** Shows an "Ask" button that interrupts the lesson; undefined hides it. */
@@ -26,7 +30,7 @@ export interface PlayerBarProps {
 }
 
 /** Fixed to the bottom of the screen: the controls stay reachable while the lesson scrolls. */
-export function PlayerBar({ state, controller, partCount, resume = null, onPlayPause, onInterrupt, interruptDisabled = false }: PlayerBarProps) {
+export function PlayerBar({ state, controller, partCount, resume = null, onResume, describe, onPlayPause, onInterrupt, interruptDisabled = false }: PlayerBarProps) {
   if (state.available === 0) return null;
   const idle = state.status === "idle";
   const playing = state.status === "playing" || state.status === "loading";
@@ -40,8 +44,13 @@ export function PlayerBar({ state, controller, partCount, resume = null, onPlayP
           {playing ? "⏸" : "▶"} <span>{label}</span>
         </button>
         {idle && resume !== null && (
-          <button onClick={() => controller.start(resume.part, resume.seconds)}>
-            Continue from part {resume.part + 1} ({formatTime(resume.seconds)})
+          <button
+            onClick={() => {
+              onResume?.();
+              controller.start(resume.part, resume.seconds);
+            }}
+          >
+            {resume.label ?? `Continue from part ${resume.part + 1}`} ({formatTime(resume.seconds)})
           </button>
         )}
         {!idle && (
@@ -91,7 +100,8 @@ export function PlayerBar({ state, controller, partCount, resume = null, onPlayP
         </div>
       )}
       <p className="player-status" role="status" aria-label="Player status" aria-live="polite">
-        {state.currentIndex !== null && `Part ${state.currentIndex + 1}${partCount !== null ? ` of ${partCount}` : ""}`}
+        {state.currentIndex !== null &&
+          (describe ? describe(state.currentIndex) : `Part ${state.currentIndex + 1}${partCount !== null ? ` of ${partCount}` : ""}`)}
         {status && ` · ${status}`}
         {state.error !== null && ` — ${state.error}`}
       </p>

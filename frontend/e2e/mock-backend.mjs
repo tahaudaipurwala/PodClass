@@ -445,6 +445,227 @@ function handlePodcasts(req, res, url, path) {
   return true;
 }
 
+// ---- Long sessions, library, progress, bookmarks (API_SPECIFICATION.md, sections 2e-2g) --------------
+const sessions = new Map(); // id -> record
+const progressStore = new Map(); // "kind/id" -> progress
+const bookmarkStore = new Map(); // id -> bookmark
+const SESSION_PARTS = [
+  ["Voltage and current", "What voltage and current are and how they relate."],
+  ["Resistance", "How resistance limits the current in a circuit."],
+  ["Putting it together", "Ohm's law used on a small worked circuit."],
+];
+const hex16 = () => randomBytes(8).toString("hex");
+
+function sessionJson(id) {
+  const r = sessions.get(id);
+  return {
+    id,
+    status: r.status,
+    title: r.title,
+    language: r.language,
+    level: "school",
+    voice: "",
+    minutes: r.minutes,
+    planned_minutes: r.title === "" ? 0 : SESSION_PARTS.length * 7,
+    playing_part: r.playing,
+    parts: r.title === "" ? [] : r.parts.map((p, index) => ({ index, title: SESSION_PARTS[index][0], focus: SESSION_PARTS[index][1], minutes: 7, status: p.status, lesson_id: p.lesson })),
+    error: null,
+    created_at: r.created,
+    updated_at: r.created,
+  };
+}
+
+function sessionStep(id) {
+  const r = sessions.get(id);
+  if (!r || r.status === "cancelled") return;
+  if (r.title === "") {
+    r.title = "Ohm's law in three parts";
+    r.status = "running";
+  }
+  const next = r.parts.findIndex((p) => p.status !== "ready");
+  if (next === -1) {
+    r.status = "completed";
+    return;
+  }
+  const part = r.parts[next];
+  if (next <= r.playing + 1) {
+    // a part is written in one step: its lesson exists, with all segments
+    if (part.status === "pending") {
+      part.status = "generating";
+    } else {
+      const lid = `lsn_${hex16()}`;
+      lessons.set(lid, { status: "completed", title: SESSION_PARTS[next][0], shown: segments.length, language: r.language, level: "school", voice: "", created: r.created, session: id });
+      part.lesson = lid;
+      part.status = "ready";
+      if (r.parts.every((p) => p.status === "ready")) r.status = "completed";
+    }
+  }
+  if (r.status === "running") r.timer = setTimeout(() => sessionStep(id), STEP_MS);
+}
+
+function itemExists(kind, id) {
+  return kind === "lesson" ? lessons.has(id) && !lessons.get(id).session : kind === "podcast" ? podcasts.has(id) : sessions.has(id);
+}
+
+function progressJson(prog) {
+  return prog ? { part: prog.part, segment: prog.segment, offset_ms: prog.offset_ms, completed: prog.completed, updated_at: prog.updated_at } : null;
+}
+
+function dropItem(kind, id) {
+  progressStore.delete(`${kind}/${id}`);
+  for (const [bid, b] of bookmarkStore) if (b.item_id === id) bookmarkStore.delete(bid);
+}
+
+/** Returns true when the request belongs to sessions, library, progress or bookmarks. */
+function handleLongForm(req, res, url, path) {
+  let match;
+  if (path === "/api/v1/sessions" && req.method === "POST") {
+    readRaw(req, (raw) => {
+      let body;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        return error(res, 400, "invalid_argument", "the request body is not valid JSON");
+      }
+      if (typeof body.notes !== "string" || body.notes.trim() === "") return error(res, 400, "invalid_argument", "notes must not be empty");
+      const minutes = body.minutes ?? 20;
+      if (!Number.isInteger(minutes) || minutes < 6 || minutes > 60) return error(res, 400, "invalid_argument", "minutes must be from 6 to 60");
+      const id = `ses_${hex16()}`;
+      sessions.set(id, { status: "planning", title: "", language: body.language ?? "en", minutes, playing: 0, created: Math.floor(Date.now() / 1000), parts: SESSION_PARTS.map(() => ({ status: "pending", lesson: null })), timer: null });
+      sessions.get(id).timer = setTimeout(() => sessionStep(id), STEP_MS);
+      send(res, 202, { id, status: "planning", links: { self: `/api/v1/sessions/${id}` } });
+    });
+    return true;
+  }
+  if (path === "/api/v1/sessions" && req.method === "GET") {
+    const list = [...sessions.entries()].reverse().map(([id, r]) => ({ id, status: r.status, title: r.title, language: r.language, minutes: r.minutes, parts: r.parts.length, parts_ready: r.parts.filter((p) => p.status === "ready").length, created_at: r.created }));
+    send(res, 200, { sessions: list });
+    return true;
+  }
+  if ((match = /^\/api\/v1\/sessions\/(ses_[0-9a-f]{16})(\/(?:cancel|resume|position))?$/.exec(path))) {
+    const id = match[1];
+    const r = sessions.get(id);
+    if (!r) return error(res, 404, "not_found", "no such session"), true;
+    const sub = match[2];
+    if (!sub && req.method === "GET") return send(res, 200, sessionJson(id)), true;
+    if (!sub && req.method === "DELETE") {
+      if (r.status === "running" || r.status === "planning") return error(res, 409, "conflict", "the session is still being written"), true;
+      for (const part of r.parts) if (part.lesson) lessons.delete(part.lesson);
+      sessions.delete(id);
+      dropItem("session", id);
+      return send(res, 200, { deleted: id, audio_files_removed: 0, audio_files_kept: 0 }), true;
+    }
+    if (sub === "/cancel" && req.method === "POST") {
+      if (r.status !== "running" && r.status !== "planning") return error(res, 409, "conflict", "the session is already finished"), true;
+      clearTimeout(r.timer);
+      r.status = "cancelled";
+      return send(res, 202, { id, status: "cancelling" }), true;
+    }
+    if (sub === "/resume" && req.method === "POST") {
+      if (r.status !== "failed" && r.status !== "cancelled") return error(res, 409, "conflict", "nothing to resume"), true;
+      r.status = "running";
+      r.parts.forEach((p) => p.status !== "ready" && (p.status = "pending"));
+      r.timer = setTimeout(() => sessionStep(id), STEP_MS);
+      return send(res, 202, { id, status: "running" }), true;
+    }
+    if (sub === "/position" && req.method === "PUT") {
+      readRaw(req, (raw) => {
+        let body;
+        try {
+          body = JSON.parse(raw);
+        } catch {
+          body = null;
+        }
+        if (!body || !Number.isInteger(body.part) || body.part < 0) return error(res, 400, "invalid_argument", 'send {"part": n} with n a whole number from 0');
+        r.playing = Math.min(body.part, r.parts.length - 1);
+        if (r.status === "running" && !r.timer) r.timer = setTimeout(() => sessionStep(id), STEP_MS);
+        send(res, 200, { id, part: r.playing });
+      });
+      return true;
+    }
+    return error(res, 404, "not_found", "no such route"), true;
+  }
+  if (path === "/api/v1/library" && req.method === "GET") {
+    const q = (url.searchParams.get("q") ?? "").toLowerCase();
+    const kind = url.searchParams.get("kind");
+    const inProgress = url.searchParams.get("filter") === "in_progress";
+    const items = [];
+    for (const [id, l] of lessons) if (!l.session) items.push({ kind: "lesson", id, title: l.title, language: l.language, status: l.status, created_at: l.created, duration_ms: l.shown * 2000, parts: 1 });
+    for (const [id, p] of podcasts) items.push({ kind: "podcast", id, title: p.title, language: p.language, status: p.status, created_at: p.created, duration_ms: 0, parts: 1 });
+    for (const [id, r] of sessions) items.push({ kind: "session", id, title: r.title, language: r.language, status: r.status, created_at: r.created, duration_ms: r.minutes * 60000, parts: r.parts.length });
+    const out = items
+      .filter((i) => (kind === null || i.kind === kind) && i.title.toLowerCase().includes(q))
+      .map((i) => ({ ...i, bookmarks: [...bookmarkStore.values()].filter((b) => b.item_id === i.id).length, progress: progressJson(progressStore.get(`${i.kind}/${i.id}`)) }))
+      .filter((i) => !inProgress || (i.progress && !i.progress.completed))
+      .reverse();
+    send(res, 200, { items: out });
+    return true;
+  }
+  if ((match = /^\/api\/v1\/progress\/(lesson|podcast|session)\/([a-z]{3}_[0-9a-f]{16})$/.exec(path))) {
+    const [, kind, id] = match;
+    if (!itemExists(kind, id)) return error(res, 404, "not_found", "no such item"), true;
+    if (req.method === "GET") return send(res, 200, { progress: progressJson(progressStore.get(`${kind}/${id}`)) }), true;
+    if (req.method === "PUT") {
+      readRaw(req, (raw) => {
+        let body;
+        try {
+          body = JSON.parse(raw);
+        } catch {
+          body = null;
+        }
+        const whole = (v) => v === undefined || (Number.isInteger(v) && v >= 0);
+        if (!body || !whole(body.part) || !whole(body.segment) || !whole(body.offset_ms)) return error(res, 400, "invalid_argument", "part, segment and offset_ms must be whole numbers from 0");
+        const prog = { part: body.part ?? 0, segment: body.segment ?? 0, offset_ms: body.offset_ms ?? 0, completed: body.completed === true, updated_at: Math.floor(Date.now() / 1000) };
+        progressStore.set(`${kind}/${id}`, prog);
+        if (kind === "session") {
+          const r = sessions.get(id);
+          r.playing = Math.min(prog.part, r.parts.length - 1);
+          if (r.status === "running" && !r.timer) r.timer = setTimeout(() => sessionStep(id), STEP_MS);
+        }
+        send(res, 200, { progress: progressJson(prog) });
+      });
+      return true;
+    }
+  }
+  if (path === "/api/v1/bookmarks" && req.method === "POST") {
+    readRaw(req, (raw) => {
+      let body;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        body = null;
+      }
+      if (!body || !["lesson", "podcast", "session"].includes(body.kind) || !itemExists(body.kind, body.id)) return error(res, 404, "not_found", "no such item");
+      if (typeof body.note !== "string" || body.note.length > 200) return error(res, 400, "invalid_argument", "the note is at most 200 characters");
+      const b = { id: `bm_${hex16()}`, kind: body.kind, item_id: body.id, part: body.part ?? 0, segment: body.segment ?? 0, offset_ms: body.offset_ms ?? 0, note: body.note, created_at: Math.floor(Date.now() / 1000) };
+      bookmarkStore.set(b.id, b);
+      send(res, 201, b);
+    });
+    return true;
+  }
+  if (path === "/api/v1/bookmarks" && req.method === "GET") {
+    const id = url.searchParams.get("id");
+    send(res, 200, { bookmarks: [...bookmarkStore.values()].filter((b) => b.item_id === id && b.kind === url.searchParams.get("kind")) });
+    return true;
+  }
+  if ((match = /^\/api\/v1\/bookmarks\/(bm_[0-9a-f]{16})$/.exec(path)) && req.method === "DELETE") {
+    if (!bookmarkStore.delete(match[1])) return error(res, 404, "not_found", "no such bookmark"), true;
+    send(res, 200, { deleted: match[1] });
+    return true;
+  }
+  if ((match = /^\/api\/v1\/lessons\/(lsn_[0-9a-f]{16})$/.exec(path)) && req.method === "DELETE") {
+    const l = lessons.get(match[1]);
+    if (!l) return error(res, 404, "not_found", "no such lesson"), true;
+    if (l.session) return error(res, 409, "conflict", "this lesson belongs to a session"), true;
+    if (l.status === "generating") return error(res, 409, "conflict", "the lesson is still being generated"), true;
+    lessons.delete(match[1]);
+    dropItem("lesson", match[1]);
+    send(res, 200, { deleted: match[1], audio_files_removed: 0, audio_files_kept: 3 });
+    return true;
+  }
+  return false;
+}
+
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://x");
   const path = url.pathname;
@@ -452,6 +673,7 @@ const server = createServer((req, res) => {
 
   if (req.method === "GET" && path === "/api/v1/health") return send(res, 200, { status: "ok", service: "podclass-mock" });
   if (handlePodcasts(req, res, url, path)) return;
+  if (handleLongForm(req, res, url, path)) return;
 
   if (req.method === "POST" && path === "/api/v1/lessons") {
     let raw = "";

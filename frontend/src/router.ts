@@ -4,13 +4,21 @@ export type Route =
   | { page: "new" }
   | { page: "lesson"; id: string }
   | { page: "podcasts" }
-  | { page: "podcast"; id: string };
+  | { page: "podcast"; id: string }
+  | { page: "library" }
+  | { page: "sessions" }
+  | { page: "session"; id: string };
 
 const LESSON_ID = /^lsn_[0-9a-f]{16}$/;
 const PODCAST_ID = /^pod_[0-9a-f]{16}$/;
+const SESSION_ID = /^ses_[0-9a-f]{16}$/;
 
 /** "#/lesson/lsn_…" → lesson page; anything else (including a malformed id) → the input page. */
 export function parseHash(hash: string): Route {
+  if (hash === "#/library" || hash === "#/library/") return { page: "library" };
+  if (hash === "#/session" || hash === "#/session/") return { page: "sessions" };
+  const session = /^#\/session\/([^/?#]+)$/.exec(hash)?.[1];
+  if (session !== undefined) return SESSION_ID.test(session) ? { page: "session", id: session } : { page: "sessions" };
   if (hash === "#/podcast" || hash === "#/podcast/") return { page: "podcasts" };
   const podcast = /^#\/podcast\/([^/?#]+)$/.exec(hash)?.[1];
   if (podcast !== undefined) return PODCAST_ID.test(podcast) ? { page: "podcast", id: podcast } : { page: "new" };
@@ -21,6 +29,9 @@ export function parseHash(hash: string): Route {
 
 export const podcastHash = (id: string): string => `#/podcast/${id}`;
 export const studioHash = "#/podcast";
+export const libraryHash = "#/library";
+export const sessionsHash = "#/session";
+export const sessionHash = (id: string): string => `#/session/${id}`;
 
 export const lessonHash = (id: string): string => `#/lesson/${id}`;
 

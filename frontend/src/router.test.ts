@@ -17,3 +17,15 @@ describe("parseHash", () => {
     expect(parseHash(podcastHash("pod_0123456789abcdef"))).toEqual({ page: "podcast", id: "pod_0123456789abcdef" });
   });
 });
+
+describe("library and session routes", () => {
+  it("knows the library, the session form and a session", () => {
+    expect(parseHash("#/library")).toEqual({ page: "library" });
+    expect(parseHash("#/session")).toEqual({ page: "sessions" });
+    expect(parseHash("#/session/ses_0123456789abcdef")).toEqual({ page: "session", id: "ses_0123456789abcdef" });
+  });
+  it("sends a malformed session id to the session form", () => {
+    expect(parseHash("#/session/nope")).toEqual({ page: "sessions" });
+    expect(parseHash("#/session/ses_0123456789abcdef/../x")).toEqual({ page: "new" });
+  });
+});

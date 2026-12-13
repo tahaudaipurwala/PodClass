@@ -4,8 +4,10 @@ import { createStore } from "./storage/createStore";
 import { InputPage } from "./pages/InputPage";
 import { LessonPage } from "./pages/LessonPage";
 import { PodcastPage } from "./pages/PodcastPage";
+import { LibraryPage } from "./pages/LibraryPage";
+import { SessionPage, SessionStartPage } from "./pages/SessionPages";
 import { PodcastStudioPage } from "./pages/PodcastStudioPage";
-import { lessonHash, podcastHash, studioHash, useRoute } from "./router";
+import { lessonHash, libraryHash, podcastHash, sessionHash, sessionsHash, studioHash, useRoute } from "./router";
 import "./styles.css";
 
 export function App() {
@@ -28,10 +30,23 @@ export function App() {
         <nav aria-label="Main">
           <a href="#">Lesson</a>
           <a href={studioHash}>Podcast studio</a>
+          <a href={sessionsHash}>Long session</a>
+          <a href={libraryHash}>Library</a>
         </nav>
       </header>
       <main id="main" tabIndex={-1}>
-        {route.page === "podcasts" ? (
+        {route.page === "library" ? (
+          <LibraryPage api={api} />
+        ) : route.page === "sessions" ? (
+          <SessionStartPage
+            api={api}
+            onCreated={(id) => {
+              window.location.hash = sessionHash(id);
+            }}
+          />
+        ) : route.page === "session" ? (
+          <SessionPage key={route.id} api={api} sessionId={route.id} onGone={() => (window.location.hash = libraryHash)} />
+        ) : route.page === "podcasts" ? (
           <PodcastStudioPage
             api={api}
             onCreated={(id) => {
