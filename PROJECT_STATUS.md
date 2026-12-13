@@ -8,9 +8,9 @@ Live milestone tracker for **PodClass**. Updated at the end of every task.
 
 | Field | Value |
 | :--- | :--- |
-| **Current phase** | Phase 10 — PWA, Android & iOS Build Configuration *(not started)* |
-| **Last completed task** | Phase 9 review — ⚠️ built and tested, two criteria partly proven ([review](docs/PHASE_9_REVIEW.md)) |
-| **Next task** | Phase 10, Task 1 — PWA manifest and service worker |
+| **Current phase** | Phase 10 — PWA, Android & iOS Build Configuration *(in progress)* |
+| **Last completed task** | Phase 10, Task 1 — PWA manifest and service worker ([notes](docs/learning/phase-10-task-1.md)) |
+| **Next task** | Phase 10, Task 2 — offline playback of chosen lessons |
 | **Open gates** | G1–G8 in [docs/PHASE_0_REVIEW.md](docs/PHASE_0_REVIEW.md#6-open-gates-carried-forward) |
 
 ---

@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/bundleCheck.mjs dist",
+    "build": "tsc --noEmit && vite build && node scripts/buildServiceWorker.mjs dist && node scripts/bundleCheck.mjs dist",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "preview": "vite preview",

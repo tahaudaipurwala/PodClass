@@ -8,12 +8,15 @@ import { LibraryPage } from "./pages/LibraryPage";
 import { SessionPage, SessionStartPage } from "./pages/SessionPages";
 import { PodcastStudioPage } from "./pages/PodcastStudioPage";
 import { lessonHash, libraryHash, podcastHash, sessionHash, sessionsHash, studioHash, useRoute } from "./router";
+import { PwaBar } from "./pwa/PwaBar";
+import { usePwa } from "./pwa/usePwa";
 import "./styles.css";
 
 export function App() {
   const route = useRoute();
   const api = useMemo(() => createApiClient(), []);
   const store = useMemo(() => createStore(), []);
+  const pwa = usePwa();
   const goNew = () => {
     window.location.hash = "";
   };
@@ -34,6 +37,7 @@ export function App() {
           <a href={libraryHash}>Library</a>
         </nav>
       </header>
+      <PwaBar pwa={pwa} />
       <main id="main" tabIndex={-1}>
         {route.page === "library" ? (
           <LibraryPage api={api} />

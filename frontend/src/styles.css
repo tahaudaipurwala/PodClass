@@ -165,3 +165,7 @@ h2 { font-size: 1.15rem; margin: 0 0 8px; }
 .bookmarks li { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
 
 .session { padding-bottom: 220px; } /* room for the fixed player */
+
+/* App status: offline, update, install (Phase 10) */
+.pwa-bar { max-width: 760px; margin: 8px auto 0; padding: 0 16px; }
+.pwa-bar p { margin: 4px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card, var(--bg)); }

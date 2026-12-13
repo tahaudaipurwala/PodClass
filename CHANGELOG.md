@@ -4,6 +4,9 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Phase 10 — PWA, Android & iOS Build Configuration (in progress)
+- **Task 1 — PWA manifest and service worker.** Installable manifest and icons, shell cached for offline start, API never cached, update prompt, offline notice, install button; 263 unit and 21 Chromium tests pass; found and fixed a `Vary: Origin` cache-match bug. Chromium/desktop only.
+
 ### Phase 9 — Long-Form Listening & Library (complete, with open items)
 - **Task 7 — review.** `docs/PHASE_9_REVIEW.md`: 2 of 4 acceptance criteria proven, 2 partly; open items listed.
 - **Task 6 — real-browser acceptance.** Real Chromium + real server + Kokoro (fake model): 14 gaps between 15 audio files, median 22 ms, max 50 ms; resume at 0:08 works; session delete leaves 0 audio files. Fixed: bookmark reply lacked `created_at` (web app rejected it); "Continue" overwrote the saved place with 0:00. Script: `docs/longform-sample/browser_gap.js`.
