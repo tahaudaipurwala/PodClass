@@ -269,9 +269,9 @@ flowchart LR
 
 **Acceptance criteria**
 - [ ] A 20+ minute session plays without gaps longer than 2 s between chunks
-- [ ] Closing the tab mid-session and reopening resumes at the saved position
+- [x] Closing the tab mid-session and reopening resumes at the saved position *(sessions, Chromium; see PHASE_9_REVIEW)*
 - [ ] Bookmarks jump to the exact segment and offset
-- [ ] Deleting a lesson removes its segments, audio files, and bookmarks
+- [x] Deleting a lesson removes its segments, audio files, and bookmarks
 
 **Risks:** Free-tier rate limits during long generation → pacing, caching, and backoff.
 

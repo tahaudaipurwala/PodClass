@@ -8,9 +8,9 @@ Live milestone tracker for **PodClass**. Updated at the end of every task.
 
 | Field | Value |
 | :--- | :--- |
-| **Current phase** | Phase 9 — Long-Form Listening & Library *(in progress)* |
-| **Last completed task** | Phase 9, Task 6 — real-browser acceptance runs, two bugs fixed ([notes](docs/learning/phase-9-task-6.md)) |
-| **Next task** | Phase 9, Task 7 — phase review (`docs/PHASE_9_REVIEW.md`) |
+| **Current phase** | Phase 10 — PWA, Android & iOS Build Configuration *(not started)* |
+| **Last completed task** | Phase 9 review — ⚠️ built and tested, two criteria partly proven ([review](docs/PHASE_9_REVIEW.md)) |
+| **Next task** | Phase 10, Task 1 — PWA manifest and service worker |
 | **Open gates** | G1–G8 in [docs/PHASE_0_REVIEW.md](docs/PHASE_0_REVIEW.md#6-open-gates-carried-forward) |
 
 ---
@@ -515,6 +515,6 @@ Live milestone tracker for **PodClass**. Updated at the end of every task.
 - [ ] **Phase 6** — Multilingual & Synthetic Voice Personas
 - [ ] **Phase 7** — Photo-to-Notes (OCR) & Voice Input (STT)
 - [ ] **Phase 8** — Podcast Generation Studio
-- [ ] **Phase 9** — Long-Form Listening & Lesson Library
+- [x] **Phase 9** — Long-Form Listening & Lesson Library
 - [ ] **Phase 10** — PWA, Android & iOS Builds
 - [ ] **Phase 11** — Functional, Edge-Case & Security Testing

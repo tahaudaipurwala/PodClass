@@ -4,7 +4,8 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
-### Phase 9 — Long-Form Listening & Library (in progress)
+### Phase 9 — Long-Form Listening & Library (complete, with open items)
+- **Task 7 — review.** `docs/PHASE_9_REVIEW.md`: 2 of 4 acceptance criteria proven, 2 partly; open items listed.
 - **Task 6 — real-browser acceptance.** Real Chromium + real server + Kokoro (fake model): 14 gaps between 15 audio files, median 22 ms, max 50 ms; resume at 0:08 works; session delete leaves 0 audio files. Fixed: bookmark reply lacked `created_at` (web app rejected it); "Continue" overwrote the saved place with 0:00. Script: `docs/longform-sample/browser_gap.js`.
 - **Task 5 — web library and long-session player.** Session start form, session page (outline, one flattened playlist, waits for unwritten parts, saves and resumes position, bookmarks, stop/resume writing), library page (search, kind filter, continue listening, delete with confirmation); 13 API client calls with strict parsers; 246 unit and 18 Chromium e2e tests pass against the mock backend. Not gapless-measured yet; real-server/browser runs are Task 6.
 
