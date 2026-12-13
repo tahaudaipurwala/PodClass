@@ -34,6 +34,15 @@ void register_library_routes(Router& router, std::shared_ptr<services::LibrarySe
                          if (!done) return error_response(done.error(), request.request_id);
                          return report_response(id, *done);
                      }});
+    router.add(Route{Method::Delete, "/api/v1/sessions/{id}", [library](const ApiRequest& request) {
+                         const auto& id = request.path_params.at("id");
+                         if (!util::is_session_id(id)) {
+                             return error_response(404, "not_found", "no such session", false, request.request_id);
+                         }
+                         auto done = library->delete_session(id);
+                         if (!done) return error_response(done.error(), request.request_id);
+                         return report_response(id, *done);
+                     }});
 }
 
 }  // namespace podclass::api

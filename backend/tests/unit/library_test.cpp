@@ -28,7 +28,7 @@ struct Rig {
     std::filesystem::path dir = std::filesystem::temp_directory_path() / ("podclass_library_" + util::random_hex(10));
     std::shared_ptr<SqliteLessonRepository> db = std::move(SqliteLessonRepository::open({})).value();
     std::shared_ptr<AudioStore> store = std::make_shared<AudioStore>(dir);
-    std::shared_ptr<LibraryService> library = std::make_shared<LibraryService>(db, db, db, db, store);
+    std::shared_ptr<LibraryService> library = std::make_shared<LibraryService>(db, db, db, db, db, store);
     ~Rig() { std::filesystem::remove_all(dir); }
 
     // Stores distinct audio bytes and returns the hash.

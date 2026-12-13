@@ -20,4 +20,8 @@ namespace podclass::util {
 [[nodiscard]] std::string new_podcast_id();
 [[nodiscard]] bool is_podcast_id(std::string_view text) noexcept;
 
+// Long-form sessions: "ses_" + 16 hex characters.
+[[nodiscard]] std::string new_session_id();
+[[nodiscard]] bool is_session_id(std::string_view text) noexcept;
+
 }  // namespace podclass::util

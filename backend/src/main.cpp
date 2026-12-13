@@ -18,6 +18,7 @@
 #include "api/lesson_routes.hpp"
 #include "api/library_routes.hpp"
 #include "api/podcast_routes.hpp"
+#include "api/session_routes.hpp"
 #include "api/tutor_routes.hpp"
 #include "api/image_routes.hpp"
 #include "api/ocr_routes.hpp"
@@ -31,6 +32,7 @@
 #include "services/lesson_service.hpp"
 #include "services/library_service.hpp"
 #include "services/podcast_service.hpp"
+#include "services/session_service.hpp"
 #include "services/tutor_service.hpp"
 #include "services/voice_preview.hpp"
 #include "storage/audio_store.hpp"
@@ -155,8 +157,14 @@ int main(int argc, char** argv) {
         std::cout << "Marked " << *stale << " unfinished podcast(s) from the last run as failed.\n";
     }
     podclass::api::register_podcast_routes(router, podcasts, podcast_store, hub);
-    auto library = std::make_shared<podclass::services::LibraryService>(lessons, tutor_store, podcast_store, sqlite,
-                                                                        audio_store);
+    std::shared_ptr<podclass::storage::ISessionRepository> session_store = sqlite;
+    auto sessions = std::make_shared<podclass::services::SessionService>(session_store, lessons, service, chain.provider);
+    if (const auto stale = sessions->recover(); stale && *stale > 0) {
+        std::cout << "Marked " << *stale << " unfinished long session(s) from the last run as failed (they can be resumed).\n";
+    }
+    podclass::api::register_session_routes(router, sessions, session_store);
+    auto library = std::make_shared<podclass::services::LibraryService>(lessons, tutor_store, podcast_store, session_store,
+                                                                        sqlite, audio_store);
     podclass::api::register_library_routes(router, library);
     std::shared_ptr<podclass::services::VoicePreviewService> previews;
     if (voice != nullptr) {
@@ -201,8 +209,9 @@ int main(int argc, char** argv) {
     }
     std::cout << "Stopping...\n";
     server.stop();        // no new requests
-    service->shutdown();  // cancels running lessons and joins the workers
-    tutor->shutdown();    // cancels running answers
+    sessions->shutdown();  // stops long sessions first: they call into the lesson service
+    service->shutdown();   // cancels running lessons and joins the workers
+    tutor->shutdown();     // cancels running answers
     podcasts->shutdown(); // cancels running scripts
     return 0;
 }

@@ -43,6 +43,9 @@ Result<void> ExplanationEngine::validate_request(std::string_view notes,
         return Error{ErrorCode::InvalidArgument,
                      "level must be school, undergraduate or postgraduate"};
     }
+    if (count_characters(options.part_brief) > kMaxPartBriefCharacters) {
+        return Error{ErrorCode::InvalidArgument, "the part brief is too long"};
+    }
     return ok();
 }
 
@@ -58,7 +61,7 @@ Result<GeneratedLesson> ExplanationEngine::generate(std::string_view notes,
     // --- 2. First attempt -----------------------------------------------------
     providers::LlmRequest request;
     request.system_instruction = build_system_instruction(options);
-    request.user_content = wrap_source_material(trimmed);
+    request.user_content = build_lesson_user_content(trimmed, options.part_brief);
     request.response_schema = lesson_schema_for_llm();
     request.temperature = 0.4;
     request.max_output_tokens = 8192;
@@ -93,7 +96,7 @@ Result<GeneratedLesson> ExplanationEngine::generate(std::string_view notes,
             ? language_problems
             : (parsed.is_discarded() ? std::vector<std::string>{"the answer was not valid JSON"}
                                      : find_lesson_problems(parsed));
-    request.user_content = build_repair_content(trimmed, response->text, problems);
+    request.user_content = build_repair_content(trimmed, response->text, problems, options.part_brief);
     request.temperature = 0.2;  // less creativity while fixing
 
     auto repaired = llm_->complete(request, token);

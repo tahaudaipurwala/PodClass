@@ -26,7 +26,7 @@ LessonService::~LessonService() {
 
 Result<std::string> LessonService::start(const LessonRequest& request) {
     if (auto valid =
-            ExplanationEngine::validate_request(request.notes, {request.language, request.level});
+            ExplanationEngine::validate_request(request.notes, {request.language, request.level, request.part_brief});
         !valid) {
         return valid.error();
     }
@@ -100,7 +100,7 @@ void LessonService::run(const std::string& id, const LessonRequest& request,
         finish_with(id, Error{ErrorCode::Cancelled, "cancelled"});
         return;
     }
-    auto generated = engine_.generate(request.notes, {request.language, request.level}, token);
+    auto generated = engine_.generate(request.notes, {request.language, request.level, request.part_brief}, token);
     if (!generated) {
         finish_with(id, generated.error());
         return;

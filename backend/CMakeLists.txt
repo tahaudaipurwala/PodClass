@@ -84,6 +84,7 @@ add_library(podclass_core STATIC
     src/services/podcast_events.cpp
     src/api/library_routes.cpp
     src/api/podcast_routes.cpp
+    src/api/session_routes.cpp
     src/storage/image_store.cpp
     src/api/image_routes.cpp
     src/api/ocr_routes.cpp
@@ -101,6 +102,7 @@ add_library(podclass_core STATIC
     src/services/lesson_service.cpp
     src/services/library_service.cpp
     src/services/longform_planner.cpp
+    src/services/session_service.cpp
     src/services/longform_validator.cpp
     src/services/answer_prompt.cpp
     src/services/tutor_service.cpp
@@ -195,6 +197,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/episode_test.cpp
         tests/unit/library_test.cpp
         tests/unit/longform_planner_test.cpp
+        tests/unit/session_test.cpp
         tests/unit/podcast_routes_test.cpp
         tests/unit/podcast_render_test.cpp
         tests/unit/podcast_repository_test.cpp

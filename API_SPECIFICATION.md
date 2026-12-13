@@ -283,3 +283,19 @@ Audio files (every turn and the finished episode) are fetched with `GET /api/v1/
 | `DELETE /api/v1/podcasts/{id}` | Same answer shape; removes the script, every turn's audio and the finished episode. `409` while being written or voiced. |
 
 Audio files are shared by content hash, so a file is deleted only when no other lesson, answer, podcast turn or episode still uses it (`audio_files_kept` counts those). Deleting twice answers `404`.
+
+## 2f. Long-form sessions (Module H)
+
+A session is an outline of parts; each part is an ordinary lesson written and voiced one after another.
+
+| Endpoint | Behaviour |
+| :--- | :--- |
+| `POST /api/v1/sessions` | Body `{"notes","language":"en"\|"hi","level","voice","minutes":6-60}` -> `202 {"id","status":"planning","links"}`. `400` invalid input, `429` busy (`Retry-After`). |
+| `GET /api/v1/sessions?limit&offset` | `{"sessions":[{id,status,title,language,minutes,parts,parts_ready,created_at}]}`, newest first. |
+| `GET /api/v1/sessions/{id}` | `{id,status,title,language,level,voice,minutes,planned_minutes,playing_part,parts:[{index,title,focus,minutes,status,lesson_id}],error,...}`. Status: `planning`, `running`, `completed`, `failed`, `cancelled`. Part status: `pending`, `generating`, `ready`, `failed`. Poll while running; play a ready part through `GET /api/v1/lessons/{lesson_id}`. |
+| `POST /api/v1/sessions/{id}/cancel` | `202`; `409` if already finished. Also cancels the part being written. |
+| `POST /api/v1/sessions/{id}/resume` | `202`. For a failed or cancelled session that has an outline: writes only the parts that are not ready. `409` otherwise. |
+| `PUT /api/v1/sessions/{id}/position` | Body `{"part": n}` -> `200`. Tells the server which part the listener is on; the server writes parts up to one beyond it. |
+| `DELETE /api/v1/sessions/{id}` | See section 2e. Removes the session and every part lesson with its audio; `409` while running. |
+
+A lesson that belongs to a session cannot be deleted on its own (`409`). Sessions that were running when the server stopped come back as `failed` ("interrupted") and can be resumed.

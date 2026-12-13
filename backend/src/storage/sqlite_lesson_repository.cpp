@@ -12,7 +12,7 @@ namespace {
 
 // Migrations: index i upgrades the database from version i to version i+1.
 // NEVER edit a migration that has shipped; append a new one.
-constexpr std::array<const char*, 5> kMigrations = {
+constexpr std::array<const char*, 6> kMigrations = {
     // v1: lessons and their segments
     R"SQL(
     CREATE TABLE lessons (
@@ -111,6 +111,35 @@ constexpr std::array<const char*, 5> kMigrations = {
     ALTER TABLE podcasts ADD COLUMN episode_ms INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE podcasts ADD COLUMN render_error_code TEXT NOT NULL DEFAULT '';
     ALTER TABLE podcasts ADD COLUMN render_error_message TEXT NOT NULL DEFAULT '';
+    )SQL",
+    // v6: long-form sessions (an outline of parts; each part is a lesson)
+    R"SQL(
+    CREATE TABLE sessions (
+        id             TEXT PRIMARY KEY,
+        status         TEXT NOT NULL CHECK (status IN ('planning','running','completed','failed','cancelled')),
+        title          TEXT NOT NULL DEFAULT '',
+        language       TEXT NOT NULL,
+        level          TEXT NOT NULL,
+        voice          TEXT NOT NULL DEFAULT '',
+        notes          TEXT NOT NULL,
+        target_minutes INTEGER NOT NULL,
+        playing_part   INTEGER NOT NULL DEFAULT 0,
+        error_code     TEXT NOT NULL DEFAULT '',
+        error_message  TEXT NOT NULL DEFAULT '',
+        created_at     INTEGER NOT NULL,
+        updated_at     INTEGER NOT NULL
+    );
+    CREATE TABLE session_parts (
+        session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        idx        INTEGER NOT NULL,
+        title      TEXT NOT NULL,
+        focus      TEXT NOT NULL,
+        minutes    INTEGER NOT NULL,
+        lesson_id  TEXT NOT NULL DEFAULT '',
+        status     TEXT NOT NULL CHECK (status IN ('pending','generating','ready','failed')),
+        PRIMARY KEY (session_id, idx)
+    );
+    CREATE INDEX session_parts_lesson ON session_parts(lesson_id);
     )SQL"
 };
 
@@ -1058,6 +1087,320 @@ Result<void> SqliteLessonRepository::finish_render(const std::string& id, Render
         if (q.exec() == 1) return ok();
         if (!podcast_status(*impl_->db, id)) return Error{ErrorCode::NotFound, "no such podcast"};
         return Error{ErrorCode::Conflict, "the episode is not being voiced"};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+// ---------------------------------------------------------------- sessions
+
+std::string_view to_string(SessionStatus status) noexcept {
+    switch (status) {
+        case SessionStatus::Planning: return "planning";
+        case SessionStatus::Running: return "running";
+        case SessionStatus::Completed: return "completed";
+        case SessionStatus::Failed: return "failed";
+        case SessionStatus::Cancelled: return "cancelled";
+    }
+    return "planning";
+}
+
+std::string_view to_string(PartStatus status) noexcept {
+    switch (status) {
+        case PartStatus::Pending: return "pending";
+        case PartStatus::Generating: return "generating";
+        case PartStatus::Ready: return "ready";
+        case PartStatus::Failed: return "failed";
+    }
+    return "pending";
+}
+
+namespace {
+
+SessionStatus session_status_from(std::string_view text) {
+    for (const auto s : {SessionStatus::Planning, SessionStatus::Running, SessionStatus::Completed, SessionStatus::Failed,
+                         SessionStatus::Cancelled}) {
+        if (to_string(s) == text) return s;
+    }
+    return SessionStatus::Failed;
+}
+
+PartStatus part_status_from(std::string_view text) {
+    for (const auto s : {PartStatus::Pending, PartStatus::Generating, PartStatus::Ready, PartStatus::Failed}) {
+        if (to_string(s) == text) return s;
+    }
+    return PartStatus::Failed;
+}
+
+Result<SessionStatus> session_status(SQLite::Database& db, const std::string& id) {
+    SQLite::Statement q(db, "SELECT status FROM sessions WHERE id = ?");
+    q.bind(1, id);
+    if (!q.executeStep()) return Error{ErrorCode::NotFound, "no such session"};
+    return session_status_from(q.getColumn(0).getString());
+}
+
+}  // namespace
+
+Result<void> SqliteLessonRepository::create_session(const NewSession& session) {
+    if (session.id.empty()) return Error{ErrorCode::InvalidArgument, "session id is empty"};
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        if (session_status(*impl_->db, session.id)) return Error{ErrorCode::Conflict, "a session with this id already exists"};
+        const auto now = static_cast<std::int64_t>(impl_->now());
+        SQLite::Statement q(*impl_->db,
+                            "INSERT INTO sessions (id, status, language, level, voice, notes, target_minutes, created_at, updated_at) "
+                            "VALUES (?, 'planning', ?, ?, ?, ?, ?, ?, ?)");
+        q.bind(1, session.id);
+        q.bind(2, session.language);
+        q.bind(3, session.level);
+        q.bind(4, session.voice);
+        q.bind(5, session.notes);
+        q.bind(6, session.target_minutes);
+        q.bind(7, now);
+        q.bind(8, now);
+        q.exec();
+        return ok();
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::save_plan(const std::string& id, const LongFormPlan& plan) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Transaction transaction(*impl_->db);
+        auto status = session_status(*impl_->db, id);
+        if (!status) return status.error();
+        if (*status != SessionStatus::Planning) return Error{ErrorCode::Conflict, "the session already has a plan or has finished"};
+        int index = 0;
+        for (const auto& part : plan.parts) {
+            SQLite::Statement ins(*impl_->db,
+                                  "INSERT INTO session_parts (session_id, idx, title, focus, minutes, status) VALUES (?, ?, ?, ?, ?, 'pending')");
+            ins.bind(1, id);
+            ins.bind(2, index++);
+            ins.bind(3, part.title);
+            ins.bind(4, part.focus);
+            ins.bind(5, part.minutes);
+            ins.exec();
+        }
+        SQLite::Statement q(*impl_->db, "UPDATE sessions SET status = 'running', title = ?, updated_at = ? WHERE id = ?");
+        q.bind(1, plan.title);
+        q.bind(2, static_cast<std::int64_t>(impl_->now()));
+        q.bind(3, id);
+        q.exec();
+        transaction.commit();
+        return ok();
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::set_part(const std::string& id, int index, PartStatus status, const std::string& lesson_id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        auto session = session_status(*impl_->db, id);
+        if (!session) return session.error();
+        SQLite::Statement q(*impl_->db, "UPDATE session_parts SET status = ?, lesson_id = ? WHERE session_id = ? AND idx = ?");
+        q.bind(1, std::string(to_string(status)));
+        q.bind(2, lesson_id);
+        q.bind(3, id);
+        q.bind(4, index);
+        if (q.exec() != 1) return Error{ErrorCode::InvalidArgument, "the session has no such part"};
+        SQLite::Statement touch(*impl_->db, "UPDATE sessions SET updated_at = ? WHERE id = ?");
+        touch.bind(1, static_cast<std::int64_t>(impl_->now()));
+        touch.bind(2, id);
+        touch.exec();
+        return ok();
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::set_playing_part(const std::string& id, int index) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        auto session = session_status(*impl_->db, id);
+        if (!session) return session.error();
+        SQLite::Statement count(*impl_->db, "SELECT COUNT(*) FROM session_parts WHERE session_id = ?");
+        count.bind(1, id);
+        count.executeStep();
+        const int parts = count.getColumn(0).getInt();
+        SQLite::Statement q(*impl_->db, "UPDATE sessions SET playing_part = ?, updated_at = ? WHERE id = ?");
+        q.bind(1, std::clamp(index, 0, std::max(parts - 1, 0)));
+        q.bind(2, static_cast<std::int64_t>(impl_->now()));
+        q.bind(3, id);
+        q.exec();
+        return ok();
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::finish_session(const std::string& id, SessionStatus status, const std::optional<Error>& error) {
+    if (status == SessionStatus::Planning || status == SessionStatus::Running) {
+        return Error{ErrorCode::InvalidArgument, "a session cannot be finished as planning or running"};
+    }
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db,
+                            "UPDATE sessions SET status = ?, error_code = ?, error_message = ?, updated_at = ? "
+                            "WHERE id = ? AND status IN ('planning','running')");
+        q.bind(1, std::string(to_string(status)));
+        q.bind(2, error ? std::string(podclass::to_string(error->code)) : std::string());
+        q.bind(3, error ? error->message : std::string());
+        q.bind(4, static_cast<std::int64_t>(impl_->now()));
+        q.bind(5, id);
+        if (q.exec() == 1) return ok();
+        auto existing = session_status(*impl_->db, id);
+        if (!existing) return existing.error();
+        return Error{ErrorCode::Conflict, "the session has already finished"};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::reopen_session(const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Transaction transaction(*impl_->db);
+        auto status = session_status(*impl_->db, id);
+        if (!status) return status.error();
+        if (*status != SessionStatus::Failed && *status != SessionStatus::Cancelled) {
+            return Error{ErrorCode::Conflict, "only a failed or cancelled session can be resumed"};
+        }
+        SQLite::Statement count(*impl_->db, "SELECT COUNT(*) FROM session_parts WHERE session_id = ?");
+        count.bind(1, id);
+        count.executeStep();
+        if (count.getColumn(0).getInt() == 0) {
+            return Error{ErrorCode::Conflict, "the session never got an outline; start a new one"};
+        }
+        SQLite::Statement parts(*impl_->db,
+                                "UPDATE session_parts SET status = 'pending', lesson_id = '' WHERE session_id = ? AND status != 'ready'");
+        parts.bind(1, id);
+        parts.exec();
+        SQLite::Statement q(*impl_->db,
+                            "UPDATE sessions SET status = 'running', error_code = '', error_message = '', updated_at = ? WHERE id = ?");
+        q.bind(1, static_cast<std::int64_t>(impl_->now()));
+        q.bind(2, id);
+        q.exec();
+        transaction.commit();
+        return ok();
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<SessionRecord> SqliteLessonRepository::get_session(const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db,
+                            "SELECT status, title, language, level, voice, target_minutes, playing_part, error_code, error_message, "
+                            "created_at, updated_at FROM sessions WHERE id = ?");
+        q.bind(1, id);
+        if (!q.executeStep()) return Error{ErrorCode::NotFound, "no such session"};
+        SessionRecord r;
+        r.id = id;
+        r.status = session_status_from(q.getColumn(0).getString());
+        r.title = q.getColumn(1).getString();
+        r.language = q.getColumn(2).getString();
+        r.level = q.getColumn(3).getString();
+        r.voice = q.getColumn(4).getString();
+        r.target_minutes = q.getColumn(5).getInt();
+        r.playing_part = q.getColumn(6).getInt();
+        r.error_code = q.getColumn(7).getString();
+        r.error_message = q.getColumn(8).getString();
+        r.created_at = q.getColumn(9).getInt64();
+        r.updated_at = q.getColumn(10).getInt64();
+        SQLite::Statement p(*impl_->db, "SELECT title, focus, minutes, lesson_id, status FROM session_parts WHERE session_id = ? ORDER BY idx");
+        p.bind(1, id);
+        while (p.executeStep()) {
+            r.parts.push_back({p.getColumn(0).getString(), p.getColumn(1).getString(), p.getColumn(2).getInt(),
+                               p.getColumn(3).getString(), part_status_from(p.getColumn(4).getString())});
+        }
+        return r;
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::string> SqliteLessonRepository::session_notes(const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "SELECT notes FROM sessions WHERE id = ?");
+        q.bind(1, id);
+        if (!q.executeStep()) return Error{ErrorCode::NotFound, "no such session"};
+        return q.getColumn(0).getString();
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::vector<SessionSummary>> SqliteLessonRepository::list_sessions(int limit, int offset) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db,
+                            "SELECT s.id, s.status, s.title, s.language, s.target_minutes, s.created_at, "
+                            "(SELECT COUNT(*) FROM session_parts p WHERE p.session_id = s.id), "
+                            "(SELECT COUNT(*) FROM session_parts p WHERE p.session_id = s.id AND p.status = 'ready') "
+                            "FROM sessions s ORDER BY s.created_at DESC, s.id DESC LIMIT ? OFFSET ?");
+        q.bind(1, std::clamp(limit, 1, 100));
+        q.bind(2, std::max(offset, 0));
+        std::vector<SessionSummary> out;
+        while (q.executeStep()) {
+            SessionSummary s;
+            s.id = q.getColumn(0).getString();
+            s.status = session_status_from(q.getColumn(1).getString());
+            s.title = q.getColumn(2).getString();
+            s.language = q.getColumn(3).getString();
+            s.target_minutes = q.getColumn(4).getInt();
+            s.created_at = q.getColumn(5).getInt64();
+            s.part_count = q.getColumn(6).getInt();
+            s.parts_ready = q.getColumn(7).getInt();
+            out.push_back(std::move(s));
+        }
+        return out;
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::remove_session(const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "DELETE FROM sessions WHERE id = ?");
+        q.bind(1, id);
+        if (q.exec() == 0) return Error{ErrorCode::NotFound, "no such session"};
+        return ok();
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::optional<std::string>> SqliteLessonRepository::session_of_lesson(const std::string& lesson_id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "SELECT session_id FROM session_parts WHERE lesson_id = ? LIMIT 1");
+        q.bind(1, lesson_id);
+        if (!q.executeStep()) return std::optional<std::string>{};
+        return std::optional<std::string>{q.getColumn(0).getString()};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<int> SqliteLessonRepository::fail_interrupted_sessions() {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Transaction transaction(*impl_->db);
+        SQLite::Statement parts(*impl_->db, "UPDATE session_parts SET status = 'failed' WHERE status = 'generating'");
+        parts.exec();
+        SQLite::Statement q(*impl_->db,
+                            "UPDATE sessions SET status = 'failed', error_code = 'internal', error_message = 'interrupted', "
+                            "updated_at = ? WHERE status IN ('planning','running')");
+        q.bind(1, static_cast<std::int64_t>(impl_->now()));
+        const int count = q.exec();
+        transaction.commit();
+        return count;
     } catch (const std::exception& e) {
         return db_error(e);
     }

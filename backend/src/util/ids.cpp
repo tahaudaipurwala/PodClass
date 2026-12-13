@@ -52,6 +52,18 @@ bool is_podcast_id(std::string_view text) noexcept {
     return true;
 }
 
+std::string new_session_id() {
+    return "ses_" + random_hex(16);
+}
+
+bool is_session_id(std::string_view text) noexcept {
+    if (text.size() != 20 || text.substr(0, 4) != "ses_") return false;
+    for (const char c : text.substr(4)) {
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+    }
+    return true;
+}
+
 bool is_lesson_id(std::string_view text) noexcept {
     if (text.size() != 20 || text.substr(0, 4) != "lsn_") {
         return false;

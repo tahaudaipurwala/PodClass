@@ -25,6 +25,7 @@ struct LessonRequest {
     std::string language = "en";
     std::string level = "undergraduate";
     std::string voice;  // persona id from the voice library; empty = the language's default
+    std::string part_brief = "";  // set only for a part of a long-form session (see LessonOptions::part_brief)
 };
 
 struct LessonServiceOptions {

@@ -2,6 +2,7 @@
 //
 //   DELETE /api/v1/lessons/{id}   -> 200 {"deleted":"lsn_...","audio_files_removed":n,"audio_files_kept":m}
 //   DELETE /api/v1/podcasts/{id}  -> same shape
+//   DELETE /api/v1/sessions/{id}  -> same shape; removes the session and the lessons of all its parts
 // 404 unknown/malformed id; 409 while the item is still being made or voiced (cancel it first).
 // Audio files are removed only when no other lesson or podcast uses the same file.
 #pragma once

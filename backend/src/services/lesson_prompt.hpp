@@ -17,7 +17,12 @@ namespace podclass::services {
 struct LessonOptions {
     std::string language = "en";          // en | hi | hinglish
     std::string level = "undergraduate";  // school | undergraduate | postgraduate
+    // Set for one part of a long session: which part this lesson is and what it must cover. Sent as DATA
+    // (inside <part_brief> tags), never as instructions. Empty = an ordinary lesson.
+    std::string part_brief;
 };
+
+inline constexpr std::size_t kMaxPartBriefCharacters = 2'000;
 
 // Hard limits (SECURITY_AND_PRIVACY.md §7).
 inline constexpr std::size_t kMaxSourceCharacters = 20'000;
@@ -35,10 +40,17 @@ inline constexpr std::size_t kMaxSegments = 12;
 // Wraps untrusted notes in <source_material> after neutralising the tags.
 [[nodiscard]] std::string wrap_source_material(std::string_view notes);
 
+// Wraps a part brief in <part_brief> after neutralising the tags.
+[[nodiscard]] std::string wrap_part_brief(std::string_view brief);
+
+// The notes, followed by the part brief when there is one: the user content of a lesson request.
+[[nodiscard]] std::string build_lesson_user_content(std::string_view notes, std::string_view part_brief);
+
 // User content for the single repair attempt: the notes, the invalid answer,
 // and the list of problems to fix.
 [[nodiscard]] std::string build_repair_content(std::string_view notes,
                                                std::string_view previous_answer,
-                                               const std::vector<std::string>& problems);
+                                               const std::vector<std::string>& problems,
+                                               std::string_view part_brief = {});
 
 }  // namespace podclass::services

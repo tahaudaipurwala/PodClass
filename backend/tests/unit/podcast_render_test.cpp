@@ -77,7 +77,7 @@ struct Rig {
             repo, llm, services::PodcastServiceOptions{1, 4}, services::PodcastRenderDeps{with_voice ? tts : nullptr, store, hub});
         Router router;
         register_podcast_routes(router, service, repo, hub);
-        register_library_routes(router, std::make_shared<services::LibraryService>(repo, repo, repo, repo, store));
+        register_library_routes(router, std::make_shared<services::LibraryService>(repo, repo, repo, repo, repo, store));
         register_audio_routes(router, store);
         GatewayOptions options;
         options.rate_burst = 10000;

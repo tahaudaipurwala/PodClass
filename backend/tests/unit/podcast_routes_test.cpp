@@ -44,7 +44,7 @@ struct Api {
         Router router;
         register_podcast_routes(router, service, repo);
         register_library_routes(router, std::make_shared<services::LibraryService>(
-                                            repo, repo, repo, repo, std::make_shared<storage::AudioStore>(audio_dir)));
+                                            repo, repo, repo, repo, repo, std::make_shared<storage::AudioStore>(audio_dir)));
         GatewayOptions options;
         options.rate_burst = 1000;
         gateway = std::make_unique<ApiGateway>(std::move(router), options);

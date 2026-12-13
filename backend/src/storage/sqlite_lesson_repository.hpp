@@ -9,6 +9,7 @@
 #include "storage/audio_usage.hpp"
 #include "storage/lesson_repository.hpp"
 #include "storage/podcast_repository.hpp"
+#include "storage/session_repository.hpp"
 #include "storage/tutor_repository.hpp"
 
 namespace podclass::storage {
@@ -20,7 +21,7 @@ struct SqliteOptions {
     std::function<std::int64_t()> now;  // default: system clock
 };
 
-class SqliteLessonRepository final : public ILessonRepository, public ITutorRepository, public IPodcastRepository, public IAudioUsage {
+class SqliteLessonRepository final : public ILessonRepository, public ITutorRepository, public IPodcastRepository, public ISessionRepository, public IAudioUsage {
 public:
     // Opens (creating if needed) the database and applies pending migrations.
     // Fails if the file is not a database, or was written by a NEWER PodClass.
@@ -62,6 +63,20 @@ public:
     Result<std::vector<PodcastSummary>> list_podcasts(int limit, int offset) override;
     Result<void> remove_podcast(const std::string& id) override;
     Result<int> fail_interrupted_podcasts() override;
+
+    // ISessionRepository
+    Result<void> create_session(const NewSession& session) override;
+    Result<void> save_plan(const std::string& id, const LongFormPlan& plan) override;
+    Result<void> set_part(const std::string& id, int index, PartStatus status, const std::string& lesson_id) override;
+    Result<void> set_playing_part(const std::string& id, int index) override;
+    Result<void> finish_session(const std::string& id, SessionStatus status, const std::optional<Error>& error) override;
+    Result<void> reopen_session(const std::string& id) override;
+    Result<SessionRecord> get_session(const std::string& id) override;
+    Result<std::string> session_notes(const std::string& id) override;
+    Result<std::vector<SessionSummary>> list_sessions(int limit, int offset) override;
+    Result<void> remove_session(const std::string& id) override;
+    Result<std::optional<std::string>> session_of_lesson(const std::string& lesson_id) override;
+    Result<int> fail_interrupted_sessions() override;
 
     // IAudioUsage
     Result<bool> audio_in_use(const std::string& hash) override;
