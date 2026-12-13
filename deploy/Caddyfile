@@ -1,0 +1,28 @@
+# Alternative to nginx: Caddy gets and renews a real certificate by itself (needs a public DNS name pointing here
+# and ports 80/443 open). Replace podclass.example.com.  Not run in the project's sandbox.
+podclass.example.com {
+	encode zstd gzip
+
+	# INTERIM PROTECTION (no accounts yet): uncomment, and make a hash with `caddy hash-password`.
+	# basic_auth {
+	#	you <hash>
+	# }
+
+	handle /api/* {
+		# flush_interval -1: send every byte at once, so Server-Sent Events are not held back.
+		reverse_proxy podclass:8080 {
+			flush_interval -1
+			transport http {
+				read_timeout 1h
+			}
+		}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+	header /sw.js Cache-Control "no-cache"
+	header /index.html Cache-Control "no-cache"
+}

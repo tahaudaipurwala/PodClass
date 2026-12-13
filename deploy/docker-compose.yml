@@ -1,0 +1,24 @@
+# Run:  cp ../backend/.env.example .env  (edit)  then  docker compose up -d --build
+# Not run in the project's sandbox (no container runtime there): see docs/DEPLOYMENT.md "What was verified".
+services:
+  podclass:
+    build: { context: .., dockerfile: backend/Dockerfile }
+    restart: unless-stopped
+    env_file: .env                 # GEMINI_API_KEY etc. stay on the server; this file is Git-ignored
+    environment:
+      PODCLASS_TTS_MODEL_DIR: /models/kokoro-multi-lang-v1_0
+      PODCLASS_STT_MODEL_DIR: /models/sherpa-onnx-whisper-tiny.en
+    volumes:
+      - podclass-data:/data
+      - ./models:/models:ro
+    expose: ["8080"]               # reachable by the proxy only, never published on the host
+  proxy:
+    build: { context: .., dockerfile: deploy/proxy.Dockerfile }
+    restart: unless-stopped
+    depends_on: [podclass]
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./certs:/certs:ro
+      # - ./htpasswd:/etc/nginx/htpasswd:ro
+volumes:
+  podclass-data:

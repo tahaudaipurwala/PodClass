@@ -9,8 +9,8 @@ Live milestone tracker for **PodClass**. Updated at the end of every task.
 | Field | Value |
 | :--- | :--- |
 | **Current phase** | Phase 10 — PWA, Android & iOS Build Configuration *(in progress)* |
-| **Last completed task** | Phase 10, Task 4 — iOS project and build docs (never built; needs a Mac) ([notes](docs/learning/phase-10-task-4.md)) |
-| **Next task** | Phase 10, Task 5 — container image, TLS reverse proxy with SSE, deployment guide |
+| **Last completed task** | Phase 10, Task 5 — container, proxy configs, deployment guide (never built or run) ([notes](docs/learning/phase-10-task-5.md)) |
+| **Next task** | Phase 10 review (`docs/PHASE_10_REVIEW.md`), then Phase 11 |
 | **Open gates** | G1–G8 in [docs/PHASE_0_REVIEW.md](docs/PHASE_0_REVIEW.md#6-open-gates-carried-forward) |
 
 ---
