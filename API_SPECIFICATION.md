@@ -299,3 +299,16 @@ A session is an outline of parts; each part is an ordinary lesson written and vo
 | `DELETE /api/v1/sessions/{id}` | See section 2e. Removes the session and every part lesson with its audio; `409` while running. |
 
 A lesson that belongs to a session cannot be deleted on its own (`409`). Sessions that were running when the server stopped come back as `failed` ("interrupted") and can be resumed.
+
+## 2g. Library, listening progress and bookmarks (Module I)
+
+| Endpoint | Behaviour |
+| :--- | :--- |
+| `GET /api/v1/library?q&kind&filter&limit&offset` | `{"items":[{kind,id,title,language,status,created_at,duration_ms,parts,bookmarks,progress}]}` across lessons, podcasts and sessions, newest first. `q`: title substring (case-insensitive, at most 100 characters, `%` and `_` are plain characters). `kind`: `lesson`, `podcast` or `session`. `filter=in_progress`: unfinished items, most recently listened first. Lessons that are parts of a session are not listed (the session is). `duration_ms`: lesson = voiced so far, podcast = episode, session = planned minutes. `400` on a bad filter or number. |
+| `GET /api/v1/progress/{kind}/{id}` | `{"progress": {part, segment, offset_ms, completed, updated_at} \| null}`; `404` unknown item. |
+| `PUT /api/v1/progress/{kind}/{id}` | Body `{part, segment, offset_ms, completed}` (all optional, default 0/false). `part` = session part (0 otherwise), `segment` = lesson segment or podcast turn. `400` if the position does not exist (part beyond the parts, segment beyond the part's segments; an unwritten session part accepts segment 0). For a session it also moves the listener position used by `/sessions` to decide how far ahead to write. |
+| `POST /api/v1/bookmarks` | Body `{kind, id, part, segment, offset_ms, note}` -> `201` with the stored bookmark (`id` is `bm_` + 16 hex). Note at most 200 characters; at most 200 bookmarks per item (`409`). |
+| `GET /api/v1/bookmarks?kind&id` | `{"bookmarks":[...]}` oldest first. |
+| `DELETE /api/v1/bookmarks/{id}` | `200` / `404`. |
+
+Deleting a lesson, podcast or session also deletes its progress and bookmarks.

@@ -17,6 +17,7 @@
 #include "api/core_routes.hpp"
 #include "api/lesson_routes.hpp"
 #include "api/library_routes.hpp"
+#include "api/listening_routes.hpp"
 #include "api/podcast_routes.hpp"
 #include "api/session_routes.hpp"
 #include "api/tutor_routes.hpp"
@@ -163,6 +164,8 @@ int main(int argc, char** argv) {
         std::cout << "Marked " << *stale << " unfinished long session(s) from the last run as failed (they can be resumed).\n";
     }
     podclass::api::register_session_routes(router, sessions, session_store);
+    std::shared_ptr<podclass::storage::IListeningRepository> listening_store = sqlite;
+    podclass::api::register_listening_routes(router, listening_store, sessions);
     auto library = std::make_shared<podclass::services::LibraryService>(lessons, tutor_store, podcast_store, session_store,
                                                                         sqlite, audio_store);
     podclass::api::register_library_routes(router, library);

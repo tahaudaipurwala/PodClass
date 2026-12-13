@@ -7,12 +7,14 @@
 #include <chrono>
 #include <mutex>
 
+#include "util/ids.hpp"
+
 namespace podclass::storage {
 namespace {
 
 // Migrations: index i upgrades the database from version i to version i+1.
 // NEVER edit a migration that has shipped; append a new one.
-constexpr std::array<const char*, 6> kMigrations = {
+constexpr std::array<const char*, 7> kMigrations = {
     // v1: lessons and their segments
     R"SQL(
     CREATE TABLE lessons (
@@ -140,6 +142,43 @@ constexpr std::array<const char*, 6> kMigrations = {
         PRIMARY KEY (session_id, idx)
     );
     CREATE INDEX session_parts_lesson ON session_parts(lesson_id);
+    )SQL",
+    // v7: where the listener left off and bookmarks; both disappear with their item (triggers, since an item is
+    // one of three tables)
+    R"SQL(
+    CREATE TABLE listening_progress (
+        kind       TEXT NOT NULL CHECK (kind IN ('lesson','podcast','session')),
+        item_id    TEXT NOT NULL,
+        part       INTEGER NOT NULL DEFAULT 0,
+        segment    INTEGER NOT NULL DEFAULT 0,
+        offset_ms  INTEGER NOT NULL DEFAULT 0,
+        completed  INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (kind, item_id)
+    );
+    CREATE TABLE bookmarks (
+        id         TEXT PRIMARY KEY,
+        kind       TEXT NOT NULL CHECK (kind IN ('lesson','podcast','session')),
+        item_id    TEXT NOT NULL,
+        part       INTEGER NOT NULL DEFAULT 0,
+        segment    INTEGER NOT NULL DEFAULT 0,
+        offset_ms  INTEGER NOT NULL DEFAULT 0,
+        note       TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL
+    );
+    CREATE INDEX bookmarks_item ON bookmarks(kind, item_id, created_at);
+    CREATE TRIGGER lessons_listening_cleanup AFTER DELETE ON lessons BEGIN
+        DELETE FROM listening_progress WHERE kind = 'lesson' AND item_id = old.id;
+        DELETE FROM bookmarks WHERE kind = 'lesson' AND item_id = old.id;
+    END;
+    CREATE TRIGGER podcasts_listening_cleanup AFTER DELETE ON podcasts BEGIN
+        DELETE FROM listening_progress WHERE kind = 'podcast' AND item_id = old.id;
+        DELETE FROM bookmarks WHERE kind = 'podcast' AND item_id = old.id;
+    END;
+    CREATE TRIGGER sessions_listening_cleanup AFTER DELETE ON sessions BEGIN
+        DELETE FROM listening_progress WHERE kind = 'session' AND item_id = old.id;
+        DELETE FROM bookmarks WHERE kind = 'session' AND item_id = old.id;
+    END;
     )SQL"
 };
 
@@ -1342,7 +1381,7 @@ Result<std::vector<SessionSummary>> SqliteLessonRepository::list_sessions(int li
                             "SELECT s.id, s.status, s.title, s.language, s.target_minutes, s.created_at, "
                             "(SELECT COUNT(*) FROM session_parts p WHERE p.session_id = s.id), "
                             "(SELECT COUNT(*) FROM session_parts p WHERE p.session_id = s.id AND p.status = 'ready') "
-                            "FROM sessions s ORDER BY s.created_at DESC, s.id DESC LIMIT ? OFFSET ?");
+                            "FROM sessions s ORDER BY s.created_at DESC, s.rowid DESC LIMIT ? OFFSET ?");
         q.bind(1, std::clamp(limit, 1, 100));
         q.bind(2, std::max(offset, 0));
         std::vector<SessionSummary> out;
@@ -1401,6 +1440,233 @@ Result<int> SqliteLessonRepository::fail_interrupted_sessions() {
         const int count = q.exec();
         transaction.commit();
         return count;
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+// ---------------------------------------------------------------- listening progress, bookmarks, library
+
+std::string_view to_string(ItemKind kind) noexcept {
+    switch (kind) {
+        case ItemKind::Lesson: return "lesson";
+        case ItemKind::Podcast: return "podcast";
+        case ItemKind::Session: return "session";
+    }
+    return "lesson";
+}
+
+std::optional<ItemKind> item_kind_from(std::string_view text) noexcept {
+    for (const auto k : {ItemKind::Lesson, ItemKind::Podcast, ItemKind::Session}) {
+        if (to_string(k) == text) return k;
+    }
+    return std::nullopt;
+}
+
+namespace {
+
+std::string escape_like(std::string_view text) {
+    std::string out;
+    for (const char c : text) {
+        if (c == '%' || c == '_' || c == '\\') out += '\\';
+        out += c;
+    }
+    return out;
+}
+
+}  // namespace
+
+Result<std::optional<std::vector<int>>> SqliteLessonRepository::item_shape(ItemKind kind, const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        std::vector<int> shape;
+        if (kind == ItemKind::Lesson) {
+            SQLite::Statement exists(*impl_->db, "SELECT 1 FROM lessons WHERE id = ?");
+            exists.bind(1, id);
+            if (!exists.executeStep()) return std::optional<std::vector<int>>{};
+            SQLite::Statement q(*impl_->db, "SELECT COUNT(*) FROM segments WHERE lesson_id = ?");
+            q.bind(1, id);
+            q.executeStep();
+            shape.push_back(q.getColumn(0).getInt());
+        } else if (kind == ItemKind::Podcast) {
+            SQLite::Statement exists(*impl_->db, "SELECT 1 FROM podcasts WHERE id = ?");
+            exists.bind(1, id);
+            if (!exists.executeStep()) return std::optional<std::vector<int>>{};
+            SQLite::Statement q(*impl_->db, "SELECT COUNT(*) FROM podcast_turns WHERE podcast_id = ?");
+            q.bind(1, id);
+            q.executeStep();
+            shape.push_back(q.getColumn(0).getInt());
+        } else {
+            SQLite::Statement exists(*impl_->db, "SELECT 1 FROM sessions WHERE id = ?");
+            exists.bind(1, id);
+            if (!exists.executeStep()) return std::optional<std::vector<int>>{};
+            SQLite::Statement q(*impl_->db,
+                                "SELECT (SELECT COUNT(*) FROM segments s WHERE s.lesson_id = p.lesson_id) "
+                                "FROM session_parts p WHERE p.session_id = ? ORDER BY p.idx");
+            q.bind(1, id);
+            while (q.executeStep()) shape.push_back(q.getColumn(0).getInt());
+        }
+        return std::optional<std::vector<int>>{std::move(shape)};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::save_progress(ItemKind kind, const std::string& id, const ListenPosition& position, bool completed) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db,
+                            "INSERT INTO listening_progress (kind, item_id, part, segment, offset_ms, completed, updated_at) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?) "
+                            "ON CONFLICT(kind, item_id) DO UPDATE SET part = excluded.part, segment = excluded.segment, "
+                            "offset_ms = excluded.offset_ms, completed = excluded.completed, updated_at = excluded.updated_at");
+        q.bind(1, std::string(to_string(kind)));
+        q.bind(2, id);
+        q.bind(3, position.part);
+        q.bind(4, position.segment);
+        q.bind(5, position.offset_ms);
+        q.bind(6, completed ? 1 : 0);
+        q.bind(7, static_cast<std::int64_t>(impl_->now()));
+        q.exec();
+        return ok();
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::optional<Progress>> SqliteLessonRepository::get_progress(ItemKind kind, const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db,
+                            "SELECT part, segment, offset_ms, completed, updated_at FROM listening_progress WHERE kind = ? AND item_id = ?");
+        q.bind(1, std::string(to_string(kind)));
+        q.bind(2, id);
+        if (!q.executeStep()) return std::optional<Progress>{};
+        Progress p;
+        p.position = {q.getColumn(0).getInt(), q.getColumn(1).getInt(), q.getColumn(2).getInt()};
+        p.completed = q.getColumn(3).getInt() != 0;
+        p.updated_at = q.getColumn(4).getInt64();
+        return std::optional<Progress>{p};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::string> SqliteLessonRepository::add_bookmark(const NewBookmark& bookmark) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement count(*impl_->db, "SELECT COUNT(*) FROM bookmarks WHERE kind = ? AND item_id = ?");
+        count.bind(1, std::string(to_string(bookmark.kind)));
+        count.bind(2, bookmark.item_id);
+        count.executeStep();
+        if (count.getColumn(0).getInt() >= kMaxBookmarksPerItem) {
+            return Error{ErrorCode::Conflict, "this item already has " + std::to_string(kMaxBookmarksPerItem) + " bookmarks"};
+        }
+        const std::string id = "bm_" + util::random_hex(16);
+        SQLite::Statement q(*impl_->db,
+                            "INSERT INTO bookmarks (id, kind, item_id, part, segment, offset_ms, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        q.bind(1, id);
+        q.bind(2, std::string(to_string(bookmark.kind)));
+        q.bind(3, bookmark.item_id);
+        q.bind(4, bookmark.position.part);
+        q.bind(5, bookmark.position.segment);
+        q.bind(6, bookmark.position.offset_ms);
+        q.bind(7, bookmark.note);
+        q.bind(8, static_cast<std::int64_t>(impl_->now()));
+        q.exec();
+        return id;
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::vector<Bookmark>> SqliteLessonRepository::list_bookmarks(ItemKind kind, const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db,
+                            "SELECT id, part, segment, offset_ms, note, created_at FROM bookmarks WHERE kind = ? AND item_id = ? "
+                            "ORDER BY rowid");
+        q.bind(1, std::string(to_string(kind)));
+        q.bind(2, id);
+        std::vector<Bookmark> out;
+        while (q.executeStep()) {
+            Bookmark b;
+            b.id = q.getColumn(0).getString();
+            b.kind = kind;
+            b.item_id = id;
+            b.position = {q.getColumn(1).getInt(), q.getColumn(2).getInt(), q.getColumn(3).getInt()};
+            b.note = q.getColumn(4).getString();
+            b.created_at = q.getColumn(5).getInt64();
+            out.push_back(std::move(b));
+        }
+        return out;
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::remove_bookmark(const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "DELETE FROM bookmarks WHERE id = ?");
+        q.bind(1, id);
+        if (q.exec() == 0) return Error{ErrorCode::NotFound, "no such bookmark"};
+        return ok();
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::vector<LibraryItem>> SqliteLessonRepository::list_library(const LibraryQuery& query) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db,
+                            "WITH items AS ("
+                            " SELECT 'lesson' AS kind, l.id AS id, l.title AS title, l.language AS language, l.status AS status,"
+                            "  l.created_at AS created_at, COALESCE((SELECT SUM(duration_ms) FROM segments s WHERE s.lesson_id = l.id), 0) AS duration_ms,"
+                            "  1 AS parts FROM lessons l WHERE l.id NOT IN (SELECT lesson_id FROM session_parts WHERE lesson_id != '')"
+                            " UNION ALL"
+                            " SELECT 'podcast', p.id, p.title, p.language, p.status, p.created_at, p.episode_ms, 1 FROM podcasts p"
+                            " UNION ALL"
+                            " SELECT 'session', s.id, s.title, s.language, s.status, s.created_at,"
+                            "  COALESCE((SELECT SUM(minutes) FROM session_parts sp WHERE sp.session_id = s.id), s.target_minutes) * 60000,"
+                            "  (SELECT COUNT(*) FROM session_parts sp WHERE sp.session_id = s.id) FROM sessions s)"
+                            " SELECT i.kind, i.id, i.title, i.language, i.status, i.created_at, i.duration_ms, i.parts,"
+                            "  pr.part, pr.segment, pr.offset_ms, pr.completed, pr.updated_at,"
+                            "  (SELECT COUNT(*) FROM bookmarks b WHERE b.kind = i.kind AND b.item_id = i.id)"
+                            " FROM items i LEFT JOIN listening_progress pr ON pr.kind = i.kind AND pr.item_id = i.id"
+                            " WHERE (?1 = '' OR i.kind = ?1)"
+                            "  AND (?2 = '' OR i.title LIKE ?2 ESCAPE '\\')"
+                            "  AND (?3 = 0 OR (pr.item_id IS NOT NULL AND pr.completed = 0))"
+                            " ORDER BY CASE WHEN ?3 = 1 THEN pr.updated_at ELSE i.created_at END DESC, i.id DESC"
+                            " LIMIT ?4 OFFSET ?5");
+        q.bind(1, query.kind ? std::string(to_string(*query.kind)) : std::string());
+        q.bind(2, query.text.empty() ? std::string() : "%" + escape_like(query.text) + "%");
+        q.bind(3, query.in_progress ? 1 : 0);
+        q.bind(4, std::clamp(query.limit, 1, 100));
+        q.bind(5, std::max(query.offset, 0));
+        std::vector<LibraryItem> out;
+        while (q.executeStep()) {
+            LibraryItem item;
+            item.kind = item_kind_from(q.getColumn(0).getString()).value_or(ItemKind::Lesson);
+            item.id = q.getColumn(1).getString();
+            item.title = q.getColumn(2).getString();
+            item.language = q.getColumn(3).getString();
+            item.status = q.getColumn(4).getString();
+            item.created_at = q.getColumn(5).getInt64();
+            item.duration_ms = q.getColumn(6).getInt64();
+            item.part_count = q.getColumn(7).getInt();
+            if (!q.getColumn(8).isNull()) {
+                Progress p;
+                p.position = {q.getColumn(8).getInt(), q.getColumn(9).getInt(), q.getColumn(10).getInt()};
+                p.completed = q.getColumn(11).getInt() != 0;
+                p.updated_at = q.getColumn(12).getInt64();
+                item.progress = p;
+            }
+            item.bookmark_count = q.getColumn(13).getInt();
+            out.push_back(std::move(item));
+        }
+        return out;
     } catch (const std::exception& e) {
         return db_error(e);
     }

@@ -6,6 +6,7 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 
 ### Phase 9 — Long-Form Listening & Library (in progress)
 
+- Task 4: `GET /library` (lessons, podcasts, sessions; title search, kind and in-progress filters), `PUT/GET /progress/{kind}/{id}`, bookmarks (`POST/GET/DELETE /bookmarks`); migration v7 with cleanup triggers. 523 unit tests.
 - Task 3: long-form sessions: `/api/v1/sessions` (create, poll, cancel, resume, position, delete); parts are written one after another, at most one part ahead of the listener; migration v6; part brief for lessons; part lessons cannot be deleted alone. 512 unit tests, TSan-clean session tests. Real-voice run: 20.9 min of audio, about 127 s to write a part that plays 312 s.
 - Task 2: long-form planner: outline of 2-12 parts (3-10 min each) from the notes, validated, one repair call, length within 50% of the target (flagged beyond 20%). 496 unit tests.
 - Task 1: `DELETE /lessons/{id}` and `/podcasts/{id}` remove rows, tutor answers and audio files; shared files (same hash) are kept while another item uses them. 482 unit tests.

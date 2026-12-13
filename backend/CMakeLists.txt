@@ -83,6 +83,7 @@ add_library(podclass_core STATIC
     src/services/podcast_service.cpp
     src/services/podcast_events.cpp
     src/api/library_routes.cpp
+    src/api/listening_routes.cpp
     src/api/podcast_routes.cpp
     src/api/session_routes.cpp
     src/storage/image_store.cpp
@@ -196,6 +197,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/podcast_engine_test.cpp
         tests/unit/episode_test.cpp
         tests/unit/library_test.cpp
+        tests/unit/listening_test.cpp
         tests/unit/longform_planner_test.cpp
         tests/unit/session_test.cpp
         tests/unit/podcast_routes_test.cpp
