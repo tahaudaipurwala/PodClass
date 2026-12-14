@@ -287,11 +287,11 @@ flowchart LR
 - Containerised backend, reverse proxy config (TLS, SSE buffering off), deployment guide
 
 **Acceptance criteria**
-- [ ] PWA installs on desktop Chrome/Edge and Android; cached lessons play offline
-- [ ] Android debug APK installs and completes the Phase 5 flow on a real device
+- [ ] PWA installs on desktop Chrome/Edge and Android; cached lessons play offline *(partly: Chromium installability + offline playback proven; no real install, Android untested)*
+- [ ] Android debug APK installs and completes the Phase 5 flow on a real device *(not met: no APK built; needs the user)*
 - [x] iOS build steps documented and marked "requires macOS + Xcode" *(documented in docs/IOS_BUILD.md; **not verified**: no Mac available)*
-- [ ] Mobile builds contain no API keys (APK inspected)
-- [ ] SSE works through the reverse proxy
+- [ ] Mobile builds contain no API keys (APK inspected) *(partly: bundle and project scanned; no APK yet)*
+- [ ] SSE works through the reverse proxy *(not met: configs untested)*
 
 **Risks:** Background audio and mic permissions differ per platform → use Capacitor plugins and test on real devices.
 
