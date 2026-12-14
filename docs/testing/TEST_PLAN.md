@@ -29,8 +29,8 @@ Automated suites (run on every change): backend 530 unit + 26 integration (ASan/
 | Check | Status |
 | :--- | :--- |
 | Dependency scan (npm) / secret scan | ✅ see `security-scan.md`; C++ libraries ❌ |
-| Prompt-injection test set | ⚠️ some tests exist (5 files); no consolidated labelled set and no run against a real model (a fake model cannot show whether a real one obeys injected text). Planned: a set of ≥ 30 hostile documents, with the prompt-construction checks (untrusted text only in data position, never in the system prompt) automated and the real-model behaviour left "needs you" |
-| Upload fuzzing | ⚠️ image sanitizer tests (magic bytes, corrupt); planned: random and truncated PNG/JPEG/PDF/WAV bodies must never crash (ASan) |
+| Prompt-injection test set | ⚠️ **structure proven, behaviour not**: 45 labelled hostile documents (`injection-corpus.json`), automated check that none can create or close a data block in any of 7 prompt builders (3 real gaps found and fixed). **Not tested:** whether a real model obeys injected text, leaks its system prompt, or changes the schema: needs your Gemini key (`docs/testing/injection_live.py` is not written yet) |
+| Upload fuzzing | ✅ for JPEG, PNG, speech WAV and model-output JSON: 4,000 seeded mutations per run, 300,000 per target in a long run, under ASan/UBSan, no crash. **Not covered:** PDF/document upload (no such endpoint exists), the HTTP/multipart layer, coverage-guided fuzzing (libFuzzer/AFL), decoders in the third-party speech engine |
 | Rate-limit tests | ✅ unit tests (`rate_limiter_test`, gateway); real-server burst: planned |
 | Authentication | ❌ not built (see `PHASE_10_REVIEW.md` item 3) |
 

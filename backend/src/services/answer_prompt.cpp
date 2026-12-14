@@ -9,16 +9,9 @@ namespace {
 
 using json = nlohmann::json;
 
-// The tags this file puts around untrusted text. Every untrusted block is cleaned of all of them.
-constexpr std::string_view kTags[] = {"lesson_context", "conversation_so_far", "student_question",
-                                      "source_material", "segment"};
-
+// Every untrusted block is cleaned of all prompt tags (see kPromptTags).
 std::string clean(std::string_view untrusted) {
-    std::string text(untrusted);
-    for (const auto tag : kTags) {
-        text = neutralise_tag(text, tag);
-    }
-    return text;
+    return neutralise_all_tags(untrusted);
 }
 
 // First `max_chars` code points of UTF-8 text, never cutting a character in half.

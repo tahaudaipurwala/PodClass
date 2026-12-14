@@ -46,10 +46,10 @@ std::string build_plan_system_instruction(const PlanOptions& options) {
 
 std::string build_plan_repair_content(std::string_view notes, std::string_view previous_answer, const std::string& problems) {
     std::string content = wrap_source_material(notes);
-    content += "\n\nYour previous answer was not a valid outline.\n<previous_answer>\n";
-    content += previous_answer.substr(0, 20'000);
-    content += "\n</previous_answer>\n\nFix these problems and return the complete corrected outline JSON:\n";
-    content += problems + "\n";
+    content += "\n\nYour previous answer was not a valid outline.\n";
+    content += wrap_previous_answer(previous_answer, 20'000);
+    content += "\n\nFix these problems and return the complete corrected outline JSON:\n";
+    content += neutralise_all_tags(problems) + "\n";
     return content;
 }
 

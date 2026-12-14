@@ -33,9 +33,22 @@ inline constexpr std::size_t kMaxSegments = 12;
 
 [[nodiscard]] std::string build_system_instruction(const LessonOptions& options);
 
-// Replaces any opening or closing copy of <tag_name ...> inside untrusted text (any letter case)
-// with a harmless [tag_name ...], so the text cannot close the block it is placed in.
+// Every tag this program puts around data. Untrusted text is cleaned of ALL of them, so it can neither close
+// its own block nor open another one.
+inline constexpr std::string_view kPromptTags[] = {"source_material", "part_brief",       "previous_answer",
+                                                   "lesson_context",  "conversation_so_far", "student_question",
+                                                   "segment"};
+
+// Replaces any opening or closing copy of <tag_name ...> inside untrusted text with [tag_name ...], so the text
+// cannot close the block it is placed in. Letter case, spaces/tabs around the pieces, a backslash, zero-width
+// characters (also inside the name) and full-width < and / are all seen through.
 [[nodiscard]] std::string neutralise_tag(std::string_view text, std::string_view tag_name);
+
+// neutralise_tag for every tag in kPromptTags.
+[[nodiscard]] std::string neutralise_all_tags(std::string_view text);
+
+// "<previous_answer>...</previous_answer>" around a model's earlier answer (cut to max_bytes, tags neutralised).
+[[nodiscard]] std::string wrap_previous_answer(std::string_view previous_answer, std::size_t max_bytes);
 
 // Wraps untrusted notes in <source_material> after neutralising the tags.
 [[nodiscard]] std::string wrap_source_material(std::string_view notes);

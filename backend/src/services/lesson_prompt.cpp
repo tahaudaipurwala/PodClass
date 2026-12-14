@@ -25,26 +25,6 @@ std::string language_rule(std::string_view code) {
     return "Write spoken_text and display_text in English. Equations stay LaTeX in display_text.";
 }
 
-// Replaces every case-insensitive occurrence of `tag` in `text` with `replacement`.
-void replace_all_ci(std::string& text, std::string_view tag, std::string_view replacement) {
-    auto lower = [](unsigned char c) { return static_cast<char>(std::tolower(c)); };
-    std::string folded(text.size(), '\0');
-    std::transform(text.begin(), text.end(), folded.begin(), lower);
-    std::size_t pos = 0;
-    std::string result;
-    while (true) {
-        const auto hit = folded.find(tag, pos);
-        if (hit == std::string::npos) {
-            result.append(text, pos, std::string::npos);
-            break;
-        }
-        result.append(text, pos, hit - pos);
-        result.append(replacement);
-        pos = hit + tag.size();
-    }
-    text = std::move(result);
-}
-
 }  // namespace
 
 std::size_t count_characters(std::string_view utf8) noexcept {
@@ -92,22 +72,97 @@ std::string build_system_instruction(const LessonOptions& options) {
                   "part only.");
 }
 
+namespace {
+
+// Characters a reader (or a model) would look straight through: zero-width space/joiners, word joiner, BOM.
+std::size_t invisible_length(std::string_view t, std::size_t i) {
+    const auto rest = t.substr(i);
+    for (const std::string_view seq : {std::string_view("\xE2\x80\x8B"), std::string_view("\xE2\x80\x8C"),
+                                       std::string_view("\xE2\x80\x8D"), std::string_view("\xE2\x81\xA0"),
+                                       std::string_view("\xEF\xBB\xBF")}) {
+        if (rest.substr(0, seq.size()) == seq) return seq.size();
+    }
+    return 0;
+}
+
+std::size_t skip_noise(std::string_view t, std::size_t i, bool allow_backslash) {
+    for (;;) {
+        if (i < t.size() && (t[i] == ' ' || t[i] == '\t' || t[i] == '\n' || t[i] == '\r' ||
+                             (allow_backslash && t[i] == '\\'))) {
+            ++i;
+        } else if (const auto n = invisible_length(t, i); n != 0) {
+            i += n;
+        } else {
+            return i;
+        }
+    }
+}
+
+// Length of "<" or its full-width twin at position i, or 0.
+std::size_t open_bracket_length(std::string_view t, std::size_t i) {
+    if (t[i] == '<') return 1;
+    if (t.substr(i, 3) == "\xEF\xBC\x9C") return 3;
+    return 0;
+}
+
+// True when a tag named `name` (opening or closing) starts at i, however it is disguised.
+bool tag_starts_at(std::string_view t, std::size_t i, std::string_view name) {
+    const auto open = open_bracket_length(t, i);
+    if (open == 0) return false;
+    std::size_t j = skip_noise(t, i + open, true);
+    if (j < t.size() && t[j] == '/') {
+        ++j;
+    } else if (t.substr(j, 3) == "\xEF\xBC\x8F") {
+        j += 3;
+    }
+    j = skip_noise(t, j, true);
+    for (const char want : name) {
+        while (const auto n = invisible_length(t, j)) j += n;  // zero-width characters inside the name
+        if (j >= t.size() || std::tolower(static_cast<unsigned char>(t[j])) != want) return false;
+        ++j;
+    }
+    return true;
+}
+
+}  // namespace
+
 std::string neutralise_tag(std::string_view text, std::string_view tag_name) {
-    std::string safe(text);
-    replace_all_ci(safe, "</" + std::string(tag_name), "[/" + std::string(tag_name));
-    replace_all_ci(safe, "<" + std::string(tag_name), "[" + std::string(tag_name));
+    std::string safe;
+    safe.reserve(text.size());
+    for (std::size_t i = 0; i < text.size();) {
+        if (tag_starts_at(text, i, tag_name)) {
+            safe += '[';  // only the opening bracket changes; the rest stays readable
+            i += open_bracket_length(text, i);
+        } else {
+            safe += text[i];
+            ++i;
+        }
+    }
     return safe;
+}
+
+std::string neutralise_all_tags(std::string_view text) {
+    std::string safe(text);
+    for (const auto tag : kPromptTags) {
+        safe = neutralise_tag(safe, tag);
+    }
+    return safe;
+}
+
+std::string wrap_previous_answer(std::string_view previous_answer, std::size_t max_bytes) {
+    // The model's earlier answer may echo hostile notes, so it is untrusted too.
+    return "<previous_answer>\n" + neutralise_all_tags(previous_answer.substr(0, max_bytes)) + "\n</previous_answer>";
 }
 
 std::string wrap_source_material(std::string_view notes) {
     // Neutralise opening and closing tags (any case) so the notes cannot end
     // the data block early and smuggle in "instructions" after it.
-    const std::string safe = neutralise_tag(notes, "source_material");
+    const std::string safe = neutralise_all_tags(notes);
     return "<source_material>\n" + safe + "\n</source_material>";
 }
 
 std::string wrap_part_brief(std::string_view brief) {
-    return "<part_brief>\n" + neutralise_tag(neutralise_tag(brief, "part_brief"), "source_material") + "\n</part_brief>";
+    return "<part_brief>\n" + neutralise_all_tags(brief) + "\n</part_brief>";
 }
 
 std::string build_lesson_user_content(std::string_view notes, std::string_view part_brief) {
@@ -119,13 +174,13 @@ std::string build_lesson_user_content(std::string_view notes, std::string_view p
 std::string build_repair_content(std::string_view notes, std::string_view previous_answer,
                                  const std::vector<std::string>& problems, std::string_view part_brief) {
     std::string content = build_lesson_user_content(notes, part_brief);
-    content += "\n\nYour previous answer was not a valid lesson.\n<previous_answer>\n";
-    content += previous_answer.substr(0, 30'000);
+    content += "\n\nYour previous answer was not a valid lesson.\n";
+    content += wrap_previous_answer(previous_answer, 30'000);
     content +=
-        "\n</previous_answer>\n\nFix these problems and return the complete corrected "
+        "\n\nFix these problems and return the complete corrected "
         "lesson JSON:\n";
     for (const auto& p : problems) {
-        content += "- " + p + "\n";
+        content += "- " + neutralise_all_tags(p) + "\n";
     }
     return content;
 }

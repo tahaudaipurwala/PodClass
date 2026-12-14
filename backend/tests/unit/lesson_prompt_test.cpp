@@ -39,7 +39,7 @@ TEST(LessonPrompt, NotesCannotCloseTheDataBlock) {
     EXPECT_EQ(w.find("<source_material>"), 0U);
     EXPECT_EQ(w.find("<source_material>", 1), std::string::npos);
     EXPECT_EQ(w.find("</source_material>"), w.size() - std::string("</source_material>").size());
-    EXPECT_NE(w.find("[/source_material"), std::string::npos);
+    EXPECT_NE(w.find("[/SOURCE_MATERIAL"), std::string::npos);
     EXPECT_EQ(w.find("</SOURCE_MATERIAL>"), std::string::npos);
 }
 
