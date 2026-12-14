@@ -5,6 +5,7 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 ## [Unreleased]
 
 ### Phase 11 — Functional, Edge-Case & Security Testing (in progress)
+- **Task 4 — Accessibility.** 33 e2e + 24 contrast checks; fixed page titles, focus on navigation, `aria-current`, input/file target sizes, control-border contrast, reduced motion. Automated only; no screen reader.
 - **Task 3 — Injection and fuzzing.** 45-document injection corpus + test over 7 prompt builders; fixed disguised closing tags, foreign-tag opening and unfiltered repair prompts; seeded fuzzing of JPEG/PNG/WAV/model JSON (no crash). Real-model behaviour untested.
 - **Task 2 — Edge cases.** `edge_case_test.cpp` (19 tests), `docs/testing/edge_live.py` (27 live checks: odd input, dropped streams, cancel/interrupt storms). No product bug found.
 - **Task 1 — Test plan and scans.** `docs/testing/TEST_PLAN.md`, `scripts/security-scan.sh`, `docs/testing/security-scan.md`: npm audit 0 findings, no secrets in tree or history; C++ dependencies not scanned.

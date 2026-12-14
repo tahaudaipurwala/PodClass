@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createApiClient } from "./api/client";
 import { createStore } from "./storage/createStore";
 import { InputPage } from "./pages/InputPage";
@@ -15,8 +15,53 @@ import { PwaBar } from "./pwa/PwaBar";
 import { usePwa } from "./pwa/usePwa";
 import "./styles.css";
 
+type Page = ReturnType<typeof useRoute>["page"];
+
+// Which navigation link stands for the page being shown (so it can say aria-current="page").
+function isCurrent(link: "lesson" | "podcasts" | "sessions" | "library" | "server", page: Page): boolean {
+  switch (link) {
+    case "lesson":
+      return page === "new" || page === "lesson";
+    case "podcasts":
+      return page === "podcasts" || page === "podcast";
+    case "sessions":
+      return page === "sessions" || page === "session";
+    default:
+      return page === link;
+  }
+}
+
+/**
+ * Two things a page load does for free but a single-page app must do itself (WCAG 2.4.2, 2.4.3):
+ *  - the browser tab / screen reader title names the page: it follows the page's own heading, even when that
+ *    heading arrives later (a lesson's title);
+ *  - when the person moves to another page, keyboard focus goes into the new content instead of staying on
+ *    the link that was pressed (the first load is left alone).
+ */
+function usePageChrome(routeKey: string) {
+  const first = useRef(true);
+  useEffect(() => {
+    const main = document.getElementById("main");
+    if (main === null) return;
+    const updateTitle = () => {
+      const heading = main.querySelector("h1")?.textContent?.trim();
+      document.title = heading ? `${heading} – PodClass` : "PodClass";
+    };
+    updateTitle();
+    const observer = new MutationObserver(updateTitle);
+    observer.observe(main, { childList: true, subtree: true, characterData: true });
+    if (first.current) {
+      first.current = false;
+    } else {
+      main.focus({ preventScroll: false });
+    }
+    return () => observer.disconnect();
+  }, [routeKey]);
+}
+
 export function App() {
   const route = useRoute();
+  usePageChrome(route.page + ("id" in route ? `:${route.id}` : ""));
   const native = useMemo(() => isNativeApp(), []);
   const [address] = useState(() => (native ? getServerAddress() : null));
   // In the browser the API is on the page's own origin; in the app it is the person's server.
@@ -25,6 +70,7 @@ export function App() {
   // Saved lessons rely on the service worker, which the app does not use (its files are on the phone).
   const offline = useMemo(() => (native ? undefined : new OfflineLibrary()), [native]);
   const pwa = usePwa();
+  const current = (link: Parameters<typeof isCurrent>[0]) => (isCurrent(link, route.page) ? { "aria-current": "page" as const } : {});
   const goNew = () => {
     window.location.hash = "";
   };
@@ -47,11 +93,15 @@ export function App() {
           PodClass
         </a>
         <nav aria-label="Main">
-          <a href="#">Lesson</a>
-          <a href={studioHash}>Podcast studio</a>
-          <a href={sessionsHash}>Long session</a>
-          <a href={libraryHash}>Library</a>
-          {native && <a href="#/server">Server</a>}
+          <a href="#" {...current("lesson")}>Lesson</a>
+          <a href={studioHash} {...current("podcasts")}>Podcast studio</a>
+          <a href={sessionsHash} {...current("sessions")}>Long session</a>
+          <a href={libraryHash} {...current("library")}>Library</a>
+          {native && (
+            <a href="#/server" {...current("server")}>
+              Server
+            </a>
+          )}
         </nav>
       </header>
       <PwaBar pwa={pwa} />

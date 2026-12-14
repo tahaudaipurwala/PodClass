@@ -9,8 +9,8 @@ Live milestone tracker for **PodClass**. Updated at the end of every task.
 | Field | Value |
 | :--- | :--- |
 | **Current phase** | Phase 11 — Functional, Edge-Case & Security Testing *(in progress)* |
-| **Last completed task** | Phase 11, Task 3 — injection corpus (3 gaps found and fixed) and upload fuzzing ([log](docs/testing/injection-and-fuzz-2026-12-14.md)) |
-| **Next task** | Phase 11, Task 4 — accessibility pass |
+| **Last completed task** | Phase 11, Task 4 — accessibility pass: 4 gaps fixed, automated only ([log](docs/testing/accessibility.md)) |
+| **Next task** | Phase 11, Task 5 — known limitations, full re-run, Phase 11 review |
 | **Open gates** | G1–G8 in [docs/PHASE_0_REVIEW.md](docs/PHASE_0_REVIEW.md#6-open-gates-carried-forward) |
 
 ---
