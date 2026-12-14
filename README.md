@@ -8,7 +8,7 @@ PodClass converts textbooks, lecture notes, photographs of handwritten or printe
 
 ## Project Status
 
-**Phases 0 (design), 1 (toolchain), 2 (console prototype), 3 (HTTP backend) and 4 (web app) are complete.** The C++20 backend turns notes into a validated lesson (Gemini → Groq → local fallback) and into one WAV file per segment (offline Kokoro voice), and serves it over a REST + Server-Sent Events API with seekable audio, persistence and cancel (see [API_SPECIFICATION.md](API_SPECIFICATION.md)); 262 tests pass on Windows MSVC and Linux GCC in CI. The React web app (paste notes, watch parts appear, listen with seek and speed, resume after reload) has 129 unit and 7 browser tests. Next: Phase 5, the interactive tutor. Set up a Windows 11 machine with [docs/setup/windows-11.md](docs/setup/windows-11.md) and check it with `scripts/verify-env.ps1`. Live tracker: [PROJECT_STATUS.md](PROJECT_STATUS.md).
+**All twelve build phases (0–11) are implemented and reviewed. This is a feature-complete, automatically well-tested project that has *not* been proven with real users, a real phone or a live production model**: see [Known limitations](#known-limitations) before relying on it. The C++20 backend turns notes, photos or speech into validated lessons, multi-host podcasts and 20+ minute sessions (Gemini → Groq → local fallback; offline Kokoro voices; Whisper speech input) and serves them over a REST + Server-Sent Events API; the React web app (installable as a PWA, offline lessons, interrupt-and-ask tutor) and Capacitor Android/iOS projects sit on top. Automated evidence on Linux: 562 backend unit + 26 integration tests (AddressSanitizer, UBSan and ThreadSanitizer clean), 323 web unit tests and 57 Chromium browser tests. Set up a Windows 11 machine with [docs/setup/windows-11.md](docs/setup/windows-11.md). Live tracker: [PROJECT_STATUS.md](PROJECT_STATUS.md); per-phase results: `docs/PHASE_*_REVIEW.md`; test evidence: [docs/testing/](docs/testing/).
 
 ---
 
@@ -130,16 +130,41 @@ Files marked with a phase are created when that phase is reached; see [PROJECT_S
 | :--- | :--- |
 | **0** | Research, Feasibility, and System Design ✅ *complete* |
 | **1** | Windows 11 Development Environment (MSVC, CMake, Git, Node.js) & C++ Fundamentals ✅ *complete* |
-| **2** | C++20 Console Prototype (LLM Explanation + C++ TTS Audio Output) *(next)* |
-| **3** | C++20 HTTP Backend & REST/Streaming API |
-| **4** | React + TypeScript Web Application & Audio Player |
-| **5** | Real-Time Interactive AI Tutor & Interruption Handling |
-| **6** | Multilingual Explanations & Original Synthetic Voice Personas |
-| **7** | Photo-to-Notes (OCR) & Voice Input (Speech-to-Text) |
-| **8** | Multi-Host Podcast Generation Studio |
-| **9** | Long-Form Listening (20+ Minutes) & Lesson Library Persistence |
-| **10** | Progressive Web App (PWA), Android, & iOS Build Configuration |
-| **11** | Comprehensive Functional, Edge-Case, & Security Testing |
+| **2** | C++20 Console Prototype (LLM Explanation + C++ TTS Audio Output) ✅ *complete* |
+| **3** | C++20 HTTP Backend & REST/Streaming API ✅ *complete* |
+| **4** | React + TypeScript Web Application & Audio Player ✅ *complete* |
+| **5** | Real-Time Interactive AI Tutor & Interruption Handling ✅ *complete* |
+| **6** | Multilingual Explanations & Original Synthetic Voice Personas ⚠️ *built; open items, see its review* |
+| **7** | Photo-to-Notes (OCR) & Voice Input (Speech-to-Text) ⚠️ *built; open items, see its review* |
+| **8** | Multi-Host Podcast Generation Studio ⚠️ *built; open items, see its review* |
+| **9** | Long-Form Listening (20+ Minutes) & Lesson Library Persistence ⚠️ *built; open items, see its review* |
+| **10** | Progressive Web App (PWA), Android, & iOS Build Configuration ⚠️ *built; open items, see its review* |
+| **11** | Comprehensive Functional, Edge-Case, & Security Testing ⚠️ *built; open items, see its review* |
+
+---
+
+## Known limitations
+
+Honest list of what is **not** proven or not built (details and evidence in each `docs/PHASE_*_REVIEW.md` and `docs/testing/`).
+
+**Never run / needs you**
+- **Phone apps:** no Android APK has been built or run (the Android SDK could not be downloaded in the build sandbox); the iOS project has never been opened in Xcode (needs a Mac). Steps: [docs/ANDROID_BUILD.md](docs/ANDROID_BUILD.md), [docs/IOS_BUILD.md](docs/IOS_BUILD.md).
+- **Server container and reverse proxy:** the Dockerfile, nginx/Caddy configs and Compose file were never built or run; streaming through a proxy is untested ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+- **Real language models:** all automated runs used fake models. Lesson quality, Hindi quality, OCR accuracy on real pages and whether a real model resists prompt injection were **not** measured. Only prompt *structure* is proven injection-safe (45 hostile documents).
+- **Human judgement:** voice quality, "distinct" podcast voices and a native-speaker Hindi check have not been done by a person.
+- **Real-world runs:** nobody has played a full 20-minute session on a real device, used Safari or Firefox, or run the whole stack on Windows from a clean machine (CI builds Windows, but recent CI results were not seen after the repository moved).
+
+**Not built**
+- **No user accounts, passwords or per-user data separation.** Anyone who can reach a server can use your AI quota and read its lessons. Run it privately (own machine, VPN) or put password protection in front of the web app. Hosted multi-user use needs this built first.
+- Background audio with the screen off on iOS needs an audio-session plugin that was not added; offline lessons work in the browser/PWA only, not inside the phone apps; no sync between devices.
+
+**Security and accessibility coverage**
+- Dependencies: npm packages scanned (0 findings); the C++ libraries (OpenSSL, SQLite…) were **not** scanned.
+- Fuzzing was seeded mutation of image, audio and model-output parsers, not coverage-guided, and did not cover the HTTP layer or the speech engines.
+- Accessibility: automated checks only (axe, keyboard simulation, contrast arithmetic) in Chromium; no screen-reader or real-user testing.
+
+**Platform notes**
+- Free-first design: the free model tiers have rate and data-use limits; check the current terms before sharing sensitive material. Generated lessons can be wrong: PodClass is a study aid, not an authority.
 
 ---
 

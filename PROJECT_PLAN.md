@@ -308,11 +308,11 @@ flowchart LR
 - Accessibility pass (keyboard, screen reader labels, contrast)
 
 **Acceptance criteria**
-- [ ] All Phase 2–10 acceptance criteria re-run and passing
-- [ ] Prompt-injection set: uploaded text cannot change system behaviour or leak the system prompt
-- [ ] No high/critical findings open in dependency or secret scans
-- [ ] Known limitations documented in README
-- [ ] `v1.0.0` tagged with `CHANGELOG.md`
+- [ ] All Phase 2–10 acceptance criteria re-run and passing *(partly: all automated suites pass; live/human/device items still open, see PHASE_11_REVIEW.md)*
+- [ ] Prompt-injection set: uploaded text cannot change system behaviour or leak the system prompt *(partly: prompt structure proven; real-model behaviour untested)*
+- [ ] No high/critical findings open in dependency or secret scans *(partly: npm and secrets clean; C++ libraries not scanned)*
+- [x] Known limitations documented in README
+- [ ] `v1.0.0` tagged with `CHANGELOG.md` *(deliberately not tagged: see PHASE_11_REVIEW.md §3)*
 
 ---
 
