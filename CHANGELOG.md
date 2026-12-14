@@ -5,6 +5,7 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 ## [Unreleased]
 
 ### Phase 11 — Functional, Edge-Case & Security Testing (in progress)
+- **Task 2 — Edge cases.** `edge_case_test.cpp` (19 tests), `docs/testing/edge_live.py` (27 live checks: odd input, dropped streams, cancel/interrupt storms). No product bug found.
 - **Task 1 — Test plan and scans.** `docs/testing/TEST_PLAN.md`, `scripts/security-scan.sh`, `docs/testing/security-scan.md`: npm audit 0 findings, no secrets in tree or history; C++ dependencies not scanned.
 
 ### Phase 10 — PWA, Android & iOS Build Configuration (review done; mobile builds and proxy untested)

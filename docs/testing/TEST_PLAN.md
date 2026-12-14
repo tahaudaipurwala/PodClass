@@ -17,13 +17,13 @@ Automated suites (run on every change): backend 530 unit + 26 integration (ASan/
 | Edge case | Existing coverage | Gap / planned |
 | :--- | :--- | :--- |
 | Empty input | many validators and routes (45 backend test files mention it) | web forms: empty submit (check) |
-| Huge input | body-size limits in the gateway, document caps (8 files) | a 1 MB text through the real server |
-| Mixed scripts (English + Hindi in one text) | language checks, Hindi voice tests | mixed-script text through chunking and the lesson validator |
-| Emoji and other non-text symbols | **none found** | planned: text cleaning, chunking, TTS input, SSE, JSON round trip |
-| Malformed LaTeX | spoken-math and prompt tests | planned: unbalanced braces, very long formulas |
-| Network loss mid-stream | little (4 files) | planned: client closes the SSE connection; server must not leak the job; browser reconnect resumes with `Last-Event-ID` (web) |
+| Huge input | ✅ limits proven live (Task 2) | |
+| Mixed scripts | ✅ unit + live (Task 2) | real TTS on mixed text: untested |
+| Emoji and other non-text symbols | ✅ unit + live (Task 2) | what the *voice* does with emoji: untested |
+| Malformed LaTeX | ✅ unit + live (Task 2) | rendering in the browser (KaTeX): not re-tested |
+| Network loss mid-stream | ✅ server side (live, Task 2); web player: earlier e2e only | |
 | Provider outage / rate limit | fallback provider tests, retries | planned: both providers failing during a long session |
-| Rapid repeated interrupts | cancel tests (30 files), player tests | planned: 20 interrupts in 2 s against the real server |
+| Rapid repeated interrupts | ✅ live storm (Task 2), finished lesson, no voice | during live audio: untested |
 
 ## 3. Security checks
 | Check | Status |

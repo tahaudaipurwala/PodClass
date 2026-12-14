@@ -185,6 +185,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/build_info_test.cpp
         tests/unit/scope_exit_test.cpp
         tests/unit/text_test.cpp
+        tests/unit/edge_case_test.cpp
         tests/unit/tutor_state_test.cpp
         tests/unit/voice_test.cpp
         tests/unit/phonemizer_test.cpp
