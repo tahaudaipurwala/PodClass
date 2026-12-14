@@ -8,9 +8,9 @@ Live milestone tracker for **PodClass**. Updated at the end of every task.
 
 | Field | Value |
 | :--- | :--- |
-| **Current phase** | Phase 10 — PWA, Android & iOS Build Configuration *(in progress)* |
-| **Last completed task** | Phase 10 review ([review](docs/PHASE_10_REVIEW.md)): ⚠️ PWA proven; APK, iOS, container untested |
-| **Next task** | Phase 11, Task 1 — testing and security plan |
+| **Current phase** | Phase 11 — Functional, Edge-Case & Security Testing *(in progress)* |
+| **Last completed task** | Phase 11, Task 1 — test plan and security scans ([notes](docs/learning/phase-11-task-1.md)) |
+| **Next task** | Phase 11, Task 2 — edge-case tests (emoji, mixed script, LaTeX, huge input, SSE drop, interrupt storm) |
 | **Open gates** | G1–G8 in [docs/PHASE_0_REVIEW.md](docs/PHASE_0_REVIEW.md#6-open-gates-carried-forward) |
 
 ---
