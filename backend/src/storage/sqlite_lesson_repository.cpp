@@ -14,7 +14,7 @@ namespace {
 
 // Migrations: index i upgrades the database from version i to version i+1.
 // NEVER edit a migration that has shipped; append a new one.
-constexpr std::array<const char*, 7> kMigrations = {
+constexpr std::array<const char*, 8> kMigrations = {
     // v1: lessons and their segments
     R"SQL(
     CREATE TABLE lessons (
@@ -179,6 +179,26 @@ constexpr std::array<const char*, 7> kMigrations = {
         DELETE FROM listening_progress WHERE kind = 'session' AND item_id = old.id;
         DELETE FROM bookmarks WHERE kind = 'session' AND item_id = old.id;
     END;
+    )SQL",
+    // v8: review cards (spaced repetition) made from a lesson's segments; they go with their lesson
+    R"SQL(
+    CREATE TABLE concepts (
+        id               TEXT PRIMARY KEY,
+        lesson_id        TEXT NOT NULL REFERENCES lessons (id) ON DELETE CASCADE,
+        segment_index    INTEGER NOT NULL,
+        front            TEXT NOT NULL,
+        back             TEXT NOT NULL,
+        ease             REAL NOT NULL DEFAULT 2.5,
+        interval_days    INTEGER NOT NULL DEFAULT 0,
+        reps             INTEGER NOT NULL DEFAULT 0,
+        lapses           INTEGER NOT NULL DEFAULT 0,
+        p_known          REAL NOT NULL DEFAULT 0.3,
+        due_at           INTEGER NOT NULL,
+        last_reviewed_at INTEGER NOT NULL DEFAULT 0,
+        created_at       INTEGER NOT NULL,
+        UNIQUE (lesson_id, segment_index)
+    );
+    CREATE INDEX concepts_due ON concepts (due_at);
     )SQL"
 };
 
@@ -1666,6 +1686,166 @@ Result<std::vector<LibraryItem>> SqliteLessonRepository::list_library(const Libr
             item.bookmark_count = q.getColumn(13).getInt();
             out.push_back(std::move(item));
         }
+        return out;
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+}  // namespace podclass::storage
+
+// ---------------------------------------------------------------------------------------------------------------
+// IReviewRepository
+namespace podclass::storage {
+namespace {
+
+const char* kConceptColumns =
+    "c.id, c.lesson_id, c.segment_index, l.title, c.front, c.back, c.ease, c.interval_days, c.reps, c.lapses, "
+    "c.p_known, c.due_at, c.last_reviewed_at";
+
+Concept read_concept(SQLite::Statement& q) {
+    Concept c;
+    c.id = q.getColumn(0).getString();
+    c.lesson_id = q.getColumn(1).getString();
+    c.segment_index = q.getColumn(2).getInt();
+    c.lesson_title = q.getColumn(3).getString();
+    c.front = q.getColumn(4).getString();
+    c.back = q.getColumn(5).getString();
+    c.schedule.ease = q.getColumn(6).getDouble();
+    c.schedule.interval_days = q.getColumn(7).getInt();
+    c.schedule.reps = q.getColumn(8).getInt();
+    c.schedule.lapses = q.getColumn(9).getInt();
+    c.p_known = q.getColumn(10).getDouble();
+    c.due_at = q.getColumn(11).getInt64();
+    c.last_reviewed_at = q.getColumn(12).getInt64();
+    return c;
+}
+
+std::string card_front(const std::string& title, SegmentKind kind) {
+    const std::string what = [&] {
+        switch (kind) {
+            case SegmentKind::Intuition: return "the intuition";
+            case SegmentKind::Definition: return "the definition";
+            case SegmentKind::EquationWalkthrough: return "the equation, step by step";
+            case SegmentKind::WorkedExample: return "the worked example";
+            case SegmentKind::CodeWalkthrough: return "the code, step by step";
+            default: return "this part";
+        }
+    }();
+    return (title.empty() ? std::string("Lesson") : title) + " - recall " + what;
+}
+
+}  // namespace
+
+Result<int> SqliteLessonRepository::sync_lesson(const std::string& lesson_id, std::int64_t now) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        if (!impl_->lesson_exists(lesson_id)) return Error{ErrorCode::NotFound, "no such lesson"};
+        SQLite::Transaction tx(*impl_->db);
+        std::string title;
+        {
+            SQLite::Statement t(*impl_->db, "SELECT title FROM lessons WHERE id = ?");
+            t.bind(1, lesson_id);
+            if (t.executeStep()) title = t.getColumn(0).getString();
+        }
+        SQLite::Statement segs(*impl_->db, "SELECT idx, kind, display_text FROM segments WHERE lesson_id = ? ORDER BY idx");
+        segs.bind(1, lesson_id);
+        int added = 0;
+        while (segs.executeStep()) {
+            const auto kind = segment_kind_from_string(segs.getColumn(1).getString()).value_or(SegmentKind::Introduction);
+            if (kind == SegmentKind::Introduction || kind == SegmentKind::Recap || kind == SegmentKind::Quiz) continue;
+            SQLite::Statement ins(*impl_->db,
+                                  "INSERT OR IGNORE INTO concepts (id, lesson_id, segment_index, front, back, due_at, created_at) "
+                                  "VALUES (?, ?, ?, ?, ?, ?, ?)");
+            ins.bind(1, "cpt_" + util::random_hex(16));
+            ins.bind(2, lesson_id);
+            ins.bind(3, segs.getColumn(0).getInt());
+            ins.bind(4, card_front(title, kind));
+            ins.bind(5, segs.getColumn(2).getString());
+            ins.bind(6, now);
+            ins.bind(7, now);
+            added += ins.exec();
+        }
+        tx.commit();
+        return added;
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::vector<Concept>> SqliteLessonRepository::due(std::int64_t now, int limit) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, std::string("SELECT ") + kConceptColumns +
+                                            " FROM concepts c JOIN lessons l ON l.id = c.lesson_id WHERE c.due_at <= ? "
+                                            "ORDER BY c.due_at, c.p_known, c.lesson_id, c.segment_index LIMIT ?");
+        q.bind(1, now);
+        q.bind(2, std::clamp(limit, 1, 50));
+        std::vector<Concept> out;
+        while (q.executeStep()) out.push_back(read_concept(q));
+        return out;
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<Concept> SqliteLessonRepository::get_concept(const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, std::string("SELECT ") + kConceptColumns +
+                                            " FROM concepts c JOIN lessons l ON l.id = c.lesson_id WHERE c.id = ?");
+        q.bind(1, id);
+        if (!q.executeStep()) return Error{ErrorCode::NotFound, "no such card"};
+        return read_concept(q);
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::save_review(const Concept& c) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db,
+                            "UPDATE concepts SET ease = ?, interval_days = ?, reps = ?, lapses = ?, p_known = ?, due_at = ?, "
+                            "last_reviewed_at = ? WHERE id = ?");
+        q.bind(1, c.schedule.ease);
+        q.bind(2, c.schedule.interval_days);
+        q.bind(3, c.schedule.reps);
+        q.bind(4, c.schedule.lapses);
+        q.bind(5, c.p_known);
+        q.bind(6, c.due_at);
+        q.bind(7, c.last_reviewed_at);
+        q.bind(8, c.id);
+        if (q.exec() == 0) return Error{ErrorCode::NotFound, "no such card"};
+        return {};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<MasterySummary> SqliteLessonRepository::summary(std::int64_t now) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        MasterySummary out;
+        SQLite::Statement q(*impl_->db,
+                            "SELECT c.lesson_id, l.title, COUNT(*), SUM(c.due_at <= ?), AVG(c.p_known), SUM(c.p_known >= 0.85) "
+                            "FROM concepts c JOIN lessons l ON l.id = c.lesson_id GROUP BY c.lesson_id ORDER BY l.created_at DESC");
+        q.bind(1, now);
+        double sum_p = 0;
+        while (q.executeStep()) {
+            LessonMastery m;
+            m.lesson_id = q.getColumn(0).getString();
+            m.title = q.getColumn(1).getString();
+            m.cards = q.getColumn(2).getInt();
+            m.due = q.getColumn(3).getInt();
+            m.average_p_known = q.getColumn(4).getDouble();
+            out.total += m.cards;
+            out.due += m.due;
+            out.mastered += q.getColumn(5).getInt();
+            sum_p += m.average_p_known * m.cards;
+            out.lessons.push_back(std::move(m));
+        }
+        out.average_p_known = out.total > 0 ? sum_p / out.total : 0.0;
         return out;
     } catch (const std::exception& e) {
         return db_error(e);

@@ -45,6 +45,9 @@ import type {
   ServerStatus,
   LlmTestResult,
   AgentSnapshot,
+  ReviewCard,
+  ReviewGrade,
+  MasterySummary,
 } from "./types";
 import { HOST_ROLES } from "./types";
 
@@ -581,7 +584,43 @@ function parseAgentSnapshot(raw: unknown): AgentSnapshot {
   };
 }
 
+const REVIEW_CARD_ID = /^cpt_[0-9a-f]{16}$/;
+
+function parseReviewCard(raw: unknown): ReviewCard | null {
+  if (!isObject(raw)) return null;
+  const id = raw["id"];
+  if (typeof id !== "string" || !REVIEW_CARD_ID.test(id)) return null;
+  const num = (v: unknown) => (typeof v === "number" ? v : 0);
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  return {
+    id,
+    lessonId: str(raw["lesson_id"]),
+    lessonTitle: str(raw["lesson_title"]),
+    front: str(raw["front"]),
+    back: str(raw["back"]),
+    pKnown: num(raw["p_known"]),
+    intervalDays: num(raw["interval_days"]),
+    dueAt: num(raw["due_at"]),
+  };
+}
+
+function parseMastery(raw: unknown): MasterySummary {
+  const o = isObject(raw) ? raw : {};
+  const num = (v: unknown) => (typeof v === "number" ? v : 0);
+  const lessons = (Array.isArray(o["lessons"]) ? o["lessons"] : []).flatMap((l: unknown) =>
+    isObject(l) && typeof l["lesson_id"] === "string"
+      ? [{ lessonId: l["lesson_id"], title: typeof l["title"] === "string" ? l["title"] : "", cards: num(l["cards"]), due: num(l["due"]), averagePKnown: num(l["average_p_known"]) }]
+      : [],
+  );
+  return { total: num(o["total"]), due: num(o["due"]), mastered: num(o["mastered"]), averagePKnown: num(o["average_p_known"]), lessons };
+}
+
 export interface ApiClient {
+  /** Makes review cards from a lesson's teaching segments (only the missing ones). */
+  makeReviewCards(lessonId: string, signal?: AbortSignal): Promise<{ added: number; total: number }>;
+  getDueCards(limit?: number, signal?: AbortSignal): Promise<ReviewCard[]>;
+  gradeCard(cardId: string, grade: ReviewGrade, signal?: AbortSignal): Promise<ReviewCard>;
+  getMastery(signal?: AbortSignal): Promise<MasterySummary>;
   /** Starts a new agent conversation; returns its id. */
   agentCreate(signal?: AbortSignal): Promise<string>;
   /** Sends a message; the agent runs until it answers or needs approval (can take a minute). */
@@ -766,6 +805,29 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
     async tutorResume(id, signal) {
       return parseTutor(await request(`${tutorPath(id)}/resume`, { method: "POST", ...(signal ? { signal } : {}) }));
+    },
+    async makeReviewCards(lessonId, signal) {
+      if (!LESSON_ID_RE.test(lessonId)) bad("lesson id");
+      const body = await request(`/api/v1/lessons/${lessonId}/review-cards`, { method: "POST", ...(signal ? { signal } : {}) });
+      const o = isObject(body) ? body : {};
+      return { added: typeof o["added"] === "number" ? o["added"] : 0, total: typeof o["total"] === "number" ? o["total"] : 0 };
+    },
+    async getDueCards(limit = 10, signal) {
+      const body = await request(`/api/v1/review/due?limit=${limit}`, signal ? { signal } : {});
+      const cards = isObject(body) && Array.isArray(body["cards"]) ? body["cards"] : [];
+      return cards.flatMap((c: unknown) => {
+        const card = parseReviewCard(c);
+        return card === null ? [] : [card];
+      });
+    },
+    async gradeCard(cardId, grade, signal) {
+      if (!REVIEW_CARD_ID.test(cardId)) bad("card id");
+      const card = parseReviewCard(await request(`/api/v1/review/cards/${cardId}/grade`, { ...json({ grade }), ...(signal ? { signal } : {}) }));
+      if (card === null) throw new ApiError(502, "bad_response", "the server sent an unexpected card", false);
+      return card;
+    },
+    async getMastery(signal) {
+      return parseMastery(await request("/api/v1/review/summary", signal ? { signal } : {}));
     },
     async agentCreate(signal) {
       const body = await request("/api/v1/agent/conversations", { method: "POST", ...(signal ? { signal } : {}) });

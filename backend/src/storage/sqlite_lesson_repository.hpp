@@ -9,6 +9,7 @@
 #include "storage/audio_usage.hpp"
 #include "storage/lesson_repository.hpp"
 #include "storage/listening_repository.hpp"
+#include "storage/review_repository.hpp"
 #include "storage/podcast_repository.hpp"
 #include "storage/session_repository.hpp"
 #include "storage/tutor_repository.hpp"
@@ -22,7 +23,7 @@ struct SqliteOptions {
     std::function<std::int64_t()> now;  // default: system clock
 };
 
-class SqliteLessonRepository final : public ILessonRepository, public ITutorRepository, public IPodcastRepository, public ISessionRepository, public IListeningRepository, public IAudioUsage {
+class SqliteLessonRepository final : public ILessonRepository, public ITutorRepository, public IPodcastRepository, public ISessionRepository, public IListeningRepository, public IReviewRepository, public IAudioUsage {
 public:
     // Opens (creating if needed) the database and applies pending migrations.
     // Fails if the file is not a database, or was written by a NEWER PodClass.
@@ -39,6 +40,13 @@ public:
     Result<std::vector<LessonSummary>> list(int limit, int offset) override;
     Result<void> remove(const std::string& id) override;
     Result<int> fail_interrupted() override;
+
+    // IReviewRepository
+    Result<int> sync_lesson(const std::string& lesson_id, std::int64_t now) override;
+    Result<std::vector<Concept>> due(std::int64_t now, int limit) override;
+    Result<Concept> get_concept(const std::string& id) override;
+    Result<void> save_review(const Concept& updated) override;
+    Result<MasterySummary> summary(std::int64_t now) override;
 
     // ITutorRepository
     Result<std::optional<TutorSession>> load_session(const std::string& lesson_id) override;

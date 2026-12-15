@@ -52,6 +52,14 @@ bool is_podcast_id(std::string_view text) noexcept {
     return true;
 }
 
+bool is_concept_id(std::string_view text) noexcept {
+    if (text.size() != 20 || text.substr(0, 4) != "cpt_") return false;
+    for (const char c : text.substr(4)) {
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+    }
+    return true;
+}
+
 std::string new_session_id() {
     return "ses_" + random_hex(16);
 }

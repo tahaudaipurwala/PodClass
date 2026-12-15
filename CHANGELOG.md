@@ -5,6 +5,7 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 ## [Unreleased]
 
 ### Phase 12 — v2 features (in progress; see docs/ADVANCED_ROADMAP.md)
+- **Spaced review.** Cards from a lesson's teaching segments, SM-2 schedule, BKT knowledge estimate, schema v8, `#/review`.
 - **PodClass Agent.** Tool-using assistant (status, list/find lessons, make lesson/podcast with approval), visible trace, `#/agent` page. Not yet run against a real model.
 - **Settings page and status endpoint.** `GET /api/v1/status`, `POST /api/v1/status/test-llm`, `#/settings`.
 - **Gemini timeout** now 120 s and configurable (`PODCLASS_LLM_TIMEOUT_SECONDS`); `scripts/check-gemini.ps1`, `scripts/run-dev.ps1`, `scripts/setup-speech.ps1`; clear message when the backend is not running.

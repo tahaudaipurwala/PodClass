@@ -76,12 +76,15 @@ add_library(podclass_core STATIC
     src/api/voice_routes.cpp
     src/api/status_routes.cpp
     src/api/agent_routes.cpp
+    src/api/review_routes.cpp
+    src/services/review_service.cpp
     src/services/agent_service.cpp
     src/app/agent_toolbox.cpp
     src/services/voice_preview.cpp
     src/services/language_check.cpp
     src/services/image_sanitizer.cpp
     src/domain/podcast.cpp
+    src/domain/mastery.cpp
     src/services/podcast_validator.cpp
     src/services/podcast_engine.cpp
     src/services/podcast_service.cpp
@@ -230,6 +233,8 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/api_gateway_test.cpp
         tests/unit/status_routes_test.cpp
         tests/unit/agent_test.cpp
+        tests/unit/mastery_test.cpp
+        tests/unit/review_test.cpp
         tests/unit/sha256_test.cpp
         tests/unit/ids_test.cpp
         tests/unit/audio_store_test.cpp

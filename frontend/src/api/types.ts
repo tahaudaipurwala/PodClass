@@ -367,3 +367,24 @@ export interface AgentSnapshot {
   events: AgentEvent[];
   pending: AgentEvent | null;
 }
+
+export type ReviewGrade = "again" | "hard" | "good" | "easy";
+
+export interface ReviewCard {
+  id: string;
+  lessonId: string;
+  lessonTitle: string;
+  front: string;
+  back: string;
+  pKnown: number;
+  intervalDays: number;
+  dueAt: number;
+}
+
+export interface MasterySummary {
+  total: number;
+  due: number;
+  mastered: number;
+  averagePKnown: number;
+  lessons: { lessonId: string; title: string; cards: number; due: number; averagePKnown: number }[];
+}
