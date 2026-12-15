@@ -38,6 +38,7 @@ using EnvLookup = std::function<std::optional<std::string>(std::string_view name
 struct Settings {
     std::string gemini_api_key;  // GEMINI_API_KEY (required for Gemini)
     std::string gemini_model;
+    int llm_timeout_seconds = 120;  // PODCLASS_LLM_TIMEOUT_SECONDS (10..600)
     std::string groq_api_key;   // GROQ_API_KEY (optional fallback)
     std::string groq_model;     // PODCLASS_GROQ_MODEL
     std::string local_llm_url;  // PODCLASS_LOCAL_LLM_URL, e.g. http://127.0.0.1:8080/v1 (optional)

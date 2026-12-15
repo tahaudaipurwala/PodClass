@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <chrono>
 #include <string>
 #include <string_view>
 
@@ -19,6 +20,8 @@ struct GeminiConfig {
     // change often, so this is configurable (PODCLASS_GEMINI_MODEL).
     std::string model = "gemini-3.5-flash";
     std::string base_url = "https://generativelanguage.googleapis.com/v1beta";
+    // A full lesson (structured JSON from a thinking model) can take more than a minute.
+    std::chrono::milliseconds timeout{120'000};
 };
 
 // --- Pure functions: no network, unit-tested directly ------------------------

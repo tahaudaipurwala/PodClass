@@ -1,0 +1,32 @@
+# Checks your Gemini key from this computer, independent of PodClass.
+# Usage (PowerShell, repo root):  .\scripts\check-gemini.ps1
+# Reads GEMINI_API_KEY (and PODCLASS_GEMINI_MODEL) from backend\.env. Never prints the key.
+$ErrorActionPreference = "Stop"
+$envFile = Join-Path $PSScriptRoot "..\backend\.env"
+if (-not (Test-Path $envFile)) { Write-Host "backend\.env not found"; exit 1 }
+$vars = @{}
+Get-Content $envFile | ForEach-Object {
+  if ($_ -match '^\s*([A-Z_]+)\s*=\s*(.*?)\s*$' -and -not $_.TrimStart().StartsWith('#')) { $vars[$Matches[1]] = $Matches[2].Trim('"').Trim("'") }
+}
+$key = $vars["GEMINI_API_KEY"]
+if (-not $key) { Write-Host "GEMINI_API_KEY is empty in backend\.env"; exit 1 }
+$model = if ($vars["PODCLASS_GEMINI_MODEL"]) { $vars["PODCLASS_GEMINI_MODEL"] } else { "gemini-3.5-flash" }
+Write-Host ("Key starts with '{0}...' length {1}; model {2}" -f $key.Substring(0,[Math]::Min(3,$key.Length)), $key.Length, $model)
+$h = @{ "x-goog-api-key" = $key }
+$base = "https://generativelanguage.googleapis.com/v1beta"
+
+Write-Host "`n[1] List models (tests key + network)"
+$sw = [Diagnostics.Stopwatch]::StartNew()
+try {
+  $r = Invoke-RestMethod -Uri "$base/models?pageSize=100" -Headers $h -TimeoutSec 30
+  Write-Host ("OK in {0} ms. Flash models you can use:" -f $sw.ElapsedMilliseconds)
+  $r.models | Where-Object { $_.name -like "*flash*" -and $_.supportedGenerationMethods -contains "generateContent" } | ForEach-Object { "  " + $_.name.Replace("models/","") }
+} catch { Write-Host ("FAILED after {0} ms: {1}" -f $sw.ElapsedMilliseconds, $_.Exception.Message); if ($_.ErrorDetails) { Write-Host $_.ErrorDetails.Message } }
+
+Write-Host "`n[2] Tiny generateContent with $model"
+$body = '{"contents":[{"parts":[{"text":"Say hello in five words."}]}]}'
+$sw.Restart()
+try {
+  $r = Invoke-RestMethod -Method Post -Uri "$base/models/${model}:generateContent" -Headers $h -ContentType "application/json" -Body $body -TimeoutSec 120
+  Write-Host ("OK in {0} ms: {1}" -f $sw.ElapsedMilliseconds, $r.candidates[0].content.parts[0].text)
+} catch { Write-Host ("FAILED after {0} ms: {1}" -f $sw.ElapsedMilliseconds, $_.Exception.Message); if ($_.ErrorDetails) { Write-Host $_.ErrorDetails.Message } }

@@ -170,6 +170,12 @@ Settings load_settings(const EnvLookup& env) {
     s.gemini_api_key = non_empty(env, "GEMINI_API_KEY").value_or("");
     s.gemini_model =
         non_empty(env, "PODCLASS_GEMINI_MODEL").value_or(std::string(kDefaultGeminiModel));
+    if (const auto t = non_empty(env, "PODCLASS_LLM_TIMEOUT_SECONDS")) {
+        const int n = std::atoi(t->c_str());
+        if (n >= 10 && n <= 600) {
+            s.llm_timeout_seconds = n;
+        }
+    }
     s.groq_api_key = non_empty(env, "GROQ_API_KEY").value_or("");
     s.groq_model = non_empty(env, "PODCLASS_GROQ_MODEL").value_or(std::string(kDefaultGroqModel));
     s.local_llm_url = non_empty(env, "PODCLASS_LOCAL_LLM_URL").value_or("");

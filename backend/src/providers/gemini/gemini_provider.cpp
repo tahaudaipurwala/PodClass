@@ -174,6 +174,7 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
     http_request.headers = {{"Content-Type", "application/json"},
                             {"x-goog-api-key", config_.api_key}};
     http_request.body = build_request_body(request).dump();
+    http_request.timeout = config_.timeout;
 
     auto response = http_->send(http_request, token);
     if (!response) {
