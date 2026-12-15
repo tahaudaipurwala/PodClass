@@ -37,7 +37,7 @@ inline constexpr std::size_t kMaxSegments = 12;
 // its own block nor open another one.
 inline constexpr std::string_view kPromptTags[] = {"source_material", "part_brief",       "previous_answer",
                                                    "lesson_context",  "conversation_so_far", "student_question",
-                                                   "segment"};
+                                                   "segment",         "agent_transcript",    "tool_result"};
 
 // Replaces any opening or closing copy of <tag_name ...> inside untrusted text with [tag_name ...], so the text
 // cannot close the block it is placed in. Letter case, spaces/tabs around the pieces, a backslash, zero-width

@@ -16,6 +16,8 @@
 #include "api/audio_routes.hpp"
 #include "api/core_routes.hpp"
 #include "api/status_routes.hpp"
+#include "api/agent_routes.hpp"
+#include "app/agent_toolbox.hpp"
 #include "api/lesson_routes.hpp"
 #include "api/library_routes.hpp"
 #include "api/listening_routes.hpp"
@@ -156,8 +158,8 @@ int main(int argc, char** argv) {
 
     podclass::api::Router router;
     podclass::api::register_core_routes(router);
+    podclass::api::StatusInfo status;
     {
-        podclass::api::StatusInfo status;
         status.gemini_model = settings.gemini_model;
         status.gemini_key_set = !settings.gemini_api_key.empty();
         status.groq_key_set = !settings.groq_api_key.empty();
@@ -170,7 +172,7 @@ int main(int argc, char** argv) {
         status.listening_on = listener != nullptr;
         status.hindi_listening = listener != nullptr && listener->can_hear("hi");
         status.photo_reading = chain.provider->supports_images();
-        podclass::api::register_status_routes(router, std::move(status), chain.provider);
+        podclass::api::register_status_routes(router, status, chain.provider);
     }
     podclass::api::register_lesson_routes(router, service, lessons, hub);
     podclass::api::register_tutor_routes(router, tutor);
@@ -182,6 +184,9 @@ int main(int argc, char** argv) {
         std::cout << "Marked " << *stale << " unfinished podcast(s) from the last run as failed.\n";
     }
     podclass::api::register_podcast_routes(router, podcasts, podcast_store, hub);
+    auto agent = std::make_shared<podclass::services::AgentService>(
+        chain.provider, podclass::app::make_agent_toolbox(status, lessons, service, podcasts));
+    podclass::api::register_agent_routes(router, agent);
     std::shared_ptr<podclass::storage::ISessionRepository> session_store = sqlite;
     auto sessions = std::make_shared<podclass::services::SessionService>(session_store, lessons, service, chain.provider);
     if (const auto stale = sessions->recover(); stale && *stale > 0) {

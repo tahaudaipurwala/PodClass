@@ -12,6 +12,7 @@ import { OfflineLibrary } from "./offline/offlineLibrary";
 import { isNativeApp, getServerAddress } from "./native/serverAddress";
 import { ServerPage } from "./pages/ServerPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { AgentPage } from "./pages/AgentPage";
 import { PwaBar } from "./pwa/PwaBar";
 import { usePwa } from "./pwa/usePwa";
 import "./styles.css";
@@ -19,7 +20,7 @@ import "./styles.css";
 type Page = ReturnType<typeof useRoute>["page"];
 
 // Which navigation link stands for the page being shown (so it can say aria-current="page").
-function isCurrent(link: "lesson" | "podcasts" | "sessions" | "library" | "server" | "settings", page: Page): boolean {
+function isCurrent(link: "lesson" | "podcasts" | "sessions" | "library" | "server" | "settings" | "agent", page: Page): boolean {
   switch (link) {
     case "lesson":
       return page === "new" || page === "lesson";
@@ -98,6 +99,7 @@ export function App() {
           <a href={studioHash} {...current("podcasts")}>Podcast studio</a>
           <a href={sessionsHash} {...current("sessions")}>Long session</a>
           <a href={libraryHash} {...current("library")}>Library</a>
+          <a href="#/agent" {...current("agent")}>Agent</a>
           <a href="#/settings" {...current("settings")}>Settings</a>
           {native && (
             <a href="#/server" {...current("server")}>
@@ -108,7 +110,9 @@ export function App() {
       </header>
       <PwaBar pwa={pwa} />
       <main id="main" tabIndex={-1}>
-        {route.page === "settings" ? (
+        {route.page === "agent" ? (
+          <AgentPage api={api} />
+        ) : route.page === "settings" ? (
           <SettingsPage api={api} />
         ) : route.page === "library" ? (
           <LibraryPage api={api} offline={offline} />

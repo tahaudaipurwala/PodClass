@@ -355,3 +355,15 @@ export interface LlmTestResult {
   model: string | null;
   error: string | null;
 }
+
+export interface AgentEvent {
+  kind: "user" | "assistant" | "tool_call" | "tool_result" | "approval_request" | "approval_decision";
+  text: string;
+}
+
+export interface AgentSnapshot {
+  id: string;
+  state: "idle" | "awaiting_approval";
+  events: AgentEvent[];
+  pending: AgentEvent | null;
+}

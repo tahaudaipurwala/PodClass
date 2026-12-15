@@ -4,6 +4,12 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Phase 12 — v2 features (in progress; see docs/ADVANCED_ROADMAP.md)
+- **PodClass Agent.** Tool-using assistant (status, list/find lessons, make lesson/podcast with approval), visible trace, `#/agent` page. Not yet run against a real model.
+- **Settings page and status endpoint.** `GET /api/v1/status`, `POST /api/v1/status/test-llm`, `#/settings`.
+- **Gemini timeout** now 120 s and configurable (`PODCLASS_LLM_TIMEOUT_SECONDS`); `scripts/check-gemini.ps1`, `scripts/run-dev.ps1`, `scripts/setup-speech.ps1`; clear message when the backend is not running.
+- MSVC fixes for Phase 11 tests (found on the first Windows build).
+
 ### Final study pack
 - `docs/study-pack/`: 187-page PDF study guide (interview Q&A, glossary, all lesson notes, 27 diagrams) and a 28-slide interview deck with speaker notes; build scripts included.
 

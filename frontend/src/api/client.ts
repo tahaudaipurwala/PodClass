@@ -44,6 +44,7 @@ import type {
   SessionStatus,
   ServerStatus,
   LlmTestResult,
+  AgentSnapshot,
 } from "./types";
 import { HOST_ROLES } from "./types";
 
@@ -561,7 +562,32 @@ function parseLlmTest(raw: unknown): LlmTestResult {
   };
 }
 
+const AGENT_ID = /^agt_[0-9a-f]{16}$/;
+const AGENT_KINDS = ["user", "assistant", "tool_call", "tool_result", "approval_request", "approval_decision"] as const;
+
+function parseAgentSnapshot(raw: unknown): AgentSnapshot {
+  const o = isObject(raw) ? raw : {};
+  const events = (Array.isArray(o["events"]) ? o["events"] : []).flatMap((e: unknown) => {
+    if (!isObject(e) || typeof e["text"] !== "string") return [];
+    const kind = AGENT_KINDS.find((k) => k === e["kind"]);
+    return kind === undefined ? [] : [{ kind, text: e["text"] }];
+  });
+  const p = isObject(o["pending"]) && typeof o["pending"]["text"] === "string" ? o["pending"] : null;
+  return {
+    id: typeof o["id"] === "string" ? o["id"] : "",
+    state: o["state"] === "awaiting_approval" ? "awaiting_approval" : "idle",
+    events,
+    pending: p === null ? null : { kind: "approval_request", text: String(p["text"]) },
+  };
+}
+
 export interface ApiClient {
+  /** Starts a new agent conversation; returns its id. */
+  agentCreate(signal?: AbortSignal): Promise<string>;
+  /** Sends a message; the agent runs until it answers or needs approval (can take a minute). */
+  agentSend(id: string, text: string, signal?: AbortSignal): Promise<AgentSnapshot>;
+  /** Approve or reject the action the agent is waiting on. */
+  agentDecide(id: string, approve: boolean, signal?: AbortSignal): Promise<AgentSnapshot>;
   /** What this server can do right now (no secrets). */
   getStatus(signal?: AbortSignal): Promise<ServerStatus>;
   /** Sends one tiny prompt to the language model and reports whether it answered and how fast. */
@@ -740,6 +766,20 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
     async tutorResume(id, signal) {
       return parseTutor(await request(`${tutorPath(id)}/resume`, { method: "POST", ...(signal ? { signal } : {}) }));
+    },
+    async agentCreate(signal) {
+      const body = await request("/api/v1/agent/conversations", { method: "POST", ...(signal ? { signal } : {}) });
+      const id = isObject(body) ? body["id"] : null;
+      if (typeof id !== "string" || !AGENT_ID.test(id)) throw new ApiError(502, "bad_response", "the server sent an unexpected agent id", false);
+      return id;
+    },
+    async agentSend(id, text, signal) {
+      if (!AGENT_ID.test(id)) bad("agent id");
+      return parseAgentSnapshot(await request(`/api/v1/agent/conversations/${id}/messages`, { ...json({ text }), ...(signal ? { signal } : {}) }));
+    },
+    async agentDecide(id, approve, signal) {
+      if (!AGENT_ID.test(id)) bad("agent id");
+      return parseAgentSnapshot(await request(`/api/v1/agent/conversations/${id}/decision`, { ...json({ approve }), ...(signal ? { signal } : {}) }));
     },
     async getStatus(signal) {
       return parseServerStatus(await request("/api/v1/status", signal ? { signal } : {}));

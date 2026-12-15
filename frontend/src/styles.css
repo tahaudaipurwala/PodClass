@@ -185,3 +185,9 @@ h2 { font-size: 1.15rem; margin: 0 0 8px; }
 .status-row { padding: 0.25rem 0; }
 .status-row .ok, p.ok { font-weight: 600; }
 .status-row .bad, p.bad { font-weight: 600; text-decoration: underline; }
+
+.agent-log { list-style: none; padding: 0; margin: 0 0 1rem; }
+.agent-event { padding: 0.4rem 0; border-bottom: 1px solid var(--border, #444); overflow-wrap: anywhere; }
+.agent-approval { margin: 1rem 0; padding: 0.75rem; border: 2px solid currentColor; border-radius: 8px; }
+.mono { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
+.link-button { background: none; border: none; padding: 0.4rem 0.25rem; min-height: 44px; text-decoration: underline; color: inherit; cursor: pointer; font: inherit; }
