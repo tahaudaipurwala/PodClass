@@ -24,8 +24,18 @@ using namespace podclass;
 // 4000 rounds per target by default (about 2 s). PODCLASS_FUZZ_ROUNDS=200000 runs a long hunt.
 int rounds() {
     static const int value = [] {
+        int n = 0;
+#ifdef _WIN32
+        char* env = nullptr;
+        std::size_t len = 0;
+        if (_dupenv_s(&env, &len, "PODCLASS_FUZZ_ROUNDS") == 0 && env != nullptr) {
+            n = std::atoi(env);
+            std::free(env);
+        }
+#else
         const char* env = std::getenv("PODCLASS_FUZZ_ROUNDS");  // NOLINT(concurrency-mt-unsafe)
-        const int n = env != nullptr ? std::atoi(env) : 0;
+        n = env != nullptr ? std::atoi(env) : 0;
+#endif
         return n > 0 ? n : 4000;
     }();
     return value;

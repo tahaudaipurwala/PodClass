@@ -126,9 +126,9 @@ TEST(EdgeCodepoints, EmojiBecomeSingleCodepoints) {
 
 TEST(EdgeCodepoints, InvalidSequencesDoNotCrashOrOverrun) {
     using podclass::providers::utf8_to_codepoints;
-    EXPECT_NO_THROW(utf8_to_codepoints(std::string("\xF0\x9F")));            // truncated
-    EXPECT_NO_THROW(utf8_to_codepoints(std::string("\xC0\x80\xED\xA0\x80")));  // overlong, surrogate
-    EXPECT_NO_THROW(utf8_to_codepoints(std::string("\xF5\x80\x80\x80\xFF")));  // above U+10FFFF
+    EXPECT_NO_THROW(static_cast<void>(utf8_to_codepoints(std::string("\xF0\x9F"))));            // truncated
+    EXPECT_NO_THROW(static_cast<void>(utf8_to_codepoints(std::string("\xC0\x80\xED\xA0\x80"))));  // overlong, surrogate
+    EXPECT_NO_THROW(static_cast<void>(utf8_to_codepoints(std::string("\xF5\x80\x80\x80\xFF"))));  // above U+10FFFF
     for (const auto cp : utf8_to_codepoints(std::string("a\xFF\xC3\xA9\xF0"))) {
         EXPECT_TRUE(cp >= 0 && cp <= 0x10FFFF);
     }
