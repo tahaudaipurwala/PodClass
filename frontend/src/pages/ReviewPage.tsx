@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ApiClient } from "../api/client";
+import { lessonHash } from "../router";
 import type { LessonSummary, MasterySummary, ReviewCard, ReviewGrade } from "../api/types";
 
-type ReviewApi = Pick<ApiClient, "getDueCards" | "gradeCard" | "getMastery" | "makeReviewCards" | "listLessons">;
+type ReviewApi = Pick<ApiClient, "getDueCards" | "gradeCard" | "getMastery" | "makeReviewCards" | "listLessons" | "makeRevisionEpisode">;
 
 const GRADES: { grade: ReviewGrade; label: string; hint: string }[] = [
   { grade: "again", label: "Again", hint: "I forgot (back in 10 minutes)" },
@@ -48,6 +49,16 @@ export function ReviewPage({ api }: { api: ReviewApi }) {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save your answer.");
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revise() {
+    setBusy(true);
+    try {
+      window.location.hash = lessonHash(await api.makeRevisionEpisode());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not make the revision episode.");
       setBusy(false);
     }
   }
@@ -106,6 +117,13 @@ export function ReviewPage({ api }: { api: ReviewApi }) {
         </div>
       ) : (
         mastery !== null && <p>Nothing is due. Make cards from a lesson below, or come back later.</p>
+      )}
+      {mastery !== null && mastery.due > 0 && (
+        <p>
+          <button type="button" disabled={busy} onClick={() => void revise()}>
+            Listen to a 3 minute revision of what is due
+          </button>
+        </p>
       )}
       <h2>Make cards from a lesson</h2>
       {note !== null && <p role="status">{note}</p>}

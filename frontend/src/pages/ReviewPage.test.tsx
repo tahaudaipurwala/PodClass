@@ -12,7 +12,7 @@ describe("ReviewPage", () => {
     const getDueCards = vi.fn().mockResolvedValueOnce([card]).mockResolvedValueOnce([]);
     const gradeCard = vi.fn(async () => card);
     const getMastery = vi.fn().mockResolvedValueOnce(summary(1)).mockResolvedValueOnce(summary(0));
-    render(<ReviewPage api={{ getDueCards, gradeCard, getMastery, makeReviewCards: vi.fn(), listLessons: async () => [] }} />);
+    render(<ReviewPage api={{ getDueCards, gradeCard, getMastery, makeReviewCards: vi.fn(), listLessons: async () => [], makeRevisionEpisode: vi.fn() }} />);
     expect(await screen.findByText(card.front)).toBeInTheDocument();
     expect(screen.queryByText("V = I R")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Show the answer" }));
@@ -31,6 +31,7 @@ describe("ReviewPage", () => {
           gradeCard: vi.fn(),
           getMastery: async () => summary(0),
           makeReviewCards,
+          makeRevisionEpisode: vi.fn(),
           listLessons: async () => [{ id: "lsn_0123456789abcdef", status: "completed", title: "Ohm's law", language: "en", level: "undergraduate", created_at: 1, segment_count: 5 }],
         }}
       />,
@@ -44,7 +45,19 @@ describe("ReviewPage", () => {
     const down = async () => {
       throw new Error("The PodClass server is not running");
     };
-    render(<ReviewPage api={{ getDueCards: down, gradeCard: vi.fn(), getMastery: down, makeReviewCards: vi.fn(), listLessons: down }} />);
+    render(<ReviewPage api={{ getDueCards: down, gradeCard: vi.fn(), getMastery: down, makeReviewCards: vi.fn(), listLessons: down, makeRevisionEpisode: vi.fn() }} />);
     expect(await screen.findByRole("alert")).toHaveTextContent("not running");
+  });
+
+  it("starts a spoken revision and opens the lesson", async () => {
+    const makeRevisionEpisode = vi.fn(async () => "lsn_00000000000000aa");
+    render(
+      <ReviewPage
+        api={{ getDueCards: async () => [], gradeCard: vi.fn(), getMastery: async () => summary(3), makeReviewCards: vi.fn(), listLessons: async () => [], makeRevisionEpisode }}
+      />,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /3 minute revision/ }));
+    expect(makeRevisionEpisode).toHaveBeenCalled();
+    expect(window.location.hash).toBe("#/lesson/lsn_00000000000000aa");
   });
 });

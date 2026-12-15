@@ -189,7 +189,12 @@ int main(int argc, char** argv) {
     podclass::api::register_podcast_routes(router, podcasts, podcast_store, hub);
     auto review = std::make_shared<podclass::services::ReviewService>(
         sqlite, [] { return static_cast<std::int64_t>(std::time(nullptr)); });
-    podclass::api::register_review_routes(router, review);
+    podclass::api::register_review_routes(router, review, [service](const std::string& notes, const std::string& brief) {
+        podclass::services::LessonRequest request;
+        request.notes = notes;
+        request.part_brief = brief;
+        return service->start(request);
+    });
     auto agent = std::make_shared<podclass::services::AgentService>(
         chain.provider, podclass::app::make_agent_toolbox(status, lessons, service, podcasts));
     podclass::api::register_agent_routes(router, agent);

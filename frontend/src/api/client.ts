@@ -622,6 +622,8 @@ export interface ApiClient {
   getDueCards(limit?: number, signal?: AbortSignal): Promise<ReviewCard[]>;
   gradeCard(cardId: string, grade: ReviewGrade, signal?: AbortSignal): Promise<ReviewCard>;
   getMastery(signal?: AbortSignal): Promise<MasterySummary>;
+  /** Starts a short spoken lesson that revises the cards that are due; returns the lesson id. */
+  makeRevisionEpisode(signal?: AbortSignal): Promise<string>;
   /** Starts a new agent conversation; returns its id. */
   agentCreate(signal?: AbortSignal): Promise<string>;
   /** Sends a message; the agent runs until it answers or needs approval (can take a minute). */
@@ -826,6 +828,12 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       const card = parseReviewCard(await request(`/api/v1/review/cards/${cardId}/grade`, { ...json({ grade }), ...(signal ? { signal } : {}) }));
       if (card === null) throw new ApiError(502, "bad_response", "the server sent an unexpected card", false);
       return card;
+    },
+    async makeRevisionEpisode(signal) {
+      const body = await request("/api/v1/review/episode", { method: "POST", ...(signal ? { signal } : {}) });
+      const id = isObject(body) ? body["lesson_id"] : null;
+      if (typeof id !== "string" || !LESSON_ID_RE.test(id)) throw new ApiError(502, "bad_response", "the server sent an unexpected lesson id", false);
+      return id;
     },
     async getMastery(signal) {
       return parseMastery(await request("/api/v1/review/summary", signal ? { signal } : {}));

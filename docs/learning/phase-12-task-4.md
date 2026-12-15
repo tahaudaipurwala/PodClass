@@ -34,8 +34,11 @@ Smoke over real HTTP with the fake lesson model: 8 cards from one lesson; gradin
 ## 11. Test
 Unit: 7 maths tests, 6 repository/service tests (cards only from teaching segments, once; due/not due with a fake clock; forgetting; summary; cascade delete). Web: 3 tests. All suites pass: 587 unit, 26 integration, 331 web, 57 browser.
 
+## Addendum: revision episode
+`POST /api/v1/review/episode` takes the (up to 6) most overdue cards, writes them into notes and starts a normal lesson with a brief asking for a SHORT recall-style revision (about 3 minutes). The Review page has a button for it and opens the new lesson. Tested with a fake starter (notes contain the card texts; nothing due gives 409). The quality of the spoken revision depends on the model and has not been heard.
+
 ## 12. Next
-Review audio: turn today's weak cards into a short spoken episode (roadmap 1.4), and feed quiz answers from the tutor into the same estimate (1.3).
+Feed quiz answers from the tutor into the same estimate (1.3).
 
 ## 13. Git
 Commit on `main`.
@@ -45,4 +48,4 @@ Commit on `main`.
 - The knowledge estimate uses untuned, fixed parameters; it orders cards and shows progress but is not a validated measure of learning. Any claim about its accuracy needs data from a study.
 - A card is a whole lesson segment, not a hand-written question; long segments make long answers.
 - No accounts, so the review state belongs to the server's one database.
-- Spoken review episodes are not built yet.
+- The spoken revision is a normal generated lesson from the card texts; it was not run with a real model or voice.

@@ -32,7 +32,38 @@ ApiResponse no_store(ApiResponse r) {
 
 }  // namespace
 
-void register_review_routes(Router& router, std::shared_ptr<services::ReviewService> review) {
+namespace {
+
+std::string clip(std::string text, std::size_t max) {
+    if (text.size() > max) {
+        text.resize(max);
+        while (!text.empty() && (static_cast<unsigned char>(text.back()) & 0xC0U) == 0x80U) text.pop_back();
+        if (!text.empty() && (static_cast<unsigned char>(text.back()) & 0x80U) != 0) text.pop_back();
+    }
+    return text;
+}
+
+}  // namespace
+
+void register_review_routes(Router& router, std::shared_ptr<services::ReviewService> review, EpisodeStarter start_episode) {
+    router.add(Route{Method::Post, "/api/v1/review/episode", [review, start_episode](const ApiRequest& request) {
+                         auto cards = review->due(6);  // most overdue first
+                         if (!cards) return error_response(cards.error(), request.request_id);
+                         if (cards->empty()) {
+                             return error_response(409, "conflict", "no cards are due: nothing to revise right now", false, request.request_id);
+                         }
+                         std::string notes;
+                         for (const auto& c : *cards) {
+                             notes += c.front + ":\n" + clip(c.back, 1500) + "\n\n";
+                         }
+                         const std::string brief =
+                             "This is a SHORT spoken revision (about 3 minutes) of concepts the student has already learned and is about "
+                             "to forget. Do not teach from scratch: recall each concept in one or two sentences, give one memory hook, and "
+                             "move on. Mention every concept once.";
+                         auto id = start_episode(notes, brief);
+                         if (!id) return error_response(id.error(), request.request_id);
+                         return no_store(json_response(202, {{"lesson_id", *id}, {"cards", cards->size()}}));
+                     }});
     router.add(Route{Method::Post, "/api/v1/lessons/{id}/review-cards", [review](const ApiRequest& request) {
                          const auto& id = request.path_params.at("id");
                          if (!util::is_lesson_id(id)) return error_response(404, "not_found", "no such lesson", false, request.request_id);

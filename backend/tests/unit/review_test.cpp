@@ -125,3 +125,52 @@ TEST(Grounding, TheScoreIsStoredWithTheSegmentAndOldSegmentsReadAsUnchecked) {
 }
 
 }  // namespace
+
+#include "api/review_routes.hpp"
+
+namespace {
+
+TEST(ReviewEpisode, BuildsNotesFromDueCardsAndStartsALesson) {
+    Fixture f;
+    f.lesson("lsn_0000000000000001", "Ohm's law");
+    (void)f.review.make_cards("lsn_0000000000000001");
+    std::string seen_notes;
+    std::string seen_brief;
+    api::Router router;
+    api::register_review_routes(router, std::make_shared<services::ReviewService>(f.db, [&f] { return f.clock; }),
+                                [&](const std::string& notes, const std::string& brief) -> Result<std::string> {
+                                    seen_notes = notes;
+                                    seen_brief = brief;
+                                    return std::string("lsn_00000000000000aa");
+                                });
+    const auto found = router.find(api::Method::Post, "/api/v1/review/episode");
+    ASSERT_EQ(found.kind, api::Lookup::Kind::Found);
+    api::ApiRequest request;
+    request.method = api::Method::Post;
+    request.path = "/api/v1/review/episode";
+    const auto response = found.route->handler(request);
+    EXPECT_EQ(response.status, 202);
+    EXPECT_NE(response.body.find("lsn_00000000000000aa"), std::string::npos);
+    EXPECT_NE(seen_notes.find("text of definition"), std::string::npos);
+    EXPECT_NE(seen_notes.find("text of worked_example"), std::string::npos);
+    EXPECT_NE(seen_brief.find("SHORT spoken revision"), std::string::npos);
+}
+
+TEST(ReviewEpisode, NothingDueIsAConflictAndStartsNothing) {
+    Fixture f;
+    bool started = false;
+    api::Router router;
+    api::register_review_routes(router, std::make_shared<services::ReviewService>(f.db, [&f] { return f.clock; }),
+                                [&](const std::string&, const std::string&) -> Result<std::string> {
+                                    started = true;
+                                    return std::string("lsn_x");
+                                });
+    const auto found = router.find(api::Method::Post, "/api/v1/review/episode");
+    ASSERT_EQ(found.kind, api::Lookup::Kind::Found);
+    api::ApiRequest request;
+    request.method = api::Method::Post;
+    EXPECT_EQ(found.route->handler(request).status, 409);
+    EXPECT_FALSE(started);
+}
+
+}  // namespace
