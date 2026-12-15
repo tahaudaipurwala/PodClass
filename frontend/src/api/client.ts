@@ -626,7 +626,11 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       throw new ApiError(
         response.status,
         typeof envelope?.["code"] === "string" ? envelope["code"] : "http_error",
-        typeof envelope?.["message"] === "string" ? envelope["message"] : `HTTP ${response.status}`,
+        typeof envelope?.["message"] === "string"
+          ? envelope["message"]
+          : envelope === null && (response.status === 502 || response.status === 503 || response.status === 504)
+            ? "The PodClass server is not running or cannot be reached. Start the backend (podclass_server.exe --port 8080), then try again."
+            : `HTTP ${response.status}`,
         typeof envelope?.["retryable"] === "boolean" ? envelope["retryable"] : response.status >= 500,
         typeof envelope?.["request_id"] === "string" ? envelope["request_id"] : null,
       );
