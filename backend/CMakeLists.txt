@@ -78,6 +78,7 @@ add_library(podclass_core STATIC
     src/api/agent_routes.cpp
     src/api/review_routes.cpp
     src/services/review_service.cpp
+    src/services/grounding.cpp
     src/services/agent_service.cpp
     src/app/agent_toolbox.cpp
     src/services/voice_preview.cpp
@@ -235,6 +236,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/agent_test.cpp
         tests/unit/mastery_test.cpp
         tests/unit/review_test.cpp
+        tests/unit/grounding_test.cpp
         tests/unit/sha256_test.cpp
         tests/unit/ids_test.cpp
         tests/unit/audio_store_test.cpp

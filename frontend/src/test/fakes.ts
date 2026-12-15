@@ -11,6 +11,7 @@ export function segment(index: number, over: Partial<Segment> = {}): Segment {
     spoken_text: `Spoken ${index}`,
     audio_url: `/api/v1/audio/${HASH}.wav`,
     duration_ms: 1000,
+    grounding: null,
     ...over,
   };
 }

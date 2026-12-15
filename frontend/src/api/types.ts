@@ -15,6 +15,8 @@ export interface Segment {
   /** null when no voice exists for the lesson's language (text-only lesson). */
   audio_url: string | null;
   duration_ms: number;
+  /** Share of this part's sentences whose words appear in the student's notes (0..1); null = not checked. Word overlap, not a truth check. */
+  grounding: number | null;
 }
 
 export interface LessonError {

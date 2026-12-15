@@ -101,3 +101,27 @@ TEST(Review, DeletingTheLessonDeletesItsCards) {
 }
 
 }  // namespace
+
+namespace {
+
+TEST(Grounding, TheScoreIsStoredWithTheSegmentAndOldSegmentsReadAsUnchecked) {
+    auto db = std::move(SqliteLessonRepository::open({})).value();
+    ASSERT_TRUE(db->create({"lsn_0000000000000009", "en", "undergraduate", ""}).has_value());
+    StoredSegment checked;
+    checked.index = 0;
+    checked.display_text = "a";
+    checked.spoken_text = "a";
+    checked.grounding = 0.75;
+    StoredSegment unchecked;
+    unchecked.index = 1;
+    unchecked.display_text = "b";
+    unchecked.spoken_text = "b";
+    ASSERT_TRUE(db->add_segment("lsn_0000000000000009", checked).has_value());
+    ASSERT_TRUE(db->add_segment("lsn_0000000000000009", unchecked).has_value());
+    const auto lesson = db->get("lsn_0000000000000009");
+    ASSERT_TRUE(lesson.has_value());
+    EXPECT_NEAR(lesson->segments[0].grounding, 0.75, 1e-9);
+    EXPECT_EQ(lesson->segments[1].grounding, -1.0);
+}
+
+}  // namespace

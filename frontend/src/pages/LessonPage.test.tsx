@@ -6,7 +6,7 @@ import { createApiClient } from "../api/client";
 import { MemoryStore } from "../storage/memoryStore";
 import { FakeAudio } from "../test/FakeAudio";
 import { FakeEventSource, jsonResponse, lesson, segment } from "../test/fakes";
-import { LessonPage } from "./LessonPage";
+import { GroundingBadge, LessonPage } from "./LessonPage";
 
 const ID = "lsn_0123456789abcdef";
 const factory = (url: string) => new FakeEventSource(url);
@@ -304,5 +304,17 @@ describe("LessonPage", () => {
       await waitFor(async () => expect((await store.getPosition(ID))?.seconds).toBe(7.3));
       Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
     });
+  });
+});
+
+
+describe("GroundingBadge", () => {
+  it("says what the number means in plain words", () => {
+    const { rerender } = render(<GroundingBadge value={0.9} />);
+    expect(screen.getByText(/Mostly from your notes \(90%\)/)).toBeInTheDocument();
+    rerender(<GroundingBadge value={0.5} />);
+    expect(screen.getByText(/Partly from your notes/)).toBeInTheDocument();
+    rerender(<GroundingBadge value={0.1} />);
+    expect(screen.getByText(/Mostly added by the model.*check it/)).toBeInTheDocument();
   });
 });

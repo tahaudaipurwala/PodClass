@@ -14,7 +14,7 @@ namespace {
 
 // Migrations: index i upgrades the database from version i to version i+1.
 // NEVER edit a migration that has shipped; append a new one.
-constexpr std::array<const char*, 8> kMigrations = {
+constexpr std::array<const char*, 9> kMigrations = {
     // v1: lessons and their segments
     R"SQL(
     CREATE TABLE lessons (
@@ -199,6 +199,10 @@ constexpr std::array<const char*, 8> kMigrations = {
         UNIQUE (lesson_id, segment_index)
     );
     CREATE INDEX concepts_due ON concepts (due_at);
+    )SQL",
+    // v9: how much of each segment is supported by the student's notes (-1 = not checked)
+    R"SQL(
+    ALTER TABLE segments ADD COLUMN grounding REAL NOT NULL DEFAULT -1;
     )SQL"
 };
 
@@ -358,7 +362,7 @@ Result<void> SqliteLessonRepository::add_segment(const std::string& id, const St
         SQLite::Statement q(
             *impl_->db,
             "INSERT INTO segments (lesson_id, idx, kind, display_text, spoken_text, "
-            "audio_hash, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            "audio_hash, duration_ms, grounding) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
         q.bind(1, id);
         q.bind(2, s.index);
         q.bind(3, std::string(to_string(s.kind)));
@@ -366,6 +370,7 @@ Result<void> SqliteLessonRepository::add_segment(const std::string& id, const St
         q.bind(5, s.spoken_text);
         q.bind(6, s.audio_hash);
         q.bind(7, s.duration_ms);
+        q.bind(8, s.grounding);
         q.exec();
         SQLite::Statement touch(*impl_->db, "UPDATE lessons SET updated_at = ? WHERE id = ?");
         touch.bind(1, static_cast<std::int64_t>(impl_->now()));
@@ -430,7 +435,7 @@ Result<LessonRecord> SqliteLessonRepository::get(const std::string& id) {
 
         SQLite::Statement segs(
             *impl_->db,
-            "SELECT idx, kind, display_text, spoken_text, audio_hash, duration_ms "
+            "SELECT idx, kind, display_text, spoken_text, audio_hash, duration_ms, grounding "
             "FROM segments WHERE lesson_id = ? ORDER BY idx");
         segs.bind(1, id);
         while (segs.executeStep()) {
@@ -442,6 +447,7 @@ Result<LessonRecord> SqliteLessonRepository::get(const std::string& id) {
             s.spoken_text = segs.getColumn(3).getString();
             s.audio_hash = segs.getColumn(4).getString();
             s.duration_ms = segs.getColumn(5).getInt();
+            s.grounding = segs.getColumn(6).getDouble();
             r.segments.push_back(std::move(s));
         }
         return r;

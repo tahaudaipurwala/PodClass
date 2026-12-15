@@ -37,7 +37,7 @@ function AnswerAudio({
 }) {
   const asSegment = useMemo<Segment[]>(
     () => [
-      { index: answer.id, kind: "answer", display_text: "", spoken_text: answer.spoken_text, audio_url: answer.audio_url, duration_ms: answer.duration_ms },
+      { index: answer.id, kind: "answer", display_text: "", spoken_text: answer.spoken_text, audio_url: answer.audio_url, duration_ms: answer.duration_ms, grounding: null },
     ],
     [answer.id, answer.spoken_text, answer.audio_url, answer.duration_ms],
   );

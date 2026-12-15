@@ -67,6 +67,7 @@ const SegmentCard = memo(function SegmentCard({
         </span>
       </header>
       <RichText text={segment.display_text} />
+      {segment.grounding !== null && <GroundingBadge value={segment.grounding} />}
       <details>
         <summary>What is said aloud</summary>
         <p className="narration">{segment.spoken_text}</p>
@@ -266,5 +267,21 @@ export function LessonPage({ api, lessonId, onNew, createEventSource, createAudi
           : {})}
       />
     </section>
+  );
+}
+
+/** How much of a part comes from the student's own notes. Word overlap only: it says where to look, not what is true. */
+export function GroundingBadge({ value }: { value: number }) {
+  const percent = Math.round(value * 100);
+  const text =
+    value >= 0.75
+      ? `Mostly from your notes (${percent}%)`
+      : value >= 0.4
+        ? `Partly from your notes (${percent}%)`
+        : `Mostly added by the model (${percent}% from your notes): check it`;
+  return (
+    <p className="muted grounding" title="Counts sentences whose key words appear in your notes. It cannot tell whether a sentence is true.">
+      {text}
+    </p>
   );
 }

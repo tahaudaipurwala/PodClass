@@ -100,7 +100,8 @@ export function parseSegment(value: unknown): Segment {
   ) {
     bad("segment");
   }
-  return { index, kind, display_text, spoken_text, audio_url, duration_ms };
+  const g = value["grounding"];
+  return { index, kind, display_text, spoken_text, audio_url, duration_ms, grounding: typeof g === "number" && g >= 0 && g <= 1 ? g : null };
 }
 
 function parseStatus(value: unknown): LessonStatus {

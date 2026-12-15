@@ -1,5 +1,7 @@
 #include "services/lesson_service.hpp"
 
+#include "services/grounding.hpp"
+
 #include "domain/voice.hpp"
 
 #include "audio/wav_writer.hpp"
@@ -114,6 +116,7 @@ void LessonService::run(const std::string& id, const LessonRequest& request,
         publish(id, "lesson.title", title_event_data(lesson.title));
     }
 
+    const Grounding grounding(request.notes);  // notes are used here and never stored
     bool voice_usable = tts_ != nullptr;
     for (std::size_t i = 0; i < lesson.segments.size(); ++i) {
         if (token.stop_requested()) {
@@ -126,6 +129,7 @@ void LessonService::run(const std::string& id, const LessonRequest& request,
         stored.kind = segment.kind;
         stored.display_text = segment.display_text;
         stored.spoken_text = segment.spoken_text;
+        stored.grounding = grounding.score(segment.spoken_text);
 
         if (voice_usable) {
             providers::TtsRequest speech;

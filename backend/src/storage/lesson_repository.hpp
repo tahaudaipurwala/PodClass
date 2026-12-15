@@ -32,6 +32,7 @@ struct StoredSegment {
     std::string spoken_text;
     std::string audio_hash;  // sha-256 hex of the audio file; empty until voiced
     int duration_ms = 0;
+    double grounding = -1.0;  // share of sentences supported by the notes, 0..1; -1 = not checked
 };
 
 struct LessonRecord {

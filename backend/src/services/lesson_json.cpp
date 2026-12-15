@@ -13,7 +13,8 @@ json segment_to_json(const storage::StoredSegment& s) {
             {"spoken_text", s.spoken_text},
             {"audio_url",
              s.audio_hash.empty() ? json(nullptr) : json("/api/v1/audio/" + s.audio_hash + ".wav")},
-            {"duration_ms", s.duration_ms}};
+            {"duration_ms", s.duration_ms},
+            {"grounding", s.grounding < 0 ? json(nullptr) : json(s.grounding)}};
 }
 
 json lesson_to_json(const storage::LessonRecord& r) {
