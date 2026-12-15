@@ -4,6 +4,9 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Final study pack
+- `docs/study-pack/`: 187-page PDF study guide (interview Q&A, glossary, all lesson notes, 27 diagrams) and a 28-slide interview deck with speaker notes; build scripts included.
+
 ### Phase 11 — Functional, Edge-Case & Security Testing (review done)
 - **Task 5 — Limitations and review.** README status and "Known limitations", full re-run (562+26 backend under ASan/UBSan/TSan, 323 + 57 web), `docs/PHASE_11_REVIEW.md`. `v1.0.0` deliberately not tagged.
 - **Task 4 — Accessibility.** 33 e2e + 24 contrast checks; fixed page titles, focus on navigation, `aria-current`, input/file target sizes, control-border contrast, reduced motion. Automated only; no screen reader.

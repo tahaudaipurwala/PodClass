@@ -8,7 +8,7 @@ Live milestone tracker for **PodClass**. Updated at the end of every task.
 
 | Field | Value |
 | :--- | :--- |
-| **Current phase** | All build phases done; **final study pack (PPT + PDF)** in progress |
+| **Current phase** | All build phases done; **final study pack (PPT + PDF) done** (`docs/study-pack/`); open items need the user |
 | **Last completed task** | Phase 11 review ([review](docs/PHASE_11_REVIEW.md)): ⚠️ tested, limited release confidence; no v1.0.0 tag |
 | **Next task** | Final PPT + PDF from docs/learning and the reviews |
 | **Open gates** | G1–G8 in [docs/PHASE_0_REVIEW.md](docs/PHASE_0_REVIEW.md#6-open-gates-carried-forward) |
