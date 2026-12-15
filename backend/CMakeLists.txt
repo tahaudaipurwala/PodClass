@@ -74,6 +74,7 @@ add_library(podclass_core STATIC
     src/api/api_gateway.cpp
     src/api/core_routes.cpp
     src/api/voice_routes.cpp
+    src/api/status_routes.cpp
     src/services/voice_preview.cpp
     src/services/language_check.cpp
     src/services/image_sanitizer.cpp
@@ -224,6 +225,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/router_test.cpp
         tests/unit/rate_limiter_test.cpp
         tests/unit/api_gateway_test.cpp
+        tests/unit/status_routes_test.cpp
         tests/unit/sha256_test.cpp
         tests/unit/ids_test.cpp
         tests/unit/audio_store_test.cpp

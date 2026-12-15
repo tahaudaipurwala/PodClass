@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useState } from "react";
+import type { ApiClient } from "../api/client";
+import type { LlmTestResult, ServerStatus } from "../api/types";
+
+function Row({ label, ok, detail }: { label: string; ok: boolean; detail: string }) {
+  return (
+    <li className="status-row">
+      <strong>{label}</strong>: <span className={ok ? "ok" : "bad"}>{ok ? "On" : "Off"}</span> <span className="muted">{detail}</span>
+    </li>
+  );
+}
+
+/** What this server can do right now, and a button that proves the language model answers. Keys are never shown. */
+export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "testLlm"> }) {
+  const [status, setStatus] = useState<ServerStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [test, setTest] = useState<LlmTestResult | "running" | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setStatus(await api.getStatus());
+    } catch (e) {
+      setStatus(null);
+      setError(e instanceof Error ? e.message : "Could not read the server status.");
+    }
+  }, [api]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function runTest() {
+    setTest("running");
+    try {
+      setTest(await api.testLlm());
+    } catch (e) {
+      setTest({ ok: false, ms: 0, model: null, error: e instanceof Error ? e.message : "The test failed." });
+    }
+  }
+
+  return (
+    <section className="card">
+      <h1>Settings and status</h1>
+      <p className="muted">
+        This page shows what your PodClass server can do. API keys live only in the server's <code>.env</code> file and are never shown or sent here.
+      </p>
+      {error !== null && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {status !== null && (
+        <>
+          <h2>Language model</h2>
+          <ul className="status-list">
+            <Row label="Gemini" ok={status.llm.geminiKeySet} detail={status.llm.geminiKeySet ? `key set, model ${status.llm.geminiModel}` : "no GEMINI_API_KEY in .env"} />
+            <Row label="Groq fallback" ok={status.llm.groqKeySet} detail={status.llm.groqKeySet ? "key set" : "optional"} />
+            <li className="muted">Wait limit per request: {status.llm.timeoutSeconds} seconds (PODCLASS_LLM_TIMEOUT_SECONDS).</li>
+          </ul>
+          <button type="button" onClick={() => void runTest()} disabled={test === "running"}>
+            {test === "running" ? "Testing…" : "Test the language model"}
+          </button>
+          <div role="status" aria-live="polite">
+            {test !== null && test !== "running" && (test.ok ? (
+              <p className="ok">Answered in {test.ms} ms{test.model !== null ? ` (${test.model})` : ""}.</p>
+            ) : (
+              <p className="bad">Failed after {test.ms} ms: {test.error}</p>
+            ))}
+          </div>
+          <h2>Voices and listening</h2>
+          <ul className="status-list">
+            <Row label="Speech (voices)" ok={status.speech.on} detail={status.speech.on ? (status.speech.hindi ? "English and Hindi" : "English only") : "run scripts/setup-speech.ps1, then rebuild with speech"} />
+            <Row label="Speech to text" ok={status.listening.on} detail={status.listening.on ? (status.listening.hindi ? "English and Hindi" : "English only") : "set PODCLASS_STT_MODEL_DIR"} />
+            <Row label="Photo reading" ok={status.photoReading} detail={status.photoReading ? "uses the language model" : "needs a model that reads pictures"} />
+          </ul>
+        </>
+      )}
+      <button type="button" onClick={() => void load()}>
+        Refresh
+      </button>
+    </section>
+  );
+}

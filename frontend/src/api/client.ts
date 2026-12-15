@@ -42,6 +42,8 @@ import type {
   SessionPart,
   SessionPartStatus,
   SessionStatus,
+  ServerStatus,
+  LlmTestResult,
 } from "./types";
 import { HOST_ROLES } from "./types";
 
@@ -530,7 +532,40 @@ export interface ApiClientOptions {
   fetchImpl?: typeof fetch;
 }
 
+function parseServerStatus(raw: unknown): ServerStatus {
+  const o = isObject(raw) ? raw : {};
+  const llm = isObject(o["llm"]) ? o["llm"] : {};
+  const speech = isObject(o["speech"]) ? o["speech"] : {};
+  const listening = isObject(o["listening"]) ? o["listening"] : {};
+  return {
+    llm: {
+      providers: Array.isArray(llm["providers"]) ? llm["providers"].filter((p): p is string => typeof p === "string") : [],
+      geminiModel: typeof llm["gemini_model"] === "string" ? llm["gemini_model"] : "",
+      geminiKeySet: llm["gemini_key_set"] === true,
+      groqKeySet: llm["groq_key_set"] === true,
+      timeoutSeconds: typeof llm["timeout_seconds"] === "number" ? llm["timeout_seconds"] : 0,
+    },
+    speech: { on: speech["on"] === true, hindi: speech["hindi"] === true },
+    listening: { on: listening["on"] === true, hindi: listening["hindi"] === true },
+    photoReading: o["photo_reading"] === true,
+  };
+}
+
+function parseLlmTest(raw: unknown): LlmTestResult {
+  const o = isObject(raw) ? raw : {};
+  return {
+    ok: o["ok"] === true,
+    ms: typeof o["ms"] === "number" ? o["ms"] : 0,
+    model: typeof o["model"] === "string" ? o["model"] : null,
+    error: typeof o["error"] === "string" ? o["error"] : null,
+  };
+}
+
 export interface ApiClient {
+  /** What this server can do right now (no secrets). */
+  getStatus(signal?: AbortSignal): Promise<ServerStatus>;
+  /** Sends one tiny prompt to the language model and reports whether it answered and how fast. */
+  testLlm(signal?: AbortSignal): Promise<LlmTestResult>;
   createLesson(request: CreateLessonRequest, signal?: AbortSignal): Promise<CreatedLesson>;
   getLesson(id: string, signal?: AbortSignal): Promise<Lesson>;
   listLessons(limit?: number, offset?: number, signal?: AbortSignal): Promise<LessonSummary[]>;
@@ -705,6 +740,12 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
     async tutorResume(id, signal) {
       return parseTutor(await request(`${tutorPath(id)}/resume`, { method: "POST", ...(signal ? { signal } : {}) }));
+    },
+    async getStatus(signal) {
+      return parseServerStatus(await request("/api/v1/status", signal ? { signal } : {}));
+    },
+    async testLlm(signal) {
+      return parseLlmTest(await request("/api/v1/status/test-llm", { method: "POST", ...(signal ? { signal } : {}) }));
     },
     async getSpeechInput(signal) {
       return parseSpeechInput(await request("/api/v1/stt", signal ? { signal } : {}));

@@ -1,0 +1,31 @@
+// status_routes.hpp - what this server can do right now, for the Settings page. Never contains a key.
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "api/router.hpp"
+#include "providers/llm_provider.hpp"
+
+namespace podclass::api {
+
+struct StatusInfo {
+    std::vector<std::string> llm_providers;  // names in fallback order, e.g. {"gemini","groq"}
+    std::string gemini_model;
+    bool gemini_key_set = false;
+    bool groq_key_set = false;
+    int llm_timeout_seconds = 120;
+    bool speech_on = false;
+    bool hindi_speech = false;
+    bool listening_on = false;
+    bool hindi_listening = false;
+    bool photo_reading = false;
+};
+
+// GET  /api/v1/status          -> the facts above (no secrets)
+// POST /api/v1/status/test-llm -> sends one tiny prompt: {"ok":bool,"ms":N,"model":"..","error":".."}
+void register_status_routes(Router& router, StatusInfo info,
+                            std::shared_ptr<providers::ILLMProvider> llm);
+
+}  // namespace podclass::api

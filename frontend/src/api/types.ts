@@ -340,3 +340,18 @@ export interface LibraryQuery {
   limit?: number;
   offset?: number;
 }
+
+/** What this server can do right now (GET /api/v1/status). Never contains a key. */
+export interface ServerStatus {
+  llm: { providers: string[]; geminiModel: string; geminiKeySet: boolean; groqKeySet: boolean; timeoutSeconds: number };
+  speech: { on: boolean; hindi: boolean };
+  listening: { on: boolean; hindi: boolean };
+  photoReading: boolean;
+}
+
+export interface LlmTestResult {
+  ok: boolean;
+  ms: number;
+  model: string | null;
+  error: string | null;
+}

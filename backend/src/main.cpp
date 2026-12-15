@@ -15,6 +15,7 @@
 #include "api/api_gateway.hpp"
 #include "api/audio_routes.hpp"
 #include "api/core_routes.hpp"
+#include "api/status_routes.hpp"
 #include "api/lesson_routes.hpp"
 #include "api/library_routes.hpp"
 #include "api/listening_routes.hpp"
@@ -155,6 +156,22 @@ int main(int argc, char** argv) {
 
     podclass::api::Router router;
     podclass::api::register_core_routes(router);
+    {
+        podclass::api::StatusInfo status;
+        status.gemini_model = settings.gemini_model;
+        status.gemini_key_set = !settings.gemini_api_key.empty();
+        status.groq_key_set = !settings.groq_api_key.empty();
+        status.llm_timeout_seconds = settings.llm_timeout_seconds;
+        if (status.gemini_key_set) status.llm_providers.push_back("gemini");
+        if (status.groq_key_set) status.llm_providers.push_back("groq");
+        if (!settings.local_llm_url.empty()) status.llm_providers.push_back("local");
+        status.speech_on = voice != nullptr;
+        status.hindi_speech = voice != nullptr && voice->can_speak("hi");
+        status.listening_on = listener != nullptr;
+        status.hindi_listening = listener != nullptr && listener->can_hear("hi");
+        status.photo_reading = chain.provider->supports_images();
+        podclass::api::register_status_routes(router, std::move(status), chain.provider);
+    }
     podclass::api::register_lesson_routes(router, service, lessons, hub);
     podclass::api::register_tutor_routes(router, tutor);
     std::shared_ptr<podclass::storage::IPodcastRepository> podcast_store = sqlite;
