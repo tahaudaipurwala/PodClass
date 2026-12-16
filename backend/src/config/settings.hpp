@@ -54,6 +54,10 @@ struct Settings {
     // PODCLASS_CORS_ORIGINS: comma-separated web origins that may call the API from another site
     // (e.g. the Android app's https://localhost). Empty = none, the safe default. Exact match, no '*'.
     std::vector<std::string> cors_origins;
+    // PODCLASS_AUTH=required: every request except /health and /auth/* needs a signed-in session. Default off.
+    bool auth_required = false;
+    std::string invite_code;        // PODCLASS_INVITE_CODE: needed to register. Empty = only the very first account may register.
+    bool cookie_secure = false;     // PODCLASS_COOKIE_SECURE=1: mark the session cookie Secure (set when served over HTTPS)
     std::vector<std::string> cors_invalid;   // entries that were not a plain origin (the server refuses to start)
 
     // For logs and the CLI: never prints the key, only whether it is set.

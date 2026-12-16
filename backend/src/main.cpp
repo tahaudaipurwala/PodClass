@@ -18,6 +18,8 @@
 #include "api/status_routes.hpp"
 #include "api/agent_routes.hpp"
 #include "api/review_routes.hpp"
+#include "api/auth_routes.hpp"
+#include "services/auth_service.hpp"
 #include "services/review_service.hpp"
 #include <ctime>
 #include "app/agent_toolbox.hpp"
@@ -195,6 +197,11 @@ int main(int argc, char** argv) {
         request.part_brief = brief;
         return service->start(request);
     });
+    podclass::services::AuthOptions auth_options;
+    auth_options.invite_code = settings.invite_code;
+    auto auth = std::make_shared<podclass::services::AuthService>(
+        sqlite, [] { return static_cast<std::int64_t>(std::time(nullptr)); }, auth_options);
+    podclass::api::register_auth_routes(router, auth, {settings.auth_required, settings.cookie_secure});
     auto agent = std::make_shared<podclass::services::AgentService>(
         chain.provider, podclass::app::make_agent_toolbox(status, lessons, service, podcasts));
     podclass::api::register_agent_routes(router, agent);
@@ -229,6 +236,10 @@ int main(int argc, char** argv) {
     podclass::api::register_stt_routes(router, listener);
     podclass::api::GatewayOptions gateway_options;
     gateway_options.cors_origins = settings.cors_origins;
+    if (settings.auth_required) {
+        gateway_options.guard = podclass::api::make_auth_guard(auth);
+        std::cout << "Sign-in is REQUIRED (PODCLASS_AUTH=required).\n";
+    }
     auto gateway = std::make_shared<podclass::api::ApiGateway>(std::move(router), gateway_options);
     podclass::transport::HttpServer server(gateway, options);
     const auto port = server.start();

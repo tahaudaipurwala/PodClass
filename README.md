@@ -155,7 +155,7 @@ Honest list of what is **not** proven or not built (details and evidence in each
 - **Real-world runs:** nobody has played a full 20-minute session on a real device, used Safari or Firefox, or run the whole stack on Windows from a clean machine (CI builds Windows, but recent CI results were not seen after the repository moved).
 
 **Not built**
-- **No user accounts, passwords or per-user data separation.** Anyone who can reach a server can use your AI quota and read its lessons. Run it privately (own machine, VPN) or put password protection in front of the web app. Hosted multi-user use needs this built first.
+- **Sign-in is a gate, not per-user data.** With `PODCLASS_AUTH=required` every request needs a signed-in session (accounts, hashed passwords, invite code), which protects your AI quota. But all signed-in people share one library: lessons, podcasts, review cards and sessions are not separated per user. It is off by default. The Android/iOS apps do not support it yet (the session is a same-site cookie).
 - Background audio with the screen off on iOS needs an audio-session plugin that was not added; offline lessons work in the browser/PWA only, not inside the phone apps; no sync between devices.
 
 **Security and accessibility coverage**

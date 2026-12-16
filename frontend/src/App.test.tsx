@@ -9,9 +9,9 @@ afterEach(() => {
 });
 
 describe("App routing", () => {
-  it("opens on the input page", () => {
+  it("opens on the input page", async () => {
     render(<App />);
-    expect(screen.getByRole("heading", { name: "Turn your notes into a lesson" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Turn your notes into a lesson" })).toBeInTheDocument();
   });
 
   it("opens the lesson named in the URL (so a refresh restores it)", async () => {
@@ -33,9 +33,26 @@ describe("App routing", () => {
     expect(screen.getByRole("heading", { name: "Turn your notes into a lesson" })).toBeInTheDocument();
   });
 
-  it("treats a malformed lesson id as the input page", () => {
+  it("treats a malformed lesson id as the input page", async () => {
     window.location.hash = "#/lesson/../../etc";
     render(<App />);
-    expect(screen.getByRole("heading", { name: "Turn your notes into a lesson" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Turn your notes into a lesson" })).toBeInTheDocument();
+  });
+
+  it("shows the sign-in page, and nothing else, when the server requires sign-in", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(jsonResponse(200, { auth_required: true, user: null }))));
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Sign in to PodClass" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Library" })).not.toBeInTheDocument();
+  });
+
+  it("shows the app and a sign-out button once signed in", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(jsonResponse(200, { auth_required: true, user: { id: "usr_0123456789abcdef", username: "alice" } }))),
+    );
+    render(<App />);
+    expect(await screen.findByRole("button", { name: "Sign out (alice)" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Library" })).toBeInTheDocument();
   });
 });

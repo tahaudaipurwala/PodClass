@@ -1,0 +1,38 @@
+// auth_repository.hpp - accounts and sign-in sessions.
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string>
+
+#include "domain/result.hpp"
+
+namespace podclass::storage {
+
+struct User {
+    std::string id;  // "usr_" + 16 hex
+    std::string username;
+    std::string salt_hex;
+    std::string hash_hex;
+    int iterations = 0;
+    std::int64_t created_at = 0;
+};
+
+class IAuthRepository {
+public:
+    virtual ~IAuthRepository() = default;
+    virtual Result<int> count_users() = 0;
+    // Conflict when the username (case-insensitive) is taken.
+    virtual Result<void> create_user(const User& user) = 0;
+    virtual Result<std::optional<User>> find_user(const std::string& username) = 0;
+    virtual Result<std::optional<User>> find_user_by_id(const std::string& id) = 0;
+    // Only the SHA-256 of the token is stored.
+    virtual Result<void> put_session(const std::string& token_hash, const std::string& user_id, std::int64_t created_at,
+                                     std::int64_t expires_at) = 0;
+    // The user id when the session exists and has not expired.
+    virtual Result<std::optional<std::string>> session_user(const std::string& token_hash, std::int64_t now) = 0;
+    virtual Result<void> delete_session(const std::string& token_hash) = 0;
+    virtual Result<void> purge_expired(std::int64_t now) = 0;
+};
+
+}  // namespace podclass::storage

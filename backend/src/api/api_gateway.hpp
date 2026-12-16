@@ -5,6 +5,8 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
+#include <optional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -22,6 +24,9 @@ struct GatewayOptions {
     // Web origins allowed to call the API from another site (exact match, e.g. "https://localhost"
     // for the Android app). Empty = no cross-origin access: no CORS header is ever sent.
     std::vector<std::string> cors_origins;
+    // Checked after the route is found and before its handler runs. Return a response to stop the request
+    // (for example 401), or nothing to let it through. Empty = no check.
+    std::function<std::optional<ApiResponse>(const ApiRequest&)> guard;
 };
 
 class ApiGateway {

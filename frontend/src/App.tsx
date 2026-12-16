@@ -14,6 +14,8 @@ import { ServerPage } from "./pages/ServerPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { AgentPage } from "./pages/AgentPage";
 import { ReviewPage } from "./pages/ReviewPage";
+import { LoginPage } from "./pages/LoginPage";
+import type { AuthState } from "./api/types";
 import { PwaBar } from "./pwa/PwaBar";
 import { usePwa } from "./pwa/usePwa";
 import "./styles.css";
@@ -73,6 +75,18 @@ export function App() {
   // Saved lessons rely on the service worker, which the app does not use (its files are on the phone).
   const offline = useMemo(() => (native ? undefined : new OfflineLibrary()), [native]);
   const pwa = usePwa();
+  // null = still asking the server. A server without sign-in, or one we cannot reach yet, shows the app as before.
+  const [auth, setAuth] = useState<AuthState | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.authMe().then(
+      (state) => live && setAuth(state),
+      () => live && setAuth({ required: false, user: null }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api]);
   const current = (link: Parameters<typeof isCurrent>[0]) => (isCurrent(link, route.page) ? { "aria-current": "page" as const } : {});
   const goNew = () => {
     window.location.hash = "";
@@ -84,6 +98,17 @@ export function App() {
         <ServerPage onSaved={() => window.location.replace(window.location.pathname)} />
       </main>
     );
+  }
+
+  if (auth === null) {
+    return (
+      <main id="main" tabIndex={-1}>
+        <p role="status">Loading…</p>
+      </main>
+    );
+  }
+  if (auth.required && auth.user === null) {
+    return <LoginPage api={api} onSignedIn={setAuth} />;
   }
 
   return (
@@ -103,6 +128,17 @@ export function App() {
           <a href="#/review" {...current("review")}>Review</a>
           <a href="#/agent" {...current("agent")}>Agent</a>
           <a href="#/settings" {...current("settings")}>Settings</a>
+          {auth.user !== null && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                void api.authLogout().finally(() => setAuth({ required: auth.required, user: null }));
+              }}
+            >
+              Sign out ({auth.user.username})
+            </button>
+          )}
           {native && (
             <a href="#/server" {...current("server")}>
               Server

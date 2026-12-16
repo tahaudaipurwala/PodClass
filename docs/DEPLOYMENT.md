@@ -2,7 +2,10 @@
 
 > **What was verified (honest status).** The Dockerfiles, `nginx.conf`, `Caddyfile` and `docker-compose.yml` were written but **never built or run**: the project's sandbox has no container runtime, and installing nginx to test the proxy was blocked by an automatic safety check. The pieces they rely on were verified separately: the server runs on Linux/GCC with all tests passing, and it sends `X-Accel-Buffering: no` and the SSE headers. **Whether SSE streams correctly through nginx or Caddy with these files is untested.** Treat the first deployment as the test, using the checks at the end.
 
-## Read this first: there are no user accounts yet
+## Read this first: sign-in is a gate, not separate accounts
+Since Phase 12 you can set `PODCLASS_AUTH=required` (and `PODCLASS_INVITE_CODE=<something long>`, and `PODCLASS_COOKIE_SECURE=1` behind HTTPS). Then nobody can use the server without an account, which protects your AI key. **Everyone who signs in still shares one library**: there is no per-user data separation yet, and the phone apps cannot sign in yet. The text below describes the situation before this and still applies to what is not built.
+
+### (older text) there are no user accounts
 PodClass's design calls for email + password accounts in hosted mode (SECURITY_AND_PRIVACY.md §6.2). **They are not built.** Anyone who can reach the server can create lessons with *your* AI key and read every lesson on it.
 
 Safe options today:

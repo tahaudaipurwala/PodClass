@@ -79,6 +79,9 @@ add_library(podclass_core STATIC
     src/api/review_routes.cpp
     src/services/review_service.cpp
     src/services/grounding.cpp
+    src/services/auth_service.cpp
+    src/api/auth_routes.cpp
+    src/util/crypto.cpp
     src/services/agent_service.cpp
     src/app/agent_toolbox.cpp
     src/services/voice_preview.cpp
@@ -133,6 +136,7 @@ target_include_directories(podclass_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_BINARY_DIR}/generated)
 find_package(Threads REQUIRED)
+find_package(OpenSSL REQUIRED)             # password hashing and secure random tokens (src/util/crypto.cpp)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(httplib CONFIG REQUIRED)   # cpp-httplib, built with OpenSSL
 find_package(nlohmann_json_schema_validator CONFIG REQUIRED)
@@ -144,6 +148,7 @@ target_link_libraries(podclass_core
     PRIVATE
         podclass_warnings
         httplib::httplib
+        OpenSSL::Crypto
         SQLiteCpp
         nlohmann_json_schema_validator::validator)                # only transport/https_client.cpp includes it
 
@@ -237,6 +242,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/mastery_test.cpp
         tests/unit/review_test.cpp
         tests/unit/grounding_test.cpp
+        tests/unit/auth_test.cpp
         tests/unit/sha256_test.cpp
         tests/unit/ids_test.cpp
         tests/unit/audio_store_test.cpp

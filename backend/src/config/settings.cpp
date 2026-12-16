@@ -176,6 +176,9 @@ Settings load_settings(const EnvLookup& env) {
             s.llm_timeout_seconds = n;
         }
     }
+    if (const auto a = non_empty(env, "PODCLASS_AUTH")) s.auth_required = (*a == "required");
+    if (const auto c = non_empty(env, "PODCLASS_INVITE_CODE")) s.invite_code = *c;
+    if (const auto c = non_empty(env, "PODCLASS_COOKIE_SECURE")) s.cookie_secure = (*c == "1" || *c == "true");
     s.groq_api_key = non_empty(env, "GROQ_API_KEY").value_or("");
     s.groq_model = non_empty(env, "PODCLASS_GROQ_MODEL").value_or(std::string(kDefaultGroqModel));
     s.local_llm_url = non_empty(env, "PODCLASS_LOCAL_LLM_URL").value_or("");

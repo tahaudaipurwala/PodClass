@@ -60,6 +60,8 @@ int http_status_for(ErrorCode code) noexcept {
             return 409;
         case ErrorCode::ParseError:
             return 502;  // the upstream model answered badly
+        case ErrorCode::Unauthorized:
+            return 401;
         case ErrorCode::ContentBlocked:
             return 422;
         case ErrorCode::Internal:

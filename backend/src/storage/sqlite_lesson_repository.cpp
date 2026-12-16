@@ -14,7 +14,7 @@ namespace {
 
 // Migrations: index i upgrades the database from version i to version i+1.
 // NEVER edit a migration that has shipped; append a new one.
-constexpr std::array<const char*, 9> kMigrations = {
+constexpr std::array<const char*, 10> kMigrations = {
     // v1: lessons and their segments
     R"SQL(
     CREATE TABLE lessons (
@@ -203,6 +203,24 @@ constexpr std::array<const char*, 9> kMigrations = {
     // v9: how much of each segment is supported by the student's notes (-1 = not checked)
     R"SQL(
     ALTER TABLE segments ADD COLUMN grounding REAL NOT NULL DEFAULT -1;
+    )SQL",
+    // v10: accounts and sign-in sessions (only a hash of each session token is stored)
+    R"SQL(
+    CREATE TABLE users (
+        id         TEXT PRIMARY KEY,
+        username   TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        salt_hex   TEXT NOT NULL,
+        hash_hex   TEXT NOT NULL,
+        iterations INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE TABLE auth_sessions (
+        token_hash TEXT PRIMARY KEY,
+        user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+    );
+    CREATE INDEX auth_sessions_expiry ON auth_sessions (expires_at);
     )SQL"
 };
 
@@ -1853,6 +1871,131 @@ Result<MasterySummary> SqliteLessonRepository::summary(std::int64_t now) {
         }
         out.average_p_known = out.total > 0 ? sum_p / out.total : 0.0;
         return out;
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+}  // namespace podclass::storage
+
+// ---------------------------------------------------------------------------------------------------------------
+// IAuthRepository
+namespace podclass::storage {
+
+Result<int> SqliteLessonRepository::count_users() {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        return impl_->db->execAndGet("SELECT COUNT(*) FROM users").getInt();
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::create_user(const User& u) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement taken(*impl_->db, "SELECT 1 FROM users WHERE username = ?");
+        taken.bind(1, u.username);
+        if (taken.executeStep()) return Error{ErrorCode::Conflict, "that username is already taken"};
+        SQLite::Statement q(*impl_->db, "INSERT INTO users (id, username, salt_hex, hash_hex, iterations, created_at) VALUES (?, ?, ?, ?, ?, ?)");
+        q.bind(1, u.id);
+        q.bind(2, u.username);
+        q.bind(3, u.salt_hex);
+        q.bind(4, u.hash_hex);
+        q.bind(5, u.iterations);
+        q.bind(6, u.created_at);
+        q.exec();
+        return {};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+namespace {
+User read_user(SQLite::Statement& q) {
+    User u;
+    u.id = q.getColumn(0).getString();
+    u.username = q.getColumn(1).getString();
+    u.salt_hex = q.getColumn(2).getString();
+    u.hash_hex = q.getColumn(3).getString();
+    u.iterations = q.getColumn(4).getInt();
+    u.created_at = q.getColumn(5).getInt64();
+    return u;
+}
+}  // namespace
+
+Result<std::optional<User>> SqliteLessonRepository::find_user(const std::string& username) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "SELECT id, username, salt_hex, hash_hex, iterations, created_at FROM users WHERE username = ?");
+        q.bind(1, username);
+        if (!q.executeStep()) return std::optional<User>{};
+        return std::optional<User>{read_user(q)};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::optional<User>> SqliteLessonRepository::find_user_by_id(const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "SELECT id, username, salt_hex, hash_hex, iterations, created_at FROM users WHERE id = ?");
+        q.bind(1, id);
+        if (!q.executeStep()) return std::optional<User>{};
+        return std::optional<User>{read_user(q)};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::put_session(const std::string& token_hash, const std::string& user_id, std::int64_t created_at,
+                                                 std::int64_t expires_at) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "INSERT INTO auth_sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)");
+        q.bind(1, token_hash);
+        q.bind(2, user_id);
+        q.bind(3, created_at);
+        q.bind(4, expires_at);
+        q.exec();
+        return {};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::optional<std::string>> SqliteLessonRepository::session_user(const std::string& token_hash, std::int64_t now) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "SELECT user_id FROM auth_sessions WHERE token_hash = ? AND expires_at > ?");
+        q.bind(1, token_hash);
+        q.bind(2, now);
+        if (!q.executeStep()) return std::optional<std::string>{};
+        return std::optional<std::string>{q.getColumn(0).getString()};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::delete_session(const std::string& token_hash) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "DELETE FROM auth_sessions WHERE token_hash = ?");
+        q.bind(1, token_hash);
+        q.exec();
+        return {};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::purge_expired(std::int64_t now) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "DELETE FROM auth_sessions WHERE expires_at <= ?");
+        q.bind(1, now);
+        q.exec();
+        return {};
     } catch (const std::exception& e) {
         return db_error(e);
     }

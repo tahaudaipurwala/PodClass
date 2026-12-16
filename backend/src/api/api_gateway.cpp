@@ -89,6 +89,8 @@ ApiResponse ApiGateway::handle(ApiRequest request) {
                     allow += to_string(m);
                 }
                 response.headers.emplace_back("Allow", allow);
+            } else if (auto denied = options_.guard ? options_.guard(request) : std::nullopt; denied.has_value()) {
+                response = std::move(*denied);
             } else if (const auto limit = lookup.route->max_body_bytes != 0 ? lookup.route->max_body_bytes
                                                                             : options_.max_body_bytes;
                        request.body.size() > limit) {

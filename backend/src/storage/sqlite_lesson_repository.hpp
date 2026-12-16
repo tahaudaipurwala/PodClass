@@ -10,6 +10,7 @@
 #include "storage/lesson_repository.hpp"
 #include "storage/listening_repository.hpp"
 #include "storage/review_repository.hpp"
+#include "storage/auth_repository.hpp"
 #include "storage/podcast_repository.hpp"
 #include "storage/session_repository.hpp"
 #include "storage/tutor_repository.hpp"
@@ -23,7 +24,7 @@ struct SqliteOptions {
     std::function<std::int64_t()> now;  // default: system clock
 };
 
-class SqliteLessonRepository final : public ILessonRepository, public ITutorRepository, public IPodcastRepository, public ISessionRepository, public IListeningRepository, public IReviewRepository, public IAudioUsage {
+class SqliteLessonRepository final : public ILessonRepository, public ITutorRepository, public IPodcastRepository, public ISessionRepository, public IListeningRepository, public IReviewRepository, public IAuthRepository, public IAudioUsage {
 public:
     // Opens (creating if needed) the database and applies pending migrations.
     // Fails if the file is not a database, or was written by a NEWER PodClass.
@@ -40,6 +41,17 @@ public:
     Result<std::vector<LessonSummary>> list(int limit, int offset) override;
     Result<void> remove(const std::string& id) override;
     Result<int> fail_interrupted() override;
+
+    // IAuthRepository
+    Result<int> count_users() override;
+    Result<void> create_user(const User& user) override;
+    Result<std::optional<User>> find_user(const std::string& username) override;
+    Result<std::optional<User>> find_user_by_id(const std::string& id) override;
+    Result<void> put_session(const std::string& token_hash, const std::string& user_id, std::int64_t created_at,
+                             std::int64_t expires_at) override;
+    Result<std::optional<std::string>> session_user(const std::string& token_hash, std::int64_t now) override;
+    Result<void> delete_session(const std::string& token_hash) override;
+    Result<void> purge_expired(std::int64_t now) override;
 
     // IReviewRepository
     Result<int> sync_lesson(const std::string& lesson_id, std::int64_t now) override;

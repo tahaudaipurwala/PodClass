@@ -390,3 +390,10 @@ export interface MasterySummary {
   averagePKnown: number;
   lessons: { lessonId: string; title: string; cards: number; due: number; averagePKnown: number }[];
 }
+
+export interface AuthState {
+  /** The server was started with PODCLASS_AUTH=required. */
+  required: boolean;
+  /** The signed-in person, or null. */
+  user: { id: string; username: string } | null;
+}

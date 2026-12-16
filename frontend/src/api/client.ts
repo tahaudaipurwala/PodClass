@@ -48,6 +48,7 @@ import type {
   ReviewCard,
   ReviewGrade,
   MasterySummary,
+  AuthState,
 } from "./types";
 import { HOST_ROLES } from "./types";
 
@@ -616,7 +617,20 @@ function parseMastery(raw: unknown): MasterySummary {
   return { total: num(o["total"]), due: num(o["due"]), mastered: num(o["mastered"]), averagePKnown: num(o["average_p_known"]), lessons };
 }
 
+function parseAuthState(raw: unknown): AuthState {
+  const o = isObject(raw) ? raw : {};
+  const u = isObject(o["user"]) ? o["user"] : null;
+  const user = u !== null && typeof u["id"] === "string" && typeof u["username"] === "string" ? { id: u["id"], username: u["username"] } : null;
+  return { required: o["auth_required"] === true, user };
+}
+
 export interface ApiClient {
+  /** Who is signed in, and whether this server asks for sign-in at all. */
+  authMe(signal?: AbortSignal): Promise<AuthState>;
+  authLogin(username: string, password: string, signal?: AbortSignal): Promise<AuthState>;
+  /** The invite code is the one the server's owner set (PODCLASS_INVITE_CODE); the very first account needs none. */
+  authRegister(username: string, password: string, inviteCode: string, signal?: AbortSignal): Promise<AuthState>;
+  authLogout(signal?: AbortSignal): Promise<void>;
   /** Makes review cards from a lesson's teaching segments (only the missing ones). */
   makeReviewCards(lessonId: string, signal?: AbortSignal): Promise<{ added: number; total: number }>;
   getDueCards(limit?: number, signal?: AbortSignal): Promise<ReviewCard[]>;
@@ -808,6 +822,20 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
     async tutorResume(id, signal) {
       return parseTutor(await request(`${tutorPath(id)}/resume`, { method: "POST", ...(signal ? { signal } : {}) }));
+    },
+    async authMe(signal) {
+      return parseAuthState(await request("/api/v1/auth/me", signal ? { signal } : {}));
+    },
+    async authLogin(username, password, signal) {
+      const body = await request("/api/v1/auth/login", { ...json({ username, password }), ...(signal ? { signal } : {}) });
+      return { required: true, user: parseAuthState(body).user };
+    },
+    async authRegister(username, password, inviteCode, signal) {
+      const body = await request("/api/v1/auth/register", { ...json({ username, password, invite_code: inviteCode }), ...(signal ? { signal } : {}) });
+      return { required: true, user: parseAuthState(body).user };
+    },
+    async authLogout(signal) {
+      await request("/api/v1/auth/logout", { ...json({}), ...(signal ? { signal } : {}) });
     },
     async makeReviewCards(lessonId, signal) {
       if (!LESSON_ID_RE.test(lessonId)) bad("lesson id");
