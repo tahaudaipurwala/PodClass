@@ -177,6 +177,7 @@ int main(int argc, char** argv) {
         if (status.groq_key_set) status.llm_providers.push_back("groq");
         if (!settings.local_llm_url.empty()) status.llm_providers.push_back("local");
         status.speech_on = voice != nullptr;
+        status.cloud_voice = settings.cloud_voice && !settings.gemini_api_key.empty();
         status.hindi_speech = voice != nullptr && voice->can_speak("hi");
         for (const auto& l : podclass::Languages::all()) {
             if (voice != nullptr && voice->can_speak(std::string(l.code))) status.spoken_languages.emplace_back(l.code);

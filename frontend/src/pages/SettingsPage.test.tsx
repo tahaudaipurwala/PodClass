@@ -6,8 +6,8 @@ import type { ServerStatus } from "../api/types";
 
 const status: ServerStatus = {
   llm: { providers: ["gemini"], geminiModel: "m1", geminiKeySet: true, groqKeySet: false, timeoutSeconds: 120 },
-  speech: { on: false, hindi: false },
-  listening: { on: true, hindi: false },
+  speech: { on: false, hindi: false, languages: [], cloud: false },
+  listening: { on: true, hindi: false, languages: [] },
   photoReading: true,
 };
 

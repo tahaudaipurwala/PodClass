@@ -11,6 +11,15 @@ function Row({ label, ok, detail }: { label: string; ok: boolean; detail: string
 }
 
 /** What this server can do right now, and a button that proves the language model answers. Keys are never shown. */
+function languageDetail(codes: string[], hindi: boolean): string {
+  if (codes.length > 0) {
+    const names = new Intl.DisplayNames(["en"], { type: "language" });
+    const shown = codes.slice(0, 12).map((c) => { try { return names.of(c) ?? c; } catch { return c; } });
+    return `${codes.length} languages: ${shown.join(", ")}${codes.length > 12 ? ", …" : ""}`;
+  }
+  return hindi ? "English and Hindi" : "English only";
+}
+
 export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "testLlm"> }) {
   const [status, setStatus] = useState<ServerStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,8 +79,8 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
           </div>
           <h2>Voices and listening</h2>
           <ul className="status-list">
-            <Row label="Speech (voices)" ok={status.speech.on} detail={status.speech.on ? (status.speech.hindi ? "English and Hindi" : "English only") : "run scripts/setup-speech.ps1, then rebuild with speech"} />
-            <Row label="Speech to text" ok={status.listening.on} detail={status.listening.on ? (status.listening.hindi ? "English and Hindi" : "English only") : "set PODCLASS_STT_MODEL_DIR"} />
+            <Row label="Speech (voices)" ok={status.speech.on} detail={status.speech.on ? languageDetail(status.speech.languages, status.speech.hindi) + (status.speech.cloud ? ". Japanese, Chinese, Korean, Arabic and more use Google cloud voices (the text is sent to Google; PODCLASS_CLOUD_VOICE=off turns this off)" : "") : "run scripts/setup-speech.ps1, then rebuild with speech"} />
+            <Row label="Speech to text" ok={status.listening.on} detail={status.listening.on ? languageDetail(status.listening.languages, status.listening.hindi) : "set PODCLASS_STT_MODEL_DIR"} />
             <Row label="Photo reading" ok={status.photoReading} detail={status.photoReading ? "uses the language model" : "needs a model that reads pictures"} />
           </ul>
         </>

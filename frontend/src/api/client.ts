@@ -583,10 +583,14 @@ function parseServerStatus(raw: unknown): ServerStatus {
       groqKeySet: llm["groq_key_set"] === true,
       timeoutSeconds: typeof llm["timeout_seconds"] === "number" ? llm["timeout_seconds"] : 0,
     },
-    speech: { on: speech["on"] === true, hindi: speech["hindi"] === true },
-    listening: { on: listening["on"] === true, hindi: listening["hindi"] === true },
+    speech: { on: speech["on"] === true, hindi: speech["hindi"] === true, languages: codes(speech["languages"]), cloud: speech["cloud"] === true },
+    listening: { on: listening["on"] === true, hindi: listening["hindi"] === true, languages: codes(listening["languages"]) },
     photoReading: o["photo_reading"] === true,
   };
+}
+
+function codes(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((c): c is string => typeof c === "string" && /^[a-z]{2,8}(-[a-z]{2,8})?$/.test(c)).slice(0, 100) : [];
 }
 
 function parseLlmTest(raw: unknown): LlmTestResult {

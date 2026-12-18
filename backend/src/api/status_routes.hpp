@@ -18,6 +18,7 @@ struct StatusInfo {
     int llm_timeout_seconds = 120;
     bool speech_on = false;
     std::vector<std::string> spoken_languages;  // language codes a voice can read aloud right now
+    bool cloud_voice = false;                   // Gemini cloud voices are switched on (text goes to Google)
     std::vector<std::string> heard_languages;   // language codes speech-to-text can hear
     bool hindi_speech = false;
     bool listening_on = false;

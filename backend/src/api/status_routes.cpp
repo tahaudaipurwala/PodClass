@@ -16,8 +16,8 @@ void register_status_routes(Router& router, StatusInfo info,
                                             {"gemini_key_set", info.gemini_key_set},
                                             {"groq_key_set", info.groq_key_set},
                                             {"timeout_seconds", info.llm_timeout_seconds}}},
-                                   {"speech", {{"on", info.speech_on}, {"hindi", info.hindi_speech}, {"languages", info.spoken_languages}}},
-                                   {"listening", {{"on", info.listening_on}, {"hindi", info.hindi_listening}}},
+                                   {"speech", {{"on", info.speech_on}, {"hindi", info.hindi_speech}, {"languages", info.spoken_languages}, {"cloud", info.cloud_voice}}},
+                                   {"listening", {{"on", info.listening_on}, {"hindi", info.hindi_listening}, {"languages", info.heard_languages}}},
                                    {"photo_reading", info.photo_reading}});
                          response.headers.emplace_back("Cache-Control", "no-store");
                          return response;
