@@ -13,10 +13,27 @@ Get-Process podclass_server -ErrorAction SilentlyContinue | ForEach-Object {
   Write-Host "Stopping the old server (process $($_.Id))..."
   Stop-Process -Id $_.Id -Force
 }
+# The C++ compiler needs the Visual Studio environment (INCLUDE/LIB). Load it if this is a plain PowerShell.
+if (-not $NoBuild -and -not $env:INCLUDE) {
+  $vsw = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+  $vs = if (Test-Path $vsw) { & $vsw -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath } else { $null }
+  $dev = if ($vs) { Join-Path $vs "Common7\Tools\Launch-VsDevShell.ps1" } else { $null }
+  if ($dev -and (Test-Path $dev)) {
+    Write-Host "Loading the Visual Studio build environment..."
+    & $dev -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
+  } else {
+    Write-Host "Visual Studio C++ tools not found. Open 'Developer PowerShell for VS 2022' from the Start menu and run this again."; exit 1
+  }
+}
+$sherpaDir = "C:\tools\sherpa-onnx-v2.0.3-win-x64-shared-MD-Release"
+if (-not $env:SHERPA_ONNX_ROOT -and (Test-Path $sherpaDir)) { $env:SHERPA_ONNX_ROOT = $sherpaDir }
 if (-not $NoBuild) {
   Write-Host "Building the backend (first time: several minutes; later: seconds)..."
   Push-Location "$root\backend"
-  if (-not (Test-Path "build\dev")) { cmake --preset dev; if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Host "cmake configure failed (see above)"; exit 1 } }
+  $sherpaArgs = if ($env:SHERPA_ONNX_ROOT) { @("-DPODCLASS_WITH_SHERPA=ON", "-DSHERPA_ONNX_ROOT=$($env:SHERPA_ONNX_ROOT)") } else { @() }
+  $cache = "build\dev\CMakeCache.txt"
+  $needCfg = -not (Test-Path $cache) -or ($sherpaArgs.Count -gt 0 -and -not (Select-String -Path $cache -Pattern "PODCLASS_WITH_SHERPA:BOOL=ON" -Quiet))
+  if ($needCfg) { cmake --preset dev @sherpaArgs; if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Host "cmake configure failed (see above)"; exit 1 } }
   cmake --build --preset dev
   $code = $LASTEXITCODE
   Pop-Location
