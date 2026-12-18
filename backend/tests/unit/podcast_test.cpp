@@ -97,7 +97,7 @@ TEST(PodcastVoices, BadChoicesAreRefusedWithAPlainMessage) {
     EXPECT_FALSE(assign_host_voices("en", 4));
     EXPECT_FALSE(assign_host_voices("hinglish", 2));  // Latin letters would be read as English
     EXPECT_TRUE(assign_host_voices("nl", 2));          // one Dutch voice: both hosts use it
-    EXPECT_FALSE(assign_host_voices("mn", 2));         // no voice at all
+    EXPECT_FALSE(assign_host_voices("xx", 2));         // no voice at all
     // a third voice that is ignored for 2-host episodes cannot cause a clash
     HostVoices extra;
     extra.student = "en-maya";

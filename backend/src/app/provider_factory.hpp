@@ -31,8 +31,9 @@ struct LlmChain {
 
 // The offline voice (sherpa-onnx + Kokoro). Errors say exactly what is missing
 // (build option, model folder, lexicon).
+// Also adds the Google cloud voices when a Gemini key is set and PODCLASS_CLOUD_VOICE is not "off".
 [[nodiscard]] Result<std::unique_ptr<providers::ITTSEngine>> make_tts(
-    const config::Settings& settings);
+    const config::Settings& settings, std::shared_ptr<providers::IHttpClient> http = nullptr);
 
 // Offline speech-to-text (sherpa-onnx Whisper). Errors say what is missing.
 [[nodiscard]] Result<std::unique_ptr<providers::ISTTEngine>> make_stt(const config::Settings& settings);

@@ -53,6 +53,7 @@ add_library(podclass_core STATIC
     src/util/text.cpp
     src/jobs/cancellable_job.cpp
     src/providers/gemini/gemini_provider.cpp
+    src/providers/gemini/gemini_tts_engine.cpp
     src/providers/openai_compat/openai_compat_provider.cpp
     src/providers/fallback_llm_provider.cpp
     src/config/settings.cpp
@@ -205,6 +206,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/tutor_state_test.cpp
         tests/unit/voice_test.cpp
         tests/unit/languages_test.cpp
+        tests/unit/gemini_tts_test.cpp
         tests/unit/phonemizer_test.cpp
         tests/unit/language_check_test.cpp
         tests/unit/image_sanitizer_test.cpp

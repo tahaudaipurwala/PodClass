@@ -168,6 +168,8 @@ bool is_valid_origin(std::string_view origin) noexcept {
 Settings load_settings(const EnvLookup& env) {
     Settings s;
     s.gemini_api_key = non_empty(env, "GEMINI_API_KEY").value_or("");
+    s.gemini_tts_model = non_empty(env, "PODCLASS_GEMINI_TTS_MODEL").value_or("gemini-3.8-flash-tts");
+    s.cloud_voice = non_empty(env, "PODCLASS_CLOUD_VOICE").value_or("on") != "off";
     s.gemini_model =
         non_empty(env, "PODCLASS_GEMINI_MODEL").value_or(std::string(kDefaultGeminiModel));
     if (const auto t = non_empty(env, "PODCLASS_LLM_TIMEOUT_SECONDS")) {

@@ -209,3 +209,49 @@ The licence shown is the one the pack's own `MODEL_CARD` states for its **traini
 | `hu-sam` | `hu_HU-anna-medium` | `piper-hu_HU-anna-medium` |
 | `fa-sam` | `fa_IR-amir-medium` | `piper-fa_IR-amir-medium` |
 | `vi-sam` | `vi_VN-vais1000-medium` | `piper-vi_VN-vais1000-medium` |
+
+
+### Google Gemini cloud voices (added 18 December 2026)
+
+These voices are **not shipped**: text is sent to Google's Gemini API using the developer's own key (`PODCLASS_CLOUD_VOICE=off` disables them). The terms are Google's API terms, not a licence we hold; free-tier content may be used by Google to improve its products, so the UI says so. Synthetic Google voices only, no real-person cloning. Licence key: `gemini-tts-cloud`.
+
+| Voice | Speaker label | Licence key |
+|---|---|---|
+| `ja-kore` | `Kore` | `gemini-tts-cloud` |
+| `ja-puck` | `Puck` | `gemini-tts-cloud` |
+| `zh-kore` | `Kore` | `gemini-tts-cloud` |
+| `zh-puck` | `Puck` | `gemini-tts-cloud` |
+| `ko-kore` | `Kore` | `gemini-tts-cloud` |
+| `ko-puck` | `Puck` | `gemini-tts-cloud` |
+| `ar-kore` | `Kore` | `gemini-tts-cloud` |
+| `ar-puck` | `Puck` | `gemini-tts-cloud` |
+| `id-kore` | `Kore` | `gemini-tts-cloud` |
+| `id-puck` | `Puck` | `gemini-tts-cloud` |
+| `bn-kore` | `Kore` | `gemini-tts-cloud` |
+| `bn-puck` | `Puck` | `gemini-tts-cloud` |
+| `ta-kore` | `Kore` | `gemini-tts-cloud` |
+| `ta-puck` | `Puck` | `gemini-tts-cloud` |
+| `te-kore` | `Kore` | `gemini-tts-cloud` |
+| `te-puck` | `Puck` | `gemini-tts-cloud` |
+| `mr-kore` | `Kore` | `gemini-tts-cloud` |
+| `mr-puck` | `Puck` | `gemini-tts-cloud` |
+| `ur-kore` | `Kore` | `gemini-tts-cloud` |
+| `ur-puck` | `Puck` | `gemini-tts-cloud` |
+| `th-kore` | `Kore` | `gemini-tts-cloud` |
+| `th-puck` | `Puck` | `gemini-tts-cloud` |
+| `mn-kore` | `Kore` | `gemini-tts-cloud` |
+| `mn-puck` | `Puck` | `gemini-tts-cloud` |
+| `el-kore` | `Kore` | `gemini-tts-cloud` |
+| `el-puck` | `Puck` | `gemini-tts-cloud` |
+| `ka-kore` | `Kore` | `gemini-tts-cloud` |
+| `ka-puck` | `Puck` | `gemini-tts-cloud` |
+| `kk-kore` | `Kore` | `gemini-tts-cloud` |
+| `kk-puck` | `Puck` | `gemini-tts-cloud` |
+| `ne-kore` | `Kore` | `gemini-tts-cloud` |
+| `ne-puck` | `Puck` | `gemini-tts-cloud` |
+| `sw-kore` | `Kore` | `gemini-tts-cloud` |
+| `sw-puck` | `Puck` | `gemini-tts-cloud` |
+| `ml-kore` | `Kore` | `gemini-tts-cloud` |
+| `ml-puck` | `Puck` | `gemini-tts-cloud` |
+| `ca-kore` | `Kore` | `gemini-tts-cloud` |
+| `ca-puck` | `Puck` | `gemini-tts-cloud` |

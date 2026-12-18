@@ -37,7 +37,7 @@ TEST(VoiceLibrary, IdsAndSpeakersAreUniqueAndLanguagesKnown) {
     std::set<std::string> speakers;
     for (const auto& v : VoiceLibrary::all()) {
         EXPECT_TRUE(ids.insert(std::string(v.id)).second) << "duplicate id " << v.id;
-        EXPECT_TRUE(speakers.insert(std::string(v.engine) + "#" + std::to_string(v.speaker_id)).second) << "speaker used twice: " << v.speaker_id;
+        EXPECT_TRUE(speakers.insert(std::string(v.engine) + "#" + std::string(v.language) + "#" + std::to_string(v.speaker_id)).second) << "speaker used twice: " << v.speaker_id;
         EXPECT_TRUE(Languages::known(v.language)) << v.id;
         EXPECT_GE(v.speaker_id, 0);
         if (is_kokoro_voice(v)) {
@@ -78,7 +78,7 @@ TEST(VoiceLibrary, HinglishIsSpokenByHindiVoicesAndEveryLanguageHasADefault) {
     ASSERT_NE(VoiceLibrary::default_for("en"), nullptr);
     ASSERT_NE(VoiceLibrary::default_for("hi"), nullptr);
     EXPECT_EQ(VoiceLibrary::default_for("hinglish")->language, "hi");
-    EXPECT_EQ(VoiceLibrary::default_for("mn"), nullptr);  // no free Mongolian voice
+    EXPECT_EQ(VoiceLibrary::default_for("xx"), nullptr);  // unknown language
     EXPECT_TRUE(VoiceLibrary::speaks(*VoiceLibrary::find("hi-ravi"), "hinglish"));
     EXPECT_FALSE(VoiceLibrary::speaks(*VoiceLibrary::find("hi-ravi"), "en"));
     EXPECT_EQ(VoiceLibrary::find("nobody"), nullptr);
@@ -111,7 +111,7 @@ TEST(VoiceLibrary, ResolveAcceptsADefaultOrAVoiceThatSpeaksTheLanguage) {
     EXPECT_EQ(VoiceLibrary::resolve("hi-ravi", "hinglish")->id, "hi-ravi");
     EXPECT_EQ(VoiceLibrary::resolve("hi-ravi", "en"), nullptr);
     EXPECT_EQ(VoiceLibrary::resolve("ghost", "en"), nullptr);
-    EXPECT_EQ(VoiceLibrary::resolve("", "mn"), nullptr);
+    EXPECT_EQ(VoiceLibrary::resolve("", "xx"), nullptr);
 }
 
 TEST(VoiceLibrary, SampleSentencesAreFixedAndNameThePersona) {

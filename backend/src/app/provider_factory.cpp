@@ -5,6 +5,8 @@
 
 #include "providers/fallback_llm_provider.hpp"
 #include "providers/gemini/gemini_provider.hpp"
+#include "providers/gemini/gemini_tts_engine.hpp"
+#include "providers/routed_tts_engine.hpp"
 #include "providers/openai_compat/openai_compat_provider.hpp"
 #include "transport/https_client.hpp"
 
@@ -62,7 +64,8 @@ LlmChain make_llm_chain(const config::Settings& settings,
     return out;
 }
 
-Result<std::unique_ptr<providers::ITTSEngine>> make_tts(const config::Settings& settings) {
+namespace {
+Result<std::unique_ptr<providers::ITTSEngine>> make_local_tts(const config::Settings& settings) {
 #ifdef PODCLASS_WITH_SHERPA
     if (settings.tts_model_dir.empty() && settings.voice_packs_dir.empty()) {
         return Error{ErrorCode::InvalidArgument,
@@ -87,6 +90,30 @@ Result<std::unique_ptr<providers::ITTSEngine>> make_tts(const config::Settings& 
                  "this build has no speech engine. Rebuild with -DPODCLASS_WITH_SHERPA=ON "
                  "-DSHERPA_ONNX_ROOT=<folder> (see docs/learning/phase-2-task-5.md)."};
 #endif
+}
+}  // namespace
+
+Result<std::unique_ptr<providers::ITTSEngine>> make_tts(const config::Settings& settings,
+                                                        std::shared_ptr<providers::IHttpClient> http) {
+    std::vector<std::shared_ptr<providers::ITTSEngine>> engines;
+    if (!settings.tts_model_dir.empty() || !settings.voice_packs_dir.empty()) {
+        auto local = make_local_tts(settings);
+        if (!local) return local.error();  // a configured local voice that cannot load must be said out loud
+        engines.push_back(std::shared_ptr<providers::ITTSEngine>(std::move(local).value()));
+    }
+    if (settings.cloud_voice && !settings.gemini_api_key.empty() && http != nullptr) {
+        providers::gemini::GeminiTtsConfig cloud;
+        cloud.api_key = settings.gemini_api_key;
+        cloud.model = settings.gemini_tts_model;
+        cloud.timeout = std::chrono::seconds(settings.llm_timeout_seconds);
+        engines.push_back(std::make_shared<providers::gemini::GeminiTtsEngine>(cloud, std::move(http)));
+    }
+    if (engines.empty()) {
+        return Error{ErrorCode::InvalidArgument,
+                     "no voice is set up: set PODCLASS_TTS_MODEL_DIR / PODCLASS_VOICE_PACKS_DIR (local voices) or "
+                     "GEMINI_API_KEY (cloud voices)"};
+    }
+    return std::unique_ptr<providers::ITTSEngine>(new providers::RoutedTtsEngine(std::move(engines)));
 }
 
 Result<std::unique_ptr<providers::ISTTEngine>> make_stt(const config::Settings& settings) {

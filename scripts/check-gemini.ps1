@@ -30,3 +30,17 @@ try {
   $r = Invoke-RestMethod -Method Post -Uri "$base/models/${model}:generateContent" -Headers $h -ContentType "application/json" -Body $body -TimeoutSec 120
   Write-Host ("OK in {0} ms: {1}" -f $sw.ElapsedMilliseconds, $r.candidates[0].content.parts[0].text)
 } catch { Write-Host ("FAILED after {0} ms: {1}" -f $sw.ElapsedMilliseconds, $_.Exception.Message); if ($_.ErrorDetails) { Write-Host $_.ErrorDetails.Message } }
+
+Write-Host "`n[3] Cloud voice (Japanese sentence, Kore) - this is what PodClass uses for ja/zh/ko/ar/..."
+$ttsModel = if ($vars["PODCLASS_GEMINI_TTS_MODEL"]) { $vars["PODCLASS_GEMINI_TTS_MODEL"] } else { "gemini-3.8-flash-tts" }
+$tb = @{ model = $ttsModel; input = @(@{ type = "user_input"; content = @(@{ type = "text"; text = "こんにちは。今日は一緒に勉強しましょう。" }) }); response_format = @{ type = "audio" }; generation_config = @{ speech_config = @(@{ voice = "Kore" }) } } | ConvertTo-Json -Depth 10
+$sw.Restart()
+try {
+  $r = Invoke-RestMethod -Method Post -Uri "$base/interactions" -Headers $h -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($tb)) -TimeoutSec 120
+  $audio = $null
+  foreach ($s in $r.steps) { foreach ($c in $s.content) { if ($c.type -eq "audio") { $audio = $c.data } } }
+  if ($audio) { Write-Host ("OK in {0} ms: got {1} KB of audio (model {2})" -f $sw.ElapsedMilliseconds, [int]($audio.Length * 3 / 4 / 1024), $ttsModel) }
+  else { Write-Host "Reply had no audio. Top-level fields: $(($r | Get-Member -MemberType NoteProperty).Name -join ', ')" }
+} catch { Write-Host ("FAILED after {0} ms: {1}" -f $sw.ElapsedMilliseconds, $_.Exception.Message); if ($_.ErrorDetails) { Write-Host $_.ErrorDetails.Message } }
+
+Write-Host "`nPaste everything above back to me (the key is never printed)."

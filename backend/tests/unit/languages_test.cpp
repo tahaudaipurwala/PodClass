@@ -32,7 +32,7 @@ TEST(Languages, EveryVoiceSpeaksAKnownLanguageWithPhonemeRules) {
     for (const auto& v : VoiceLibrary::all()) {
         const auto* l = Languages::find(v.language);
         ASSERT_NE(l, nullptr) << v.id;
-        if (v.language != "en") {
+        if (v.language != "en" && v.engine != "gemini-tts") {
             EXPECT_FALSE(l->espeak.empty()) << v.id << " needs an espeak voice code";
         }
     }

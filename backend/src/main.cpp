@@ -129,8 +129,9 @@ int main(int argc, char** argv) {
     auto audio_store = std::make_shared<podclass::storage::AudioStore>(data_dir / "audio");
 
     std::shared_ptr<podclass::providers::ITTSEngine> voice;
-    if (!settings.tts_model_dir.empty() || !settings.voice_packs_dir.empty()) {
-        auto tts = podclass::app::make_tts(settings);
+    if (!settings.tts_model_dir.empty() || !settings.voice_packs_dir.empty() ||
+        (settings.cloud_voice && !settings.gemini_api_key.empty())) {
+        auto tts = podclass::app::make_tts(settings, podclass::app::make_http_client(settings));
         if (!tts) {
             std::cerr << "error: " << tts.error().message << '\n';
             return 2;

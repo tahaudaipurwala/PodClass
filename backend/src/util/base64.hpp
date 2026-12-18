@@ -8,4 +8,7 @@ namespace podclass::util {
 
 [[nodiscard]] std::string base64_encode(std::string_view bytes);
 
+// Decodes standard Base64 (padding optional, whitespace skipped). Returns false on any other character.
+[[nodiscard]] bool base64_decode(std::string_view text, std::string& out);
+
 }  // namespace podclass::util
