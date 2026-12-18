@@ -8,6 +8,7 @@
 #include <chrono>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "providers/http_client.hpp"
 #include "providers/llm_provider.hpp"
@@ -22,6 +23,11 @@ struct GeminiConfig {
     std::string base_url = "https://generativelanguage.googleapis.com/v1beta";
     // A full lesson (structured JSON from a thinking model) can take more than a minute.
     std::chrono::milliseconds timeout{120'000};
+    // Tried in order when the main model is overloaded (HTTP 503/429/5xx) or too slow. A model that does
+    // not exist for this key (404) is skipped, so a wrong name here costs nothing.
+    std::vector<std::string> fallback_models;
+    // Wait before the 2nd and 3rd try of the SAME model on 503/429/500 (overload is usually brief).
+    std::vector<std::chrono::milliseconds> retry_waits{std::chrono::milliseconds(4'000), std::chrono::milliseconds(10'000)};
 };
 
 // --- Pure functions: no network, unit-tested directly ------------------------

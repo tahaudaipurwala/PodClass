@@ -38,6 +38,7 @@ using EnvLookup = std::function<std::optional<std::string>(std::string_view name
 struct Settings {
     std::string gemini_api_key;  // GEMINI_API_KEY (required for Gemini)
     std::string gemini_model;
+    std::vector<std::string> gemini_fallback_models;  // PODCLASS_GEMINI_FALLBACK_MODELS (comma list)
     std::string gemini_tts_model;   // PODCLASS_GEMINI_TTS_MODEL: cloud voice model
     bool cloud_voice = true;        // PODCLASS_CLOUD_VOICE=off turns Google cloud voices off (text then stays on this computer)
     int llm_timeout_seconds = 120;  // PODCLASS_LLM_TIMEOUT_SECONDS (10..600)

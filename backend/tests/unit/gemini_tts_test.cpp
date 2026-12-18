@@ -265,3 +265,54 @@ TEST(RoutedTts, SendsEachVoiceToTheEngineThatServesItsModel) {
     r.engine = "nobody";
     EXPECT_FALSE(routed.synthesize(r, std::stop_token{}).has_value());
 }
+
+// ---- Gemini LLM provider: overload handling -------------------------------------------------
+#include "providers/gemini/gemini_provider.hpp"
+
+namespace {
+podclass::providers::gemini::GeminiConfig llm_config() {
+    podclass::providers::gemini::GeminiConfig c;
+    c.api_key = "k";
+    c.fallback_models = {"backup-model"};
+    c.retry_waits = {std::chrono::milliseconds(0), std::chrono::milliseconds(0)};
+    return c;
+}
+const char* kOk = R"({"candidates":[{"content":{"parts":[{"text":"hi"}]},"finishReason":"STOP"}]})";
+const char* kBusy = R"({"error":{"code":503,"message":"high demand","status":"UNAVAILABLE"}})";
+}  // namespace
+
+TEST(GeminiLlm, RetriesAnOverloadedModelThenSucceeds) {
+    auto http = std::make_shared<FakeHttp>();
+    http->statuses = {503, 503, 200};
+    http->bodies = {kBusy, kBusy, kOk};
+    podclass::providers::gemini::GeminiProvider p(llm_config(), http);
+    podclass::providers::LlmRequest r;
+    r.user_content = "x";
+    const auto out = p.complete(r, std::stop_token{});
+    ASSERT_TRUE(out.has_value());
+    EXPECT_EQ(http->seen.size(), 3U);
+    EXPECT_EQ(http->seen[2].url.find("backup-model"), std::string::npos);
+}
+
+TEST(GeminiLlm, FallsBackToAnotherModelWhenTheFirstStaysBusy) {
+    auto http = std::make_shared<FakeHttp>();
+    http->statuses = {503, 503, 503, 200};
+    http->bodies = {kBusy, kBusy, kBusy, kOk};
+    podclass::providers::gemini::GeminiProvider p(llm_config(), http);
+    podclass::providers::LlmRequest r;
+    r.user_content = "x";
+    ASSERT_TRUE(p.complete(r, std::stop_token{}).has_value());
+    ASSERT_EQ(http->seen.size(), 4U);
+    EXPECT_NE(http->seen[3].url.find("backup-model"), std::string::npos);
+}
+
+TEST(GeminiLlm, ABadKeyIsNotRetried) {
+    auto http = std::make_shared<FakeHttp>();
+    http->statuses = {403};
+    http->bodies = {R"({"error":{"code":403,"message":"no","status":"PERMISSION_DENIED"}})"};
+    podclass::providers::gemini::GeminiProvider p(llm_config(), http);
+    podclass::providers::LlmRequest r;
+    r.user_content = "x";
+    EXPECT_FALSE(p.complete(r, std::stop_token{}).has_value());
+    EXPECT_EQ(http->seen.size(), 1U);
+}

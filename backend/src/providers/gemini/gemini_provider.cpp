@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <thread>
 #include <utility>
+#include <vector>
 
 #include "util/base64.hpp"
 
@@ -170,20 +172,52 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
     http_request.method = "POST";
     // The key goes in a header, not in the URL (?key=...), so it can't leak
     // through URL logging.
-    http_request.url = config_.base_url + "/models/" + config_.model + ":generateContent";
     http_request.headers = {{"Content-Type", "application/json"},
                             {"x-goog-api-key", config_.api_key}};
     http_request.body = build_request_body(request).dump();
     http_request.timeout = config_.timeout;
 
-    auto response = http_->send(http_request, token);
-    if (!response) {
-        return std::move(response).error();
+    std::vector<std::string> models{config_.model};
+    for (const auto& m : config_.fallback_models) {
+        if (!m.empty() && std::find(models.begin(), models.end(), m) == models.end()) {
+            models.push_back(m);
+        }
     }
-    if (token.stop_requested()) {
-        return Error{ErrorCode::Cancelled, "cancelled while Gemini was answering"};
+
+    Error last{ErrorCode::ProviderUnavailable, "Gemini was not called"};
+    for (std::size_t mi = 0; mi < models.size(); ++mi) {
+        const auto& model = models[mi];
+        http_request.url = config_.base_url + "/models/" + model + ":generateContent";
+        for (std::size_t attempt = 0;; ++attempt) {
+            auto response = http_->send(http_request, token);
+            if (token.stop_requested()) {
+                return Error{ErrorCode::Cancelled, "cancelled while Gemini was answering"};
+            }
+            if (!response) {
+                last = std::move(response).error();
+                break;  // slow or unreachable: do not wait again on the same model, try the next one
+            }
+            const int status = response->status;
+            auto parsed = parse_response(status, response->body, model);
+            if (parsed) {
+                return parsed;
+            }
+            last = std::move(parsed).error();
+            if (mi > 0) {
+                last.message += " [model " + model + "]";
+            }
+            const bool overloaded = status == 429 || status == 500 || status == 502 || status == 503;
+            if (overloaded && attempt < config_.retry_waits.size()) {
+                std::this_thread::sleep_for(config_.retry_waits[attempt]);
+                continue;
+            }
+            if (overloaded || status == 504 || (status == 404 && mi > 0)) {
+                break;  // next model
+            }
+            return last;  // 400/401/403/404 on the main model, or an unusable answer: another model won't help
+        }
     }
-    return parse_response(response->status, response->body, config_.model);
+    return last;
 }
 
 }  // namespace podclass::providers::gemini

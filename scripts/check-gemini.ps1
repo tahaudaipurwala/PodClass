@@ -33,7 +33,8 @@ try {
 
 Write-Host "`n[3] Cloud voice (Japanese sentence, Kore) - this is what PodClass uses for ja/zh/ko/ar/..."
 $ttsModel = if ($vars["PODCLASS_GEMINI_TTS_MODEL"]) { $vars["PODCLASS_GEMINI_TTS_MODEL"] } else { "gemini-3.8-flash-tts" }
-$tb = @{ model = $ttsModel; input = @(@{ type = "user_input"; content = @(@{ type = "text"; text = "こんにちは。今日は一緒に勉強しましょう。" }) }); response_format = @{ type = "audio" }; generation_config = @{ speech_config = @(@{ voice = "Kore" }) } } | ConvertTo-Json -Depth 10
+$jp = -join ([char[]]@(0x3053,0x3093,0x306B,0x3061,0x306F,0x3002,0x4ECA,0x65E5,0x306F,0x4E00,0x7DD2,0x306B,0x52C9,0x5F37,0x3057,0x307E,0x3057,0x3087,0x3046,0x3002))
+$tb = @{ model = $ttsModel; input = @(@{ type = "user_input"; content = @(@{ type = "text"; text = $jp }) }); response_format = @{ type = "audio" }; generation_config = @{ speech_config = @(@{ voice = "Kore" }) } } | ConvertTo-Json -Depth 10
 $sw.Restart()
 try {
   $r = Invoke-RestMethod -Method Post -Uri "$base/interactions" -Headers $h -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($tb)) -TimeoutSec 120

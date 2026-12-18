@@ -4,6 +4,8 @@
 
 #include "domain/voice.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include "audio/wav_writer.hpp"
 #include "services/lesson_events.hpp"
 #include "util/ids.hpp"
@@ -141,13 +143,14 @@ void LessonService::run(const std::string& id, const LessonRequest& request,
                 speech.speed = v->default_speed;
             }
             auto clip = tts_->synthesize(speech, token);
-            if (!clip && clip.error().code == ErrorCode::InvalidArgument) {
-                // No installed voice for this language (e.g. Hindi before Phase 6):
-                // keep the lesson, as text only, rather than throw the work away.
-                voice_usable = false;
-            } else if (!clip) {
+            if (!clip && clip.error().code == ErrorCode::Cancelled) {
                 finish_with(id, clip.error());
                 return;
+            } else if (!clip) {
+                // The voice is missing or failed (no engine, cloud voice refused, rate limit...): the written
+                // lesson already cost a model call, so keep it as text and say why there is no sound.
+                voice_usable = false;
+                publish(id, "audio.skipped", nlohmann::json{{"reason", clip.error().message}}.dump());
             } else {
                 auto wav = audio::encode_wav_pcm16(*clip);
                 if (!wav) {

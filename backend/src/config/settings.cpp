@@ -172,6 +172,18 @@ Settings load_settings(const EnvLookup& env) {
     s.cloud_voice = non_empty(env, "PODCLASS_CLOUD_VOICE").value_or("on") != "off";
     s.gemini_model =
         non_empty(env, "PODCLASS_GEMINI_MODEL").value_or(std::string(kDefaultGeminiModel));
+    {
+        const std::string list = non_empty(env, "PODCLASS_GEMINI_FALLBACK_MODELS").value_or("gemini-3.5-flash-lite,gemini-2.5-flash");
+        std::string cur;
+        for (const char c : list + ",") {
+            if (c == ',') {
+                if (!cur.empty() && cur != "none") s.gemini_fallback_models.push_back(cur);
+                cur.clear();
+            } else if (c != ' ') {
+                cur.push_back(c);
+            }
+        }
+    }
     if (const auto t = non_empty(env, "PODCLASS_LLM_TIMEOUT_SECONDS")) {
         const int n = std::atoi(t->c_str());
         if (n >= 10 && n <= 600) {

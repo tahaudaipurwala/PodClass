@@ -207,7 +207,7 @@ TEST(LessonService, ProviderFailureIsRecordedOnTheLesson) {
     EXPECT_EQ(done.error_message, "free tier exhausted");
 }
 
-TEST(LessonService, VoiceFailureFailsTheLessonButKeepsEarlierSegments) {
+TEST(LessonService, VoiceFailureKeepsTheLessonAsText) {
     Fixture f("podclass_svc_voicefail");
     auto llm = std::make_shared<podclass::testing::FakeLlmProvider>();
     llm->push_text(podclass::testing::valid_lesson_json());
@@ -215,8 +215,9 @@ TEST(LessonService, VoiceFailureFailsTheLessonButKeepsEarlierSegments) {
     tts->push_error(Error{ErrorCode::ProviderUnavailable, "model crashed"});
     LessonService service(f.repo, f.audio, llm, tts, {1, 4});
     const auto done = f.wait_finished(service.start(request()).value());
-    EXPECT_EQ(done.status, storage::LessonStatus::Failed);
-    EXPECT_EQ(done.error_code, "provider_unavailable");
+    EXPECT_EQ(done.status, storage::LessonStatus::Completed);  // the written lesson is not thrown away
+    ASSERT_FALSE(done.segments.empty());
+    for (const auto& seg : done.segments) EXPECT_TRUE(seg.audio_hash.empty());
 }
 
 TEST(LessonService, CancelWhileGeneratingEndsCancelled) {
