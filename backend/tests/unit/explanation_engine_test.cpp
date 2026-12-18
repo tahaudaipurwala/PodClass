@@ -148,7 +148,7 @@ TEST_F(EngineFixture, LimitCountsCharactersNotBytes) {
 }
 
 TEST_F(EngineFixture, BadOptionsMakeNoCall) {
-    options.language = "fr";
+    options.language = "xx";
     EXPECT_EQ(engine.generate("notes", options, {}).error().code, ErrorCode::InvalidArgument);
     options.language = "en";
     options.level = "phd";

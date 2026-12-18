@@ -48,7 +48,7 @@ std::string language_rule(std::string_view code) {
                "spoken_text: the same sentences in Devanagari Hindi, English technical terms in Latin letters "
                "(never Hindi words in Latin letters in spoken_text: the speech engine would read them as English).";
     }
-    return "Write spoken_text and display_text in English.";
+    return generic_language_rule(code);
 }
 
 std::string style_rule(AnswerStyle style) {

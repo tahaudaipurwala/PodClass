@@ -61,6 +61,7 @@ add_library(podclass_core STATIC
     src/domain/lesson.cpp
     src/domain/tutor_state.cpp
     src/domain/voice.cpp
+    src/domain/languages.cpp
     src/providers/phonemizer.cpp
     src/services/lesson_validator.cpp
     src/services/lesson_prompt.cpp
@@ -203,6 +204,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/fuzz_test.cpp
         tests/unit/tutor_state_test.cpp
         tests/unit/voice_test.cpp
+        tests/unit/languages_test.cpp
         tests/unit/phonemizer_test.cpp
         tests/unit/language_check_test.cpp
         tests/unit/image_sanitizer_test.cpp

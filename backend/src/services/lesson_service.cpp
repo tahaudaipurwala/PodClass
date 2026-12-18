@@ -137,6 +137,7 @@ void LessonService::run(const std::string& id, const LessonRequest& request,
             speech.language = request.language;
             if (const auto* v = VoiceLibrary::resolve(request.voice, request.language)) {  // the chosen persona
                 speech.speaker_id = v->speaker_id;
+                speech.engine = std::string(v->engine);
                 speech.speed = v->default_speed;
             }
             auto clip = tts_->synthesize(speech, token);

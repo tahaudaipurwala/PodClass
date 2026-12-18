@@ -1,6 +1,7 @@
 #include "services/voice_preview.hpp"
 
 #include "audio/wav_writer.hpp"
+#include "domain/languages.hpp"
 #include "domain/voice.hpp"
 
 namespace podclass::services {
@@ -10,10 +11,11 @@ Result<VoicePreview> VoicePreviewService::preview(std::string_view voice_id, std
     if (voice == nullptr) {
         return Error{ErrorCode::NotFound, "no such voice"};
     }
-    if (tts_ == nullptr || !tts_->can_speak(voice->language)) {
+    if (tts_ == nullptr || !tts_->can_speak(voice->language) || !tts_->has_engine(voice->engine)) {
+        const auto* language = Languages::find(voice->language);
         return Error{ErrorCode::ProviderUnavailable,
-                     "this server cannot speak " + std::string(voice->language == "hi" ? "Hindi" : "that language") +
-                         " right now"};
+                     "this server cannot speak " + std::string(language != nullptr ? language->english_name : "that language") +
+                         " right now (the voice pack is not installed; see docs/WINDOWS_QUICKSTART.md)"};
     }
     const std::lock_guard lock(mutex_);
     if (const auto it = cache_.find(voice->id); it != cache_.end()) {
@@ -23,6 +25,7 @@ Result<VoicePreview> VoicePreviewService::preview(std::string_view voice_id, std
     request.text = std::string(voice->sample_text);
     request.language = std::string(voice->language);
     request.speaker_id = voice->speaker_id;
+    request.engine = std::string(voice->engine);
     request.speed = voice->default_speed;
     auto clip = tts_->synthesize(request, token);
     if (!clip) {

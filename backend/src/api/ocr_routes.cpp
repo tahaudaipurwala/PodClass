@@ -1,5 +1,7 @@
 #include "api/ocr_routes.hpp"
 
+#include "domain/languages.hpp"
+
 #include <utility>
 
 #include "util/ids.hpp"
@@ -21,8 +23,8 @@ void register_ocr_routes(Router& router, std::shared_ptr<storage::ImageStore> st
                                      return error_response(400, "invalid_argument", "language must be a string", false, request.request_id);
                                  }
                                  language = body["language"].get<std::string>();
-                                 if (language != "en" && language != "hi" && language != "hinglish") {
-                                     return error_response(400, "invalid_argument", "language must be en, hi or hinglish", false, request.request_id);
+                                 if (!language.empty() && !Languages::known(language)) {
+                                     return error_response(400, "invalid_argument", "unknown language code", false, request.request_id);
                                  }
                              }
                          }

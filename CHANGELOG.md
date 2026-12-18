@@ -5,6 +5,8 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 ## [Unreleased]
 
 ### Phase 12 — v2 features (in progress; see docs/ADVANCED_ROADMAP.md)
+
+- **T7 languages and voices:** 44-language catalogue (`GET /api/v1/languages`), grouped picker, generic script check, lessons/podcasts/sessions in any listed language (not Hinglish for podcasts), multilingual speech-to-text, 32 voices in 24 spoken languages (Kokoro + Piper packs, each synthesised and transcribed back), 11 voices removed for noise or licence, outdated-server message ("no such endpoint"), `run-dev.ps1` rebuilds and stops the old server, `setup-speech.ps1` does everything and writes `.env`. See `docs/learning/phase-12-task-7.md`, `docs/speech-samples/`.
 - **Sign-in.** Accounts (PBKDF2-SHA256 600k), HttpOnly session cookie, invite code, login lockout, `PODCLASS_AUTH=required` gate, login page; schema v10. A gate, not per-user data.
 - **Grounding check.** Each lesson part is scored by word overlap with the student's notes (schema v9, badge in the lesson view). Not a truth check.
 - **Revision episode.** One button turns the due cards into a short spoken lesson (`POST /api/v1/review/episode`).

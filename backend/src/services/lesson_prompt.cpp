@@ -1,5 +1,7 @@
 #include "services/lesson_prompt.hpp"
 
+#include "domain/languages.hpp"
+
 #include <algorithm>
 #include <cctype>
 
@@ -22,10 +24,27 @@ std::string language_rule(std::string_view code) {
                "letters, e.g. 'ओम का नियम बताता है कि voltage और current...'. Never write Hindi words in Latin "
                "letters in spoken_text: the speech engine would read them as English.";
     }
-    return "Write spoken_text and display_text in English. Equations stay LaTeX in display_text.";
+    return generic_language_rule(code);
 }
 
 }  // namespace
+
+std::string generic_language_rule(std::string_view code) {
+    const Language* language = Languages::find(code);
+    if (language == nullptr || code == "en") {
+        return "Write spoken_text and display_text in English. Equations stay LaTeX in display_text.";
+    }
+    std::string rule = "Write spoken_text and display_text in " + std::string(language->english_name) + " (" +
+                       std::string(language->native_name) + "), in the language's normal writing system";
+    rule += language->script == Script::Latin ? " (Latin letters)" : " (not in Latin letters)";
+    rule += ". Equations stay LaTeX in display_text; in spoken_text say them in words in that language. "
+            "Technical terms people usually say in English may stay in Latin letters. Write numbers in "
+            "spoken_text as words. Do not mix in sentences of another language.";
+    if (code == "ar-eg") {
+        rule += " Use Egyptian Arabic (Masri) vocabulary and phrasing, written in Arabic script.";
+    }
+    return rule;
+}
 
 std::size_t count_characters(std::string_view utf8) noexcept {
     // Count bytes that are not UTF-8 continuation bytes (10xxxxxx).

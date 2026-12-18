@@ -5,6 +5,7 @@
 
 #include "services/lesson_prompt.hpp"
 #include "services/podcast_validator.hpp"
+#include "domain/languages.hpp"
 #include "util/text.hpp"
 
 namespace podclass::services {
@@ -16,7 +17,11 @@ std::string language_rule(std::string_view code) {
                "(voltage, current) may stay in Latin letters inside a Hindi sentence. Say numbers and symbols in "
                "Hindi words.";
     }
-    return "Write every turn in English. Say numbers and symbols in words.";
+    if (code == "en" || !Languages::known(code)) return "Write every turn in English. Say numbers and symbols in words.";
+    const auto* info = Languages::find(code);
+    return "Write every turn in " + std::string(info->english_name) + " (" + std::string(info->native_name) +
+           "), in its normal script. Technical terms people usually say in English may stay in Latin letters. Say "
+           "numbers and symbols in words. Do not mix in sentences of another language.";
 }
 
 PodcastLimits limits_for(const PodcastOptions& options) {
@@ -84,8 +89,8 @@ Result<void> PodcastEngine::validate_request(std::string_view notes, const Podca
         return Error{ErrorCode::InvalidArgument, "the notes are " + std::to_string(chars) + " characters; the limit is " +
                                                      std::to_string(kMaxSourceCharacters)};
     }
-    if (options.language != "en" && options.language != "hi") {
-        return Error{ErrorCode::InvalidArgument, "podcast language must be en or hi"};
+    if (!Languages::single_script_ok(options.language)) {
+        return Error{ErrorCode::InvalidArgument, "unsupported podcast language (any listed language except Hinglish)"};
     }
     if (options.host_count < 2 || options.host_count > 3) {
         return Error{ErrorCode::InvalidArgument, "a podcast has 2 or 3 hosts"};

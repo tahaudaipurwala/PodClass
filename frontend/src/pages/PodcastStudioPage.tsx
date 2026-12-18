@@ -1,3 +1,5 @@
+import { LanguageSelect } from "../voice/LanguageSelect";
+import { speechLanguage, useLanguages } from "../voice/languages";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { ApiError, type ApiClient } from "../api/client";
 import {
@@ -12,11 +14,6 @@ import {
 import { podcastHash } from "../router";
 import { ROLE_LABEL, rolesOf } from "../podcast/roles";
 import { MAX_NOTES_CHARACTERS, countCharacters } from "./InputPage";
-
-const LANGUAGES: ReadonlyArray<{ value: "en" | "hi"; label: string }> = [
-  { value: "en", label: "English" },
-  { value: "hi", label: "Hindi (हिन्दी)" },
-];
 
 export function podcastMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -36,11 +33,12 @@ export interface PodcastStudioPageProps {
 /** Start a new podcast from notes, and see the ones made before. */
 export function PodcastStudioPage({ api, onCreated }: PodcastStudioPageProps) {
   const [notes, setNotes] = useState("");
-  const [language, setLanguage] = useState<"en" | "hi">("en");
+  const [language, setLanguage] = useState<string>("en");
   const [hosts, setHosts] = useState<2 | 3>(3);
   const [minutes, setMinutes] = useState(5);
   const [chosen, setChosen] = useState<PodcastVoices>({});
   const [voices, setVoices] = useState<VoiceList | null>(null);
+  const { languages } = useLanguages(api);
   const [recent, setRecent] = useState<PodcastSummary[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +55,7 @@ export function PodcastStudioPage({ api, onCreated }: PodcastStudioPageProps) {
   const tooLong = characters > MAX_NOTES_CHARACTERS;
   const minutesOk = Number.isInteger(minutes) && minutes >= MIN_PODCAST_MINUTES && minutes <= MAX_PODCAST_MINUTES;
   const canSubmit = characters > 0 && !tooLong && minutesOk && !busy;
-  const choices = voices?.voices.filter((v) => v.language === language) ?? [];
+  const choices = voices?.voices.filter((v) => v.language === speechLanguage(language)) ?? [];
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -112,21 +110,16 @@ export function PodcastStudioPage({ api, onCreated }: PodcastStudioPageProps) {
         <div className="row">
           <div>
             <label htmlFor={ids.language}>Language</label>
-            <select
+            <LanguageSelect
               id={ids.language}
               value={language}
-              onChange={(e) => {
-                setLanguage(e.target.value as "en" | "hi");
+              languages={languages}
+              onChange={(code) => {
+                setLanguage(code);
                 setChosen({}); // voices belong to a language
               }}
               disabled={busy}
-            >
-              {LANGUAGES.map((l) => (
-                <option key={l.value} value={l.value}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
+            />
           </div>
           <div>
             <label htmlFor={ids.minutes}>Length in minutes</label>

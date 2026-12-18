@@ -47,6 +47,7 @@ struct Settings {
     std::string stt_model_dir;      // PODCLASS_STT_MODEL_DIR: unpacked sherpa-onnx Whisper folder (optional)
     std::string tts_model_dir;      // PODCLASS_TTS_MODEL_DIR: unpacked kokoro folder (optional)
     std::string data_dir = "data";  // PODCLASS_DATA_DIR: database + audio files (server)
+    std::string voice_packs_dir;    // PODCLASS_VOICE_PACKS_DIR: folder of per-language voice packs (optional)
     std::string tts_lexicon;        // PODCLASS_TTS_LEXICON: lexicon file (optional)
     std::string espeak_path;        // PODCLASS_ESPEAK_PATH: espeak-ng program for Hindi (default: "espeak-ng" on PATH)
     std::optional<std::string> https_proxy;  // HTTPS_PROXY / https_proxy (optional)

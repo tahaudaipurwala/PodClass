@@ -19,9 +19,9 @@ namespace podclass {
 struct Voice {
     std::string_view id;            // stable, URL-safe: "hi-asha"
     std::string_view name;          // persona name shown to the student: "Asha"
-    std::string_view language;      // language it speaks: "en" | "hi"
+    std::string_view language;      // language it speaks: a code from languages.hpp ("en", "hi", "de", ...)
     std::string_view description;   // one line, no real person named
-    std::string_view engine;        // model family: "kokoro-multi-lang-v1.0"
+    std::string_view engine;        // model: "kokoro-multi-lang-v1.0" or a voice-pack folder like "vits-piper-de_DE-thorsten-medium"
     int speaker_id;                 // index inside that engine's voice table
     std::string_view speaker_name;  // the model's own name for it (provenance, shown in docs)
     float default_speed;            // 1.0 = normal
@@ -33,13 +33,18 @@ struct Voice {
 inline constexpr std::string_view kVoiceEngine = "kokoro-multi-lang-v1.0";
 inline constexpr int kVoiceEngineSpeakers = 54;
 
+// A voice is either one of the Kokoro speakers above or a single-speaker voice PACK: a folder with one
+// openly licensed model that speaks one language (downloaded by scripts/setup-speech.ps1).
+[[nodiscard]] inline bool is_kokoro_voice(const Voice& v) noexcept { return v.engine == kVoiceEngine; }
+
 class VoiceLibrary {
 public:
     [[nodiscard]] static std::span<const Voice> all() noexcept;
     [[nodiscard]] static const Voice* find(std::string_view id) noexcept;
 
-    // Voices that can speak a lesson written in `lesson_language` ("en" | "hi" | "hinglish").
-    // Hinglish is spoken by the Hindi voices (see ADR 0007), so it returns the "hi" ones.
+    // Voices that can speak a lesson written in `lesson_language` (any code in languages.hpp).
+    // Hinglish is spoken by the Hindi voices (see ADR 0007), so it returns the "hi" ones; Egyptian
+    // Arabic is spoken by the Standard Arabic voice.
     [[nodiscard]] static std::string_view speech_language(std::string_view lesson_language) noexcept;
     [[nodiscard]] static const Voice* default_for(std::string_view lesson_language) noexcept;
     // The voice a lesson is spoken with: `voice_id` if given (it must speak the language), else the

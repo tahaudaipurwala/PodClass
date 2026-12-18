@@ -31,6 +31,10 @@ struct ScriptCounts {
 // (too little to judge: equations, numbers, one-word titles).
 [[nodiscard]] double devanagari_share(std::string_view utf8, std::size_t min_letters = 12);
 
+// Share of the letters that belong to the language's own script(s), or -1 when there are fewer than
+// `min_letters` letters to judge. Used for every language other than en, hi and hinglish.
+[[nodiscard]] double target_script_share(std::string_view utf8, std::string_view language, std::size_t min_letters = 12);
+
 // True when spoken text suits `language` ("en" | "hi" | "hinglish"); too-short text passes.
 [[nodiscard]] bool spoken_text_fits_language(std::string_view spoken, std::string_view language);
 

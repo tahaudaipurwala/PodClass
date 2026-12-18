@@ -22,6 +22,7 @@
 #include "services/auth_service.hpp"
 #include "services/review_service.hpp"
 #include <ctime>
+#include "domain/languages.hpp"
 #include "app/agent_toolbox.hpp"
 #include "api/lesson_routes.hpp"
 #include "api/library_routes.hpp"
@@ -128,7 +129,7 @@ int main(int argc, char** argv) {
     auto audio_store = std::make_shared<podclass::storage::AudioStore>(data_dir / "audio");
 
     std::shared_ptr<podclass::providers::ITTSEngine> voice;
-    if (!settings.tts_model_dir.empty()) {
+    if (!settings.tts_model_dir.empty() || !settings.voice_packs_dir.empty()) {
         auto tts = podclass::app::make_tts(settings);
         if (!tts) {
             std::cerr << "error: " << tts.error().message << '\n';
@@ -144,7 +145,9 @@ int main(int argc, char** argv) {
             return 2;
         }
         listener = std::move(stt).value();
-        std::cout << "Listening: speech-to-text on (" << listener->name() << (listener->can_hear("hi") ? ", English and Hindi" : ", English only") << ").\n";
+        int heard = 0;
+        for (const auto& l : podclass::Languages::all()) heard += listener->can_hear(std::string(l.code)) ? 1 : 0;
+        std::cout << "Listening: speech-to-text on (" << listener->name() << ", " << heard << " language(s)).\n";
     }
     auto hub = std::make_shared<podclass::services::EventHub>();
     auto service = std::make_shared<podclass::services::LessonService>(
@@ -174,6 +177,10 @@ int main(int argc, char** argv) {
         if (!settings.local_llm_url.empty()) status.llm_providers.push_back("local");
         status.speech_on = voice != nullptr;
         status.hindi_speech = voice != nullptr && voice->can_speak("hi");
+        for (const auto& l : podclass::Languages::all()) {
+            if (voice != nullptr && voice->can_speak(std::string(l.code))) status.spoken_languages.emplace_back(l.code);
+            if (listener != nullptr && listener->can_hear(std::string(l.code))) status.heard_languages.emplace_back(l.code);
+        }
         status.listening_on = listener != nullptr;
         status.hindi_listening = listener != nullptr && listener->can_hear("hi");
         status.photo_reading = chain.provider->supports_images();
@@ -222,10 +229,20 @@ int main(int argc, char** argv) {
     }
     podclass::api::register_voice_routes(
         router,
-        [voice](const std::string& language) { return voice != nullptr && voice->can_speak(language); }, previews);
+        [voice](const std::string& language) { return voice != nullptr && voice->can_speak(language); }, previews,
+        [voice](const std::string& engine) { return voice != nullptr && voice->has_engine(engine); });
     if (voice != nullptr) {
-        std::cout << "Speech: English" << (voice->can_speak("hi") ? " and Hindi" : " only (espeak-ng not found: Hindi lessons stay text-only)")
+        std::string spoken;
+        int count = 0;
+        for (const auto& l : podclass::Languages::all()) {
+            if (voice->can_speak(std::string(l.code))) {
+                spoken += (spoken.empty() ? "" : ", ") + std::string(l.code);
+                ++count;
+            }
+        }
+        std::cout << "Speech: " << count << " language(s) can be spoken: " << (spoken.empty() ? "(none)" : spoken)
                   << ".\n";
+        if (!voice->can_speak("hi")) std::cout << "  (espeak-ng not found: only English can be spoken; install it for the other languages)\n";
     }
     podclass::api::register_audio_routes(router, audio_store);
     auto image_store = std::make_shared<podclass::storage::ImageStore>(data_dir / "images");

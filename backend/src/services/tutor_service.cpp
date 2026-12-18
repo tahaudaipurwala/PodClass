@@ -291,6 +291,7 @@ void TutorService::run_answer(const std::string& lesson_id, std::uint64_t job_id
         speech.language = context->language;
         if (const auto* v = VoiceLibrary::resolve(context->voice, context->language)) {
             speech.speaker_id = v->speaker_id;
+            speech.engine = std::string(v->engine);
             speech.speed = v->default_speed;
         }
         auto clip = tts_->synthesize(speech, token);

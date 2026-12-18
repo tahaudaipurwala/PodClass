@@ -8,7 +8,7 @@ Live milestone tracker for **PodClass**. Updated at the end of every task.
 
 | Field | Value |
 | :--- | :--- |
-| **Current phase** | All build phases done; **final study pack (PPT + PDF) done** (`docs/study-pack/`); **Phase 12 (v2 features) in progress**: settings page and PodClass Agent built |
+| **Current phase** | All build phases done; **final study pack (PPT + PDF) done** (`docs/study-pack/`); **Phase 12 (v2 features) in progress**: settings, PodClass Agent, review, grounding, sign-in and 44 languages / 24 spoken built |
 | **Last completed task** | Phase 11 review ([review](docs/PHASE_11_REVIEW.md)): ⚠️ tested, limited release confidence; no v1.0.0 tag |
 | **Next task** | Final PPT + PDF from docs/learning and the reviews |
 | **Open gates** | G1–G8 in [docs/PHASE_0_REVIEW.md](docs/PHASE_0_REVIEW.md#6-open-gates-carried-forward) |

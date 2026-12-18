@@ -1,5 +1,7 @@
 #include "api/stt_routes.hpp"
 
+#include "domain/languages.hpp"
+
 #include <algorithm>
 #include <utility>
 
@@ -17,8 +19,8 @@ void register_stt_routes(Router& router, std::shared_ptr<providers::ISTTEngine> 
     router.add(Route{Method::Get, "/api/v1/stt", [stt](const ApiRequest&) {
                          nlohmann::json languages = nlohmann::json::array();
                          if (stt) {
-                             for (const char* lang : {"en", "hi"}) {
-                                 if (stt->can_hear(lang)) languages.push_back(lang);
+                             for (const auto& l : Languages::all()) {
+                                 if (stt->can_hear(l.code)) languages.push_back(l.code);
                              }
                          }
                          auto response = json_response(200, {{"available", stt != nullptr}, {"languages", languages}});
@@ -31,8 +33,8 @@ void register_stt_routes(Router& router, std::shared_ptr<providers::ISTTEngine> 
                          std::string language;
                          if (const auto it = request.query.find("language"); it != request.query.end()) {
                              language = it->second;
-                             if (language != "en" && language != "hi") {
-                                 return error_response(400, "invalid_argument", "language must be en or hi", false, request.request_id);
+                             if (!Languages::known(language)) {
+                                 return error_response(400, "invalid_argument", "unknown language code", false, request.request_id);
                              }
                          }
                          auto clip = audio::decode_speech_wav(request.body);

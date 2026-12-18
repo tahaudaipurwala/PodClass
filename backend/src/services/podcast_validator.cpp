@@ -1,5 +1,7 @@
 #include "services/podcast_validator.hpp"
 
+#include "domain/languages.hpp"
+
 #include <algorithm>
 #include <set>
 
@@ -42,7 +44,7 @@ json podcast_schema_for_llm(int host_count) {
     return {{"type", "object"},
             {"properties",
              {{"title", {{"type", "string"}}},
-              {"language", {{"type", "string"}, {"enum", {"en", "hi"}}}},
+              {"language", {{"type", "string"}}},
               {"turns",
                {{"type", "array"},
                 {"items",
@@ -90,7 +92,7 @@ std::vector<std::string> find_script_problems(const PodcastScript& s, int host_c
         add("An episode has 2 or 3 hosts.");
         return out;
     }
-    if (s.language != "en" && s.language != "hi") add("The language must be en or hi.");
+    if (!Languages::single_script_ok(s.language)) add("The language must be one PodClass supports for episodes (Hinglish is not available; use Hindi).");
     if (s.title.empty() || s.title.size() > lim.max_title_chars) add("The title must be between 1 and " + std::to_string(lim.max_title_chars) + " characters.");
     if (s.turns.size() < lim.min_turns) add("The script needs at least " + std::to_string(lim.min_turns) + " turns.");
     if (s.turns.size() > lim.max_turns) add("The script has more than " + std::to_string(lim.max_turns) + " turns.");
@@ -124,9 +126,10 @@ std::vector<std::string> find_script_problems(const PodcastScript& s, int host_c
     // The language of the spoken words, judged by the script of the letters.
     std::string all;
     for (const auto& t : s.turns) all += t.text + "\n";
-    if ((s.language == "en" || s.language == "hi") && !spoken_text_fits_language(all, s.language)) {
+    if (Languages::single_script_ok(s.language) && !spoken_text_fits_language(all, s.language)) {
+        const auto* info = Languages::find(s.language);
         add(s.language == "hi" ? "The script must be written in Hindi (Devanagari script); English technical terms are fine."
-                               : "The script must be written in English.");
+                               : "The script must be written in " + std::string(info->english_name) + ".");
     }
     return out;
 }

@@ -44,7 +44,7 @@ function Token({ token }: { token: RichToken }) {
 export const RichText = memo(function RichText({ text }: { text: string }) {
   const tokens = useMemo(() => parseRichText(text), [text]);
   return (
-    <div className="rich-text">
+    <div className="rich-text" dir="auto">
       {tokens.map((token, i) => (
         <Token key={i} token={token} />
       ))}

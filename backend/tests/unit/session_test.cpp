@@ -489,7 +489,7 @@ TEST(SessionRoutes, BadInputAndUnknownIds) {
     EXPECT_EQ(r.call(api::Method::Post, "/api/v1/sessions", "[]").status, 400);
     EXPECT_EQ(r.call(api::Method::Post, "/api/v1/sessions", R"({"notes":5})").status, 400);
     EXPECT_EQ(r.call(api::Method::Post, "/api/v1/sessions", R"({"notes":"x","minutes":3})").status, 400);
-    EXPECT_EQ(r.call(api::Method::Post, "/api/v1/sessions", R"({"notes":"x","language":"fr"})").status, 400);
+    EXPECT_EQ(r.call(api::Method::Post, "/api/v1/sessions", R"({"notes":"x","language":"xx"})").status, 400);
     for (const char* path : {"/api/v1/sessions/nope", "/api/v1/sessions/ses_0000000000000000"}) {
         EXPECT_EQ(r.call(api::Method::Get, path).status, 404) << path;
     }

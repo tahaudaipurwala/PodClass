@@ -35,7 +35,7 @@ std::filesystem::path fresh_dir(const char* name) {
 TEST(LessonAudio, WritesOneNamedWavPerSegmentAndSpeaksOnlySpokenText) {
     podclass::testing::FakeTtsEngine tts;
     const auto dir = fresh_dir("podclass_lesson_audio_ok");
-    auto r = render_lesson_audio(sample_lesson(), tts, dir, {3, 1.2F}, {});
+    auto r = render_lesson_audio(sample_lesson(), tts, dir, {3, 1.2F, ""}, {});
     ASSERT_TRUE(r.has_value());
     ASSERT_EQ(r->size(), 3U);
     EXPECT_EQ((*r)[0].file.filename().string(), "segment-01-introduction.wav");

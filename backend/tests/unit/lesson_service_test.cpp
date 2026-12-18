@@ -189,7 +189,7 @@ TEST(LessonService, BadInputIsRefusedAndStoresNothing) {
     auto llm = std::make_shared<podclass::testing::FakeLlmProvider>();
     LessonService service(f.repo, f.audio, llm, nullptr, {1, 4});
     EXPECT_EQ(service.start(request("   ")).error().code, ErrorCode::InvalidArgument);
-    EXPECT_EQ(service.start({"ok", "fr", "school", ""}).error().code, ErrorCode::InvalidArgument);
+    EXPECT_EQ(service.start({"ok", "xx", "school", ""}).error().code, ErrorCode::InvalidArgument);
     EXPECT_EQ(service.start({std::string(20001, 'a'), "en", "school", ""}).error().code,
               ErrorCode::InvalidArgument);
     EXPECT_TRUE(f.repo->list(10, 0)->empty());

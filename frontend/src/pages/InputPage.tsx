@@ -1,23 +1,19 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { ApiError, type ApiClient } from "../api/client";
-import type { Language, Level, VoiceList } from "../api/types";
+import type { Level, VoiceList } from "../api/types";
 import type { AudioFactory } from "../player/usePlayer";
 import { loadPreferences, savePreferences, type Preferences } from "../storage/preferences";
 import { useVoicePreview } from "../tutor/useVoicePreview";
 import type { LessonStore } from "../storage/store";
 import { PhotoNotes } from "../photo/PhotoNotes";
 import { RecentLessons } from "./RecentLessons";
+import { LanguageSelect, languageNote } from "../voice/LanguageSelect";
+import { speechLanguage, useLanguages } from "../voice/languages";
 
 /** Mirrors the backend limit (API_SPECIFICATION.md): counted in Unicode characters, not UTF-16 units. */
 export const MAX_NOTES_CHARACTERS = 20_000;
 
 export const countCharacters = (text: string): number => [...text.trim()].length;
-
-const LANGUAGES: ReadonlyArray<{ value: Language; label: string }> = [
-  { value: "en", label: "English" },
-  { value: "hi", label: "Hindi (हिन्दी)" },
-  { value: "hinglish", label: "Hinglish (Hindi in English letters)" },
-];
 
 const LEVELS: ReadonlyArray<{ value: Level; label: string }> = [
   { value: "school", label: "School" },
@@ -44,17 +40,15 @@ export interface InputPageProps {
   initialPreferences?: Preferences;
 }
 
-/** Hinglish is spoken by the Hindi voices. */
-const speechLanguage = (language: Language) => (language === "hinglish" ? "hi" : language);
-
 export function InputPage({ api, onCreated, store, createAudio, initialPreferences }: InputPageProps) {
   const [saved] = useState(() => initialPreferences ?? loadPreferences());
   const [notes, setNotes] = useState("");
-  const [language, setLanguage] = useState<Language>(saved.language);
+  const [language, setLanguage] = useState<string>(saved.language);
   const [level, setLevel] = useState<Level>(saved.level);
   const [voice, setVoice] = useState(saved.voice); // "" = the language's default
   const [voices, setVoices] = useState<VoiceList | null>(null); // null = not loaded (the form works without it)
   const preview = useVoicePreview(api, createAudio);
+  const { languages } = useLanguages(api);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ids = { notes: useId(), language: useId(), level: useId(), count: useId(), voice: useId() };
@@ -139,22 +133,17 @@ export function InputPage({ api, onCreated, store, createAudio, initialPreferenc
       <div className="row">
         <div>
           <label htmlFor={ids.language}>Language</label>
-          <select
+          <LanguageSelect
             id={ids.language}
             value={language}
-            onChange={(e) => {
+            languages={languages}
+            onChange={(code) => {
               preview.stop();
-              setLanguage(e.target.value as Language);
+              setLanguage(code);
               setVoice(""); // voices belong to a language
             }}
             disabled={busy}
-          >
-            {LANGUAGES.map((l) => (
-              <option key={l.value} value={l.value}>
-                {l.label}
-              </option>
-            ))}
-          </select>
+          />
         </div>
         <div>
           <label htmlFor={ids.level}>Level</label>
@@ -167,6 +156,12 @@ export function InputPage({ api, onCreated, store, createAudio, initialPreferenc
           </select>
         </div>
       </div>
+
+      {languageNote(languages.find((l) => l.code === language)) !== "" && (
+        <p className="muted" data-testid="language-note">
+          {languageNote(languages.find((l) => l.code === language))}
+        </p>
+      )}
 
       {voices !== null && choices.length > 0 && (
         <div className="voice-picker">
@@ -207,7 +202,7 @@ export function InputPage({ api, onCreated, store, createAudio, initialPreferenc
           </div>
           {nobodyCanSpeak && (
             <p className="muted">
-              This server cannot speak {spoken === "hi" ? "Hindi" : "this language"} right now, so the lesson will be text only.
+              This server cannot speak {languages.find((l) => l.code === language)?.name ?? "this language"} right now, so the lesson will be text only.
             </p>
           )}
           {preview.state.error !== null && (

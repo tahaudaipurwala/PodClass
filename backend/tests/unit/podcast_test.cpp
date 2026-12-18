@@ -95,7 +95,9 @@ TEST(PodcastVoices, BadChoicesAreRefusedWithAPlainMessage) {
     unknown.presenter = "nobody";
     EXPECT_FALSE(assign_host_voices("en", 2, unknown));
     EXPECT_FALSE(assign_host_voices("en", 4));
-    EXPECT_FALSE(assign_host_voices("hinglish", 2));
+    EXPECT_FALSE(assign_host_voices("hinglish", 2));  // Latin letters would be read as English
+    EXPECT_TRUE(assign_host_voices("nl", 2));          // one Dutch voice: both hosts use it
+    EXPECT_FALSE(assign_host_voices("mn", 2));         // no voice at all
     // a third voice that is ignored for 2-host episodes cannot cause a clash
     HostVoices extra;
     extra.student = "en-maya";
@@ -179,7 +181,7 @@ TEST(PodcastScript, SizeLimitsAndLanguage) {
     s.language = "hi";  // English words in a script that claims to be Hindi
     EXPECT_TRUE(mentions(find_script_problems(s, 3), "Devanagari"));
     s = good3();
-    s.language = "fr";
+    s.language = "xx";
     EXPECT_TRUE(mentions(find_script_problems(s, 3), "language must be"));
 }
 

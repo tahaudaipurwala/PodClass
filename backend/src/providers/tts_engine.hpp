@@ -17,7 +17,8 @@ namespace podclass::providers {
 
 struct TtsRequest {
     std::string text;      // plain spoken words (a Segment's spoken_text)
-    std::string language;  // "en" | "hi" | "hinglish"
+    std::string language;  // a code from domain/languages.hpp: "en", "hi", "hinglish", "de", ...
+    std::string engine;    // the voice's model (Voice::engine); empty = the default Kokoro model
     int speaker_id = 0;    // engine-specific voice index (the Voice Library maps persona -> number)
     float speed = 1.0F;    // 1.0 normal; >1 faster
 };
@@ -28,10 +29,17 @@ public:
 
     [[nodiscard]] virtual std::string_view name() const noexcept = 0;
 
-    // Can this engine speak a lesson written in `language` ("en" | "hi" | "hinglish") right now?
+    // Can this engine speak a lesson written in `language` (any code in languages.hpp) right now?
     // The voice list uses it to grey out voices; a lesson in a language it cannot speak stays text-only.
     [[nodiscard]] virtual bool can_speak(std::string_view language) const noexcept {
         return language == "en";
+    }
+
+    // Is the model named `engine` (Voice::engine) installed and loadable? Lets the voice list grey out
+    // single voices, not only whole languages. Default: yes.
+    [[nodiscard]] virtual bool has_engine(std::string_view engine) const noexcept {
+        (void)engine;
+        return true;
     }
 
     // Renders one piece of text to audio. Must return ErrorCode::Cancelled

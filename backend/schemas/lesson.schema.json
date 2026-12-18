@@ -15,7 +15,7 @@
     "language": {
       "type": "string",
       "description": "Language of spoken_text.",
-      "enum": ["en", "hi", "hinglish"]
+      "enum": ["en", "de", "fr", "es", "it", "pt", "nl", "pl", "cs", "sk", "sl", "sv", "da", "no", "fi", "ro", "hu", "ca", "ru", "uk", "el", "tr", "ka", "hi", "hinglish", "bn", "ta", "te", "ml", "mr", "ne", "ur", "ja", "zh", "ko", "mn", "th", "vi", "id", "kk", "ar", "ar-eg", "fa", "sw"]
     },
     "level": {
       "type": "string",

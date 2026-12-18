@@ -4,6 +4,7 @@
 #include <cctype>
 #include <set>
 
+#include "domain/languages.hpp"
 #include "services/language_check.hpp"
 
 namespace podclass::services {
@@ -30,7 +31,7 @@ json plan_schema_for_llm() {
     return {{"type", "object"},
             {"properties",
              {{"title", {{"type", "string"}}},
-              {"language", {{"type", "string"}, {"enum", {"en", "hi"}}}},
+              {"language", {{"type", "string"}}},
               {"parts",
                {{"type", "array"},
                 {"items",
@@ -76,7 +77,7 @@ std::vector<std::string> find_plan_problems(const LongFormPlan& plan, int target
     auto add = [&](std::string p) {
         if (out.size() < max_problems) out.push_back(std::move(p));
     };
-    if (plan.language != "en" && plan.language != "hi") add("The language must be en or hi.");
+    if (!Languages::single_script_ok(plan.language)) add("The language must be one PodClass supports for sessions (Hinglish is not available; use Hindi).");
     if (plan.title.empty() || plan.title.size() > lim.max_title_chars) {
         add("The title must be between 1 and " + std::to_string(lim.max_title_chars) + " characters.");
     }
@@ -113,9 +114,9 @@ std::vector<std::string> find_plan_problems(const LongFormPlan& plan, int target
                 " were asked for.");
         }
     }
-    if ((plan.language == "en" || plan.language == "hi") && !spoken_text_fits_language(all, plan.language)) {
+    if (Languages::single_script_ok(plan.language) && !spoken_text_fits_language(all, plan.language)) {
         add(plan.language == "hi" ? "The plan must be written in Hindi (Devanagari script); English technical terms are fine."
-                                  : "The plan must be written in English.");
+                                  : "The plan must be written in " + std::string(Languages::find(plan.language)->english_name) + ".");
     }
     return out;
 }

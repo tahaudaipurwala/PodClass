@@ -153,3 +153,59 @@ Model files are **never committed** (`.gitignore` blocks `*.onnx`, `*.bin`, `*.g
 - Licence files: fetched from each project's official GitHub repository (`<owner>/<repo>` as listed in the tables) with a blob-filtered `git clone`, and identified from the licence text.
 - Piper voices: [rhasspy/piper-voices README](https://huggingface.co/rhasspy/piper-voices/blob/main/README.md?code=true) (collection MIT; per-voice licences in MODEL_CARD), [piper-checkpoints `hi` folder](https://huggingface.co/datasets/rhasspy/piper-checkpoints/tree/main/hi)
 - Model cards and service terms: see the source lists in [TECHNOLOGY_COMPARISON.md](TECHNOLOGY_COMPARISON.md) §1–§4
+
+### Voice packs (Piper models run by sherpa-onnx), added 16 December 2026
+
+The licence shown is the one the pack's own `MODEL_CARD` states for its **training dataset**, read from the downloaded packs on 16 Dec 2026. Packs whose card said *non-commercial* (Turkish `dfki`: CC BY-NC-SA), *Unknown* (Russian `irina`, Chinese `huayan`), *See URL* with an unclear page (Arabic `kareem`, Indonesian, Swahili, Malayalam, Georgian) or *share-alike* (Catalan, Nepali) were **left out** of the product. Before a public launch, re-check each dataset URL upstream: this is a reading of a model card, not legal advice.
+
+| Key | Language | Dataset licence (per MODEL_CARD) | Dataset | Status |
+|---|---|---|---|---|
+| `piper-de_DE-thorsten-medium` | German | CC0 | Thorsten-Voice dataset | ✅ Approved (CC0/CC-BY only) |
+| `piper-de_DE-kerstin-low` | German | CC0 | rhasspy dataset-voice-kerstin | ✅ Approved (CC0/CC-BY only) |
+| `piper-ru_RU-denis-medium` | Russian | CC0 | NabuCasa voice-datasets | ✅ Approved (CC0/CC-BY only) |
+| `piper-tr_TR-fettah-medium` | Turkish | CC0 | NabuCasa voice-datasets | ✅ Approved (CC0/CC-BY only) |
+| `piper-nl_NL-pim-medium` | Dutch | CC0 | OHF-Voice voice-datasets | ✅ Approved (CC0/CC-BY only) |
+| `piper-uk_UA-ukrainian_tts-medium` | Ukrainian | CC0 | NabuCasa voice-datasets | ✅ Approved (CC0/CC-BY only) |
+| `piper-pl_PL-darkman-medium` | Polish | CC0 | OHF-Voice voice-datasets | ✅ Approved (CC0/CC-BY only) |
+| `piper-cs_CZ-jirka-medium` | Czech | CC0 | NabuCasa voice-datasets | ✅ Approved (CC0/CC-BY only) |
+| `piper-sk_SK-lili-medium` | Slovak | CC0 | NabuCasa voice-datasets | ✅ Approved (CC0/CC-BY only) |
+| `piper-sl_SI-artur-medium` | Slovenian | CC-BY-4.0 (attribution: Artur studio TTS dataset, P. Pisljar) | huggingface ppisljar/artur_studio_tts | ✅ Approved (CC0/CC-BY only) |
+| `piper-sv_SE-nst-medium` | Swedish | CC0 | Norwegian Language Bank sbr-17 | ✅ Approved (CC0/CC-BY only) |
+| `piper-da_DK-talesyntese-medium` | Danish | CC0 | Norwegian Language Bank sbr-21 | ✅ Approved (CC0/CC-BY only) |
+| `piper-no_NO-talesyntese-medium` | Norwegian | CC0 | Norwegian Language Bank sbr-15 | ✅ Approved (CC0/CC-BY only) |
+| `piper-fi_FI-harri-medium` | Finnish | CC0 | Kaggle Finnish single speaker dataset | ✅ Approved (CC0/CC-BY only) |
+| `piper-ro_RO-mihai-medium` | Romanian | CC0 | NabuCasa voice-datasets | ✅ Approved (CC0/CC-BY only) |
+| `piper-hu_HU-anna-medium` | Hungarian | CC0 | NabuCasa voice-datasets | ✅ Approved (CC0/CC-BY only) |
+| `piper-fa_IR-amir-medium` | Persian | CC0 | datacula.com TTS databases | ✅ Approved (CC0/CC-BY only) |
+| `piper-vi_VN-vais1000-medium` | Vietnamese | CC-BY-4.0 (attribution: VAIS-1000 corpus, IEEE DataPort) | VAIS-1000 | ✅ Approved (CC0/CC-BY only) |
+| `kokoro-multi-lang-v1.0` (es, fr, it, pt voices) | Spanish, French, Italian, Portuguese | Apache-2.0 | same package as the row above | ✅ Approved |
+
+#### Voice-to-licence map for the new voices
+
+| Voice | Model speaker label | Licence key |
+|---|---|---|
+| `es-lucia` | `ef_dora` | `kokoro-multi-lang-v1.0` |
+| `es-alex` | `em_alex` | `kokoro-multi-lang-v1.0` |
+| `fr-camille` | `ff_siwis` | `kokoro-multi-lang-v1.0` |
+| `it-giulia` | `if_sara` | `kokoro-multi-lang-v1.0` |
+| `it-marco` | `im_nicola` | `kokoro-multi-lang-v1.0` |
+| `pt-beatriz` | `pf_dora` | `kokoro-multi-lang-v1.0` |
+| `pt-pedro` | `pm_alex` | `kokoro-multi-lang-v1.0` |
+| `de-sam` | `de_DE-thorsten-medium` | `piper-de_DE-thorsten-medium` |
+| `de-kim` | `de_DE-kerstin-low` | `piper-de_DE-kerstin-low` |
+| `ru-sam` | `ru_RU-denis-medium` | `piper-ru_RU-denis-medium` |
+| `tr-sam` | `tr_TR-fettah-medium` | `piper-tr_TR-fettah-medium` |
+| `nl-sam` | `nl_NL-pim-medium` | `piper-nl_NL-pim-medium` |
+| `uk-sam` | `uk_UA-ukrainian_tts-medium` | `piper-uk_UA-ukrainian_tts-medium` |
+| `pl-sam` | `pl_PL-darkman-medium` | `piper-pl_PL-darkman-medium` |
+| `cs-sam` | `cs_CZ-jirka-medium` | `piper-cs_CZ-jirka-medium` |
+| `sk-sam` | `sk_SK-lili-medium` | `piper-sk_SK-lili-medium` |
+| `sl-sam` | `sl_SI-artur-medium` | `piper-sl_SI-artur-medium` |
+| `sv-sam` | `sv_SE-nst-medium` | `piper-sv_SE-nst-medium` |
+| `da-sam` | `da_DK-talesyntese-medium` | `piper-da_DK-talesyntese-medium` |
+| `no-sam` | `no_NO-talesyntese-medium` | `piper-no_NO-talesyntese-medium` |
+| `fi-sam` | `fi_FI-harri-medium` | `piper-fi_FI-harri-medium` |
+| `ro-sam` | `ro_RO-mihai-medium` | `piper-ro_RO-mihai-medium` |
+| `hu-sam` | `hu_HU-anna-medium` | `piper-hu_HU-anna-medium` |
+| `fa-sam` | `fa_IR-amir-medium` | `piper-fa_IR-amir-medium` |
+| `vi-sam` | `vi_VN-vais1000-medium` | `piper-vi_VN-vais1000-medium` |

@@ -153,8 +153,14 @@ public:
 
     Result<std::vector<std::string>> to_ipa(std::string_view language, std::string_view text,
                                             std::stop_token token) override {
-        if (language != "hi") {
+        // `language` is an espeak-ng voice code ("hi", "de", "fr-fr"): letters, digits and '-' only, so it can
+        // never carry anything a shell could misread.
+        if (language.empty() || language.size() > 12) {
             return Error{ErrorCode::InvalidArgument, "no phonemiser for language '" + std::string(language) + "'"};
+        }
+        for (const char c : language) {
+            const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
+            if (!ok) return Error{ErrorCode::InvalidArgument, "no phonemiser for language '" + std::string(language) + "'"};
         }
         if (token.stop_requested()) return Error{ErrorCode::Cancelled, "speech generation was cancelled"};
 
@@ -185,7 +191,7 @@ public:
             return Error{ErrorCode::ProviderUnavailable, "the temporary folder name contains a quote"};
         }
 
-        const std::string command = wrap_for_shell("\"" + executable_ + "\" -v hi -q --ipa -f \"" + path.string() +
+        const std::string command = wrap_for_shell("\"" + executable_ + "\" -v " + std::string(language) + " -q --ipa -f \"" + path.string() +
                                                    "\" 2>" PODCLASS_NULL_DEVICE);
         const std::string raw = run_and_read(command);
         if (token.stop_requested()) return Error{ErrorCode::Cancelled, "speech generation was cancelled"};
@@ -212,7 +218,7 @@ Result<std::shared_ptr<IPhonemizer>> make_espeak_phonemizer(const std::string& e
     const std::string answer = run_and_read(probe);
     if (answer.rfind("eSpeak NG", 0) != 0) {
         return Error{ErrorCode::ProviderUnavailable,
-                     "espeak-ng was not found (needed for Hindi speech). Install it or set PODCLASS_ESPEAK_PATH."};
+                     "espeak-ng was not found (needed for Hindi and most other languages). Install it or set PODCLASS_ESPEAK_PATH."};
     }
     return std::shared_ptr<IPhonemizer>(new EspeakPhonemizer(executable));
 }

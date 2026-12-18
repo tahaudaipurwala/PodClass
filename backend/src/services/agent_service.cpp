@@ -55,7 +55,7 @@ json AgentService::tool_catalogue() {
         {{"name", "list_lessons"}, {"description", "Newest saved lessons."}, {"args", {{"limit", "integer 1-20, default 10"}}}, {"needs_approval", false}},
         {{"name", "find_lessons"}, {"description", "Saved lessons whose title contains the text."}, {"args", {{"query", "string"}}}, {"needs_approval", false}},
         {{"name", "create_lesson"}, {"description", "Make a spoken lesson from notes the student gave."},
-         {"args", {{"notes", "string"}, {"language", "en | hi | hinglish"}, {"level", "school | undergraduate | postgraduate"}}}, {"needs_approval", true}},
+         {"args", {{"notes", "string"}, {"language", "a language code, e.g. en | hi | hinglish | de | ru | tr | ja (GET /api/v1/languages lists all)"}, {"level", "school | undergraduate | postgraduate"}}}, {"needs_approval", true}},
         {{"name", "create_podcast"}, {"description", "Make a 2 or 3 host podcast from notes the student gave."},
          {"args", {{"notes", "string"}, {"language", "en | hi"}, {"hosts", "2 or 3"}, {"minutes", "integer 3-20"}}}, {"needs_approval", true}},
     });

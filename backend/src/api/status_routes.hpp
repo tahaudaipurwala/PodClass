@@ -17,6 +17,8 @@ struct StatusInfo {
     bool groq_key_set = false;
     int llm_timeout_seconds = 120;
     bool speech_on = false;
+    std::vector<std::string> spoken_languages;  // language codes a voice can read aloud right now
+    std::vector<std::string> heard_languages;   // language codes speech-to-text can hear
     bool hindi_speech = false;
     bool listening_on = false;
     bool hindi_listening = false;

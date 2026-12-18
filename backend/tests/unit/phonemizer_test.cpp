@@ -70,7 +70,13 @@ TEST(EspeakPhonemizer, RealProgramSpeaksHindiSentencesAndKeepsEnglishWords) {
     for (const auto& line : *out) EXPECT_EQ(line.find('('), std::string::npos) << line;
     EXPECT_NE((*out)[0].find("nəmˈʌsteː"), std::string::npos);
 
-    EXPECT_EQ(phonemizer.to_ipa("fr", "bonjour", std::stop_token{}).error().code, ErrorCode::InvalidArgument);
+    // Any espeak voice works now (German here); a code that is not letters/digits/'-' never reaches a shell.
+    const auto german = phonemizer.to_ipa("de", "Guten Tag, das ist ein Test.", std::stop_token{});
+    ASSERT_TRUE(german.has_value());
+    EXPECT_FALSE(german->empty());
+    EXPECT_EQ(phonemizer.to_ipa("fr; touch x", "bonjour", std::stop_token{}).error().code, ErrorCode::InvalidArgument);
+    EXPECT_EQ(phonemizer.to_ipa("", "bonjour", std::stop_token{}).error().code, ErrorCode::InvalidArgument);
+    EXPECT_EQ(phonemizer.to_ipa("FR", "bonjour", std::stop_token{}).error().code, ErrorCode::InvalidArgument);
     EXPECT_EQ(phonemizer.to_ipa("hi", "   ", std::stop_token{}).error().code, ErrorCode::InvalidArgument);
     std::stop_source stop;
     stop.request_stop();

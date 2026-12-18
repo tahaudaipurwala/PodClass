@@ -16,6 +16,9 @@ struct SherpaTtsConfig {
     std::filesystem::path model_dir;  // contains model.onnx, voices.bin, tokens.txt
     std::filesystem::path
         lexicon;  // e.g. lexicon-en-us.txt (empty = <model_dir>/lexicon-en-us.txt if present)
+    // Folder holding voice packs, one sub-folder per pack (names as in domain/voice.cpp, e.g.
+    // "vits-piper-de_DE-thorsten-medium"). Empty = no packs. model_dir may then be empty too.
+    std::filesystem::path packs_dir;
     int num_threads = 2;
     // Turns Hindi text into phonemes (espeak-ng). Null = Hindi is not available, English still works.
     std::shared_ptr<IPhonemizer> phonemizer;

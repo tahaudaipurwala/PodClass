@@ -116,7 +116,7 @@ TEST(SttRoutes, LanguageHintsAreCheckedAgainstTheEngine) {
     Rig rig;
     EXPECT_EQ(rig.post(wav(1.0), "audio/wav", {{"language", "en"}}).status, 200);
     EXPECT_EQ(rig.post(wav(1.0), "audio/wav", {{"language", "hi"}}).status, 400);  // English-only fake
-    EXPECT_EQ(rig.post(wav(1.0), "audio/wav", {{"language", "fr"}}).status, 400);
+    EXPECT_EQ(rig.post(wav(1.0), "audio/wav", {{"language", "xx"}}).status, 400);
     rig.engine->hindi = true;
     EXPECT_EQ(rig.post(wav(1.0), "audio/wav", {{"language", "hi"}}).status, 200);
     EXPECT_EQ(rig.engine->last.language, "hi");

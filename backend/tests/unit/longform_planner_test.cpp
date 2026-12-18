@@ -80,7 +80,7 @@ TEST(PlanValidator, EachRuleReportsASentence) {
     EXPECT_NE(problems_for([](LongFormPlan& p) { p.parts[0].title = ""; }).find("needs a title"), std::string::npos);
     EXPECT_NE(problems_for([](LongFormPlan& p) { p.parts[3].focus = "See https://example.com for the details."; }).find("plain text"), std::string::npos);
     EXPECT_NE(problems_for([](LongFormPlan& p) { p.title = ""; }).find("title"), std::string::npos);
-    EXPECT_NE(problems_for([](LongFormPlan& p) { p.language = "fr"; }).find("language"), std::string::npos);
+    EXPECT_NE(problems_for([](LongFormPlan& p) { p.language = "xx"; }).find("language"), std::string::npos);
     EXPECT_NE(problems_for([](LongFormPlan&) {}, 60).find("add up to 20 minutes"), std::string::npos);
     EXPECT_NE(problems_for([](LongFormPlan&) {}, 6).find("add up to 20 minutes"), std::string::npos);
     EXPECT_NE(problems_for([](LongFormPlan& p) { p.parts[0].title = "बैटरी क्या जमा करती है"; p.parts[0].focus = "बैटरी रासायनिक ऊर्जा को कैसे रखती है, यह समझाइए।"; }).find("English"), std::string::npos);

@@ -22,8 +22,8 @@ class IPhonemizer {
 public:
     virtual ~IPhonemizer() = default;
 
-    // One IPA string per sentence (espeak-ng starts a new line at a sentence end). `language` must be
-    // "hi" for now. Errors: InvalidArgument (unsupported language / nothing to say),
+    // One IPA string per sentence (espeak-ng starts a new line at a sentence end). `language` is an espeak-ng
+    // voice code such as "hi", "de" or "fr-fr". Errors: InvalidArgument (unsupported language / nothing to say),
     // ProviderUnavailable (the program is missing or failed), Cancelled.
     virtual Result<std::vector<std::string>> to_ipa(std::string_view language, std::string_view text,
                                                     std::stop_token token) = 0;

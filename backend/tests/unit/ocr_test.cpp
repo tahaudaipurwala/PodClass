@@ -303,7 +303,7 @@ TEST(OcrRoutes, UnknownOrMalformedImagesAre404AndBadBodiesAre400) {
     EXPECT_EQ(rig.call(api::Method::Post, "/api/v1/images/not-an-id/ocr").status, 404);
     const auto id = rig.upload();
     EXPECT_EQ(rig.call(api::Method::Post, "/api/v1/images/" + id + "/ocr", "[1]", "application/json").status, 400);
-    EXPECT_EQ(rig.call(api::Method::Post, "/api/v1/images/" + id + "/ocr", R"({"language":"fr"})", "application/json").status, 400);
+    EXPECT_EQ(rig.call(api::Method::Post, "/api/v1/images/" + id + "/ocr", R"({"language":"xx"})", "application/json").status, 400);
     EXPECT_EQ(rig.call(api::Method::Post, "/api/v1/images/" + id + "/ocr", R"({"language":5})", "application/json").status, 400);
 }
 

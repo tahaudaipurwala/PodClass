@@ -158,7 +158,7 @@ TEST(LessonRoutes, AnUnknownOrWrongLanguageVoiceIsRefusedAndStoresNothing) {
 
 TEST(LessonRoutes, BadBodiesGet400WithTheEnvelope) {
     Api api;
-    for (const char* body : {"[1,2]", "{\"notes\": 5}", "{\"notes\":\"x\",\"language\":\"fr\"}",
+    for (const char* body : {"[1,2]", "{\"notes\": 5}", "{\"notes\":\"x\",\"language\":\"xx\"}",
                              "{\"notes\":\"\"}", "{\"level\":\"school\"}", "not json"}) {
         const auto r = api.call(Method::Post, "/api/v1/lessons", body);
         EXPECT_EQ(r.status, 400) << body;

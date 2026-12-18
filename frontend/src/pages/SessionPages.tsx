@@ -1,3 +1,5 @@
+import { LanguageSelect } from "../voice/LanguageSelect";
+import { useLanguages } from "../voice/languages";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { ApiError, type ApiClient } from "../api/client";
 import { MAX_SESSION_MINUTES, MIN_SESSION_MINUTES, type Bookmark, type Progress, type Session, type SessionPart } from "../api/types";
@@ -9,11 +11,6 @@ import { positionOf, useListeningProgress } from "../session/useListeningProgres
 import { MAX_NOTES_CHARACTERS, countCharacters } from "./InputPage";
 
 export const MAX_SESSION_NOTES_CHARACTERS = 20_000;
-
-const LANGUAGES: ReadonlyArray<{ value: "en" | "hi"; label: string }> = [
-  { value: "en", label: "English" },
-  { value: "hi", label: "Hindi (हिन्दी)" },
-];
 
 export function sessionMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -28,7 +25,8 @@ export function sessionMessage(error: unknown): string {
 
 export function SessionStartPage({ api, onCreated }: { api: ApiClient; onCreated: (id: string) => void }) {
   const [notes, setNotes] = useState("");
-  const [language, setLanguage] = useState<"en" | "hi">("en");
+  const [language, setLanguage] = useState<string>("en");
+  const { languages } = useLanguages(api);
   const [minutes, setMinutes] = useState(20);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,13 +76,7 @@ export function SessionStartPage({ api, onCreated }: { api: ApiClient; onCreated
       <div className="row">
         <div>
           <label htmlFor={ids.language}>Language</label>
-          <select id={ids.language} value={language} onChange={(e) => setLanguage(e.target.value as "en" | "hi")} disabled={busy}>
-            {LANGUAGES.map((l) => (
-              <option key={l.value} value={l.value}>
-                {l.label}
-              </option>
-            ))}
-          </select>
+          <LanguageSelect id={ids.language} value={language} languages={languages} onChange={setLanguage} disabled={busy} />
         </div>
         <div>
           <label htmlFor={ids.minutes}>Length (minutes)</label>

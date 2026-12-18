@@ -2,7 +2,8 @@
 // parsers in client.ts check every response against these shapes at run time.
 
 export type LessonStatus = "generating" | "completed" | "failed" | "cancelled";
-export type Language = "en" | "hi" | "hinglish";
+/** A language code from the server's list (GET /api/v1/languages): "en", "de", "hinglish", "ar-eg", ... */
+export type Language = string;
 export type Level = "school" | "undergraduate" | "postgraduate";
 
 export interface Segment {
@@ -70,6 +71,19 @@ export interface VoiceInfo {
 export interface VoiceList {
   voices: VoiceInfo[];
   default_voice: Record<string, string>;
+}
+
+export interface LanguageInfo {
+  code: string;
+  name: string;
+  native_name: string;
+  region: string;
+  rtl: boolean;
+  /** True when a voice on this server can read it aloud; false = the lesson is shown as text only. */
+  speech: boolean;
+  /** True when the app has voices for it at all (false = text only everywhere). */
+  has_voice_pack: boolean;
+  note: string;
 }
 
 export interface VoicePreview {
@@ -237,7 +251,7 @@ export interface PodcastSummary {
 
 export interface CreatePodcastRequest {
   notes: string;
-  language?: "en" | "hi";
+  language?: string;
   hosts?: 2 | 3;
   minutes?: number;
   /** Only the hosts to choose a voice for; the rest get the default for their role. */
@@ -289,7 +303,7 @@ export interface Session {
 
 export interface CreateSessionRequest {
   notes: string;
-  language?: "en" | "hi";
+  language?: string;
   level?: string;
   voice?: string;
   minutes?: number;

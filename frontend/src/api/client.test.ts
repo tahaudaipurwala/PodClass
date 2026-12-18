@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { jsonResponse, lesson, segment, HASH, tutorAnswer, tutorSnapshot } from "../test/fakes";
-import { ApiError, createApiClient, parseImageInfo, parseOcr } from "./client";
+import { ApiError, createApiClient, OUTDATED_SERVER_MESSAGE, parseImageInfo, parseOcr } from "./client";
 
 function clientWith(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
   const fetchImpl = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
@@ -30,6 +30,21 @@ describe("createLesson", () => {
     const error = await api.createLesson({ notes: "x" }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 429, code: "rate_limited", retryable: true, requestId: "req_1" });
+  });
+});
+
+describe("an older server", () => {
+  it("explains 'no such endpoint' as an outdated server, with the fix", async () => {
+    const { api } = clientWith(() => jsonResponse(404, { error: { code: "not_found", message: "no such endpoint", retryable: false, request_id: "r" } }));
+    const error = await api.getLanguages().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).message).toBe(OUTDATED_SERVER_MESSAGE);
+    expect(OUTDATED_SERVER_MESSAGE).toContain("run-dev.ps1");
+  });
+  it("keeps a real 'no such lesson' message as it is", async () => {
+    const { api } = clientWith(() => jsonResponse(404, { error: { code: "not_found", message: "no such lesson", retryable: false, request_id: "r" } }));
+    const error = await api.getLesson("lsn_" + "a".repeat(16)).catch((e: unknown) => e);
+    expect((error as ApiError).message).toBe("no such lesson");
   });
 });
 

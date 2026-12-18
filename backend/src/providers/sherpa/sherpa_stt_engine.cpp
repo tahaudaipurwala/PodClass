@@ -3,6 +3,7 @@
 #include <cstring>
 #include <mutex>
 
+#include "domain/languages.hpp"
 #include "sherpa-onnx/c-api/c-api.h"
 
 namespace podclass::providers {
@@ -35,7 +36,10 @@ public:
 
     [[nodiscard]] std::string_view name() const noexcept override { return "sherpa-whisper"; }
     [[nodiscard]] bool can_hear(std::string_view language) const noexcept override {
-        return language == "en" || (!english_only_ && language == "hi");
+        if (language == "en") return true;
+        if (english_only_) return false;
+        const Language* info = Languages::find(language);
+        return info != nullptr && !info->whisper.empty();
     }
 
     Result<SttResult> transcribe(const SttRequest& request, std::stop_token token) override {

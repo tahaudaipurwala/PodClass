@@ -66,4 +66,8 @@ inline constexpr std::string_view kPromptTags[] = {"source_material", "part_brie
                                                const std::vector<std::string>& problems,
                                                std::string_view part_brief = {});
 
+// How a lesson or answer must be written in `code` (any language in domain/languages.hpp except the
+// Hindi/Hinglish special cases, which the callers handle themselves). Shared by lesson and answer prompts.
+[[nodiscard]] std::string generic_language_rule(std::string_view code);
+
 }  // namespace podclass::services

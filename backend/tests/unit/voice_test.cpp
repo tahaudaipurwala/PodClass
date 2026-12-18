@@ -1,3 +1,4 @@
+#include "domain/languages.hpp"
 #include "domain/voice.hpp"
 
 #include <gtest/gtest.h>
@@ -33,18 +34,20 @@ bool contains(const std::string& text, std::string_view part) {
 
 TEST(VoiceLibrary, IdsAndSpeakersAreUniqueAndLanguagesKnown) {
     std::set<std::string> ids;
-    std::set<int> speakers;
+    std::set<std::string> speakers;
     for (const auto& v : VoiceLibrary::all()) {
         EXPECT_TRUE(ids.insert(std::string(v.id)).second) << "duplicate id " << v.id;
-        EXPECT_TRUE(speakers.insert(v.speaker_id).second) << "speaker used twice: " << v.speaker_id;
-        EXPECT_TRUE(v.language == "en" || v.language == "hi") << v.id;
+        EXPECT_TRUE(speakers.insert(std::string(v.engine) + "#" + std::to_string(v.speaker_id)).second) << "speaker used twice: " << v.speaker_id;
+        EXPECT_TRUE(Languages::known(v.language)) << v.id;
         EXPECT_GE(v.speaker_id, 0);
-        EXPECT_LT(v.speaker_id, kVoiceEngineSpeakers);
+        if (is_kokoro_voice(v)) {
+            EXPECT_LT(v.speaker_id, kVoiceEngineSpeakers);
+        }
         EXPECT_GE(v.default_speed, 0.5F);
         EXPECT_LE(v.default_speed, 2.0F);
         EXPECT_FALSE(v.name.empty());
         EXPECT_FALSE(v.description.empty());
-        EXPECT_EQ(v.engine, kVoiceEngine);
+        EXPECT_FALSE(v.engine.empty());
         for (const char c : v.id) {
             EXPECT_TRUE((c >= 'a' && c <= 'z') || c == '-') << "voice ids are lower-case words: " << v.id;
         }
@@ -75,7 +78,7 @@ TEST(VoiceLibrary, HinglishIsSpokenByHindiVoicesAndEveryLanguageHasADefault) {
     ASSERT_NE(VoiceLibrary::default_for("en"), nullptr);
     ASSERT_NE(VoiceLibrary::default_for("hi"), nullptr);
     EXPECT_EQ(VoiceLibrary::default_for("hinglish")->language, "hi");
-    EXPECT_EQ(VoiceLibrary::default_for("fr"), nullptr);
+    EXPECT_EQ(VoiceLibrary::default_for("mn"), nullptr);  // no free Mongolian voice
     EXPECT_TRUE(VoiceLibrary::speaks(*VoiceLibrary::find("hi-ravi"), "hinglish"));
     EXPECT_FALSE(VoiceLibrary::speaks(*VoiceLibrary::find("hi-ravi"), "en"));
     EXPECT_EQ(VoiceLibrary::find("nobody"), nullptr);
@@ -108,7 +111,7 @@ TEST(VoiceLibrary, ResolveAcceptsADefaultOrAVoiceThatSpeaksTheLanguage) {
     EXPECT_EQ(VoiceLibrary::resolve("hi-ravi", "hinglish")->id, "hi-ravi");
     EXPECT_EQ(VoiceLibrary::resolve("hi-ravi", "en"), nullptr);
     EXPECT_EQ(VoiceLibrary::resolve("ghost", "en"), nullptr);
-    EXPECT_EQ(VoiceLibrary::resolve("", "fr"), nullptr);
+    EXPECT_EQ(VoiceLibrary::resolve("", "mn"), nullptr);
 }
 
 TEST(VoiceLibrary, SampleSentencesAreFixedAndNameThePersona) {

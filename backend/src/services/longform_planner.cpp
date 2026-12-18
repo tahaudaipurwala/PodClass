@@ -5,6 +5,7 @@
 
 #include "services/lesson_prompt.hpp"
 #include "services/longform_validator.hpp"
+#include "domain/languages.hpp"
 #include "util/text.hpp"
 
 namespace podclass::services {
@@ -15,7 +16,10 @@ std::string language_rule(std::string_view code) {
         return "Write every title and focus in Hindi, Devanagari script. Technical terms people usually say in "
                "English may stay in Latin letters.";
     }
-    return "Write every title and focus in English.";
+    if (code == "en" || !Languages::known(code)) return "Write every title and focus in English.";
+    const auto* info = Languages::find(code);
+    return "Write every title and focus in " + std::string(info->english_name) + " (" + std::string(info->native_name) +
+           "), in its normal script. Technical terms people usually say in English may stay in Latin letters.";
 }
 
 }  // namespace
@@ -62,8 +66,8 @@ Result<void> LongFormPlanner::validate_request(std::string_view notes, const Pla
         return Error{ErrorCode::InvalidArgument, "the notes are " + std::to_string(chars) + " characters; the limit is " +
                                                      std::to_string(kMaxSourceCharacters)};
     }
-    if (options.language != "en" && options.language != "hi") {
-        return Error{ErrorCode::InvalidArgument, "session language must be en or hi"};
+    if (!Languages::single_script_ok(options.language)) {
+        return Error{ErrorCode::InvalidArgument, "unsupported session language (any listed language except Hinglish)"};
     }
     if (options.target_minutes < kMinSessionMinutes || options.target_minutes > kMaxSessionMinutes) {
         return Error{ErrorCode::InvalidArgument, "length must be between " + std::to_string(kMinSessionMinutes) + " and " +

@@ -20,7 +20,14 @@ namespace podclass::api {
 //
 // `speaks(language)` tells whether the running server can really speak "en" / "hi" (engine loaded).
 // `previews` may be null (no speech model): the preview route then answers 502.
+//
+// `has_engine(engine)` (optional) tells whether one voice's own model (a voice pack) is installed, so the
+// list can grey out single voices. Null = every voice of a speakable language counts as available.
+//
+// GET /api/v1/languages -> every language PodClass can write a lesson in, with whether a voice can read
+// it aloud on this server ("speech": true/false) and which voices exist for it.
 void register_voice_routes(Router& router, std::function<bool(const std::string&)> speaks,
-                           std::shared_ptr<services::VoicePreviewService> previews = nullptr);
+                           std::shared_ptr<services::VoicePreviewService> previews = nullptr,
+                           std::function<bool(const std::string&)> has_engine = nullptr);
 
 }  // namespace podclass::api

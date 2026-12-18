@@ -11,7 +11,6 @@ export interface Preferences {
 export const DEFAULT_PREFERENCES: Preferences = { language: "en", level: "undergraduate", voice: "" };
 
 const KEY = "podclass.preferences.v1";
-const LANGUAGES: readonly string[] = ["en", "hi", "hinglish"];
 const LEVELS: readonly string[] = ["school", "undergraduate", "postgraduate"];
 
 /** Reads saved choices; anything missing, damaged or unexpected falls back to the defaults. */
@@ -23,7 +22,7 @@ export function loadPreferences(storage: Pick<Storage, "getItem"> | null = safeS
     if (typeof value !== "object" || value === null) return DEFAULT_PREFERENCES;
     const { language, level, voice } = value as Record<string, unknown>;
     return {
-      language: typeof language === "string" && LANGUAGES.includes(language) ? (language as Language) : DEFAULT_PREFERENCES.language,
+      language: typeof language === "string" && /^([a-z]{2}(-[a-z]{2})?|hinglish)$/.test(language) ? language : DEFAULT_PREFERENCES.language,
       level: typeof level === "string" && LEVELS.includes(level) ? (level as Level) : DEFAULT_PREFERENCES.level,
       voice: typeof voice === "string" && /^[a-z-]{1,40}$/.test(voice) ? voice : "",
     };

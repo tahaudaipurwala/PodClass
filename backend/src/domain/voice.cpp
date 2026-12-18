@@ -5,10 +5,15 @@
 namespace podclass {
 namespace {
 
-// Speaker numbers: read from the model.onnx metadata (speaker_names) of
-// kokoro-multi-lang-v1_0 on 9 December 2026: 3 af_heart, 13 am_eric, 24 bm_daniel, 31 hf_alpha, 32 hf_beta,
-// 33 hm_omega, 34 hm_psi. A test pins this table; the engine checks the speaker count at load.
-constexpr std::array<Voice, 7> kVoices{{
+// Kokoro speaker numbers: read from the model.onnx metadata (speaker_names) of kokoro-multi-lang-v1_0 on
+// 9 and 16 December 2026: 3 af_heart, 13 am_eric, 24 bm_daniel, 28 ef_dora, 29 em_alex, 30 ff_siwis,
+// 31 hf_alpha, 32 hf_beta, 33 hm_omega, 34 hm_psi, 35 if_sara, 36 im_nicola, 42 pf_dora, 43 pm_alex.
+// A test pins this table; the engine checks the speaker count at load.
+//
+// Voice-pack voices (engine = the pack's folder name) are single-speaker Piper models run by the same
+// sherpa-onnx library. Their persona names are plain, neutral first names and make no claim about
+// gender or age that was not checked; "speaker_name" is the model's own label (provenance).
+constexpr auto kVoices = std::to_array<Voice>({
     {"en-maya", "Maya", "en", "Warm, clear female voice for English lessons", kVoiceEngine, 3, "af_heart", 1.0F,
      "kokoro-multi-lang-v1.0",
      "Hello, I am Maya. Let us learn something new together."},
@@ -30,7 +35,57 @@ constexpr std::array<Voice, 7> kVoices{{
     {"hi-kabir", "Kabir", "hi", "Deeper male Hindi voice", kVoiceEngine, 34, "hm_psi", 0.95F,
      "kokoro-multi-lang-v1.0",
      "नमस्ते, मैं कबीर हूँ। आइए मिलकर कुछ नया सीखें।"},
-}};
+    {"es-lucia", "Lucía", "es", "Warm female Spanish voice", kVoiceEngine, 28, "ef_dora", 1.0F, "kokoro-multi-lang-v1.0",
+     "Hola, soy Lucía. Aprendamos algo nuevo juntos."},
+    {"es-alex", "Álex", "es", "Calm male Spanish voice", kVoiceEngine, 29, "em_alex", 1.0F, "kokoro-multi-lang-v1.0",
+     "Hola, soy Álex. Aprendamos algo nuevo juntos."},
+    {"fr-camille", "Camille", "fr", "Clear female French voice", kVoiceEngine, 30, "ff_siwis", 1.0F, "kokoro-multi-lang-v1.0",
+     "Bonjour, je suis Camille. Apprenons quelque chose de nouveau ensemble."},
+    {"it-giulia", "Giulia", "it", "Friendly female Italian voice", kVoiceEngine, 35, "if_sara", 1.0F, "kokoro-multi-lang-v1.0",
+     "Ciao, sono Giulia. Impariamo qualcosa di nuovo insieme."},
+    {"it-marco", "Marco", "it", "Calm male Italian voice", kVoiceEngine, 36, "im_nicola", 1.0F, "kokoro-multi-lang-v1.0",
+     "Ciao, sono Marco. Impariamo qualcosa di nuovo insieme."},
+    {"pt-beatriz", "Beatriz", "pt", "Friendly female Portuguese voice (Brazil)", kVoiceEngine, 42, "pf_dora", 1.0F, "kokoro-multi-lang-v1.0",
+     "Olá, eu sou a Beatriz. Vamos aprender algo novo juntos."},
+    {"pt-pedro", "Pedro", "pt", "Calm male Portuguese voice (Brazil)", kVoiceEngine, 43, "pm_alex", 1.0F, "kokoro-multi-lang-v1.0",
+     "Olá, eu sou o Pedro. Vamos aprender algo novo juntos."},
+    {"de-sam", "Sam", "de", "Clear German voice", "vits-piper-de_DE-thorsten-medium", 0, "de_DE-thorsten-medium", 1.0F, "piper-de_DE-thorsten-medium",
+     "Hallo, ich bin Sam. Lass uns gemeinsam etwas Neues lernen."},
+    {"de-kim", "Kim", "de", "Second German voice, a little brighter", "vits-piper-de_DE-kerstin-low", 0, "de_DE-kerstin-low", 1.0F, "piper-de_DE-kerstin-low",
+     "Hallo, ich bin Kim. Lass uns gemeinsam etwas Neues lernen."},
+    {"ru-sam", "Sam", "ru", "Clear Russian voice", "vits-piper-ru_RU-denis-medium", 0, "ru_RU-denis-medium", 1.0F, "piper-ru_RU-denis-medium",
+     "Здравствуйте, я Сэм. Давайте вместе узнаем что-нибудь новое."},
+    {"tr-sam", "Sam", "tr", "Clear Turkish voice", "vits-piper-tr_TR-fettah-medium", 0, "tr_TR-fettah-medium", 1.0F, "piper-tr_TR-fettah-medium",
+     "Merhaba, ben Sam. Birlikte yeni bir şey öğrenelim."},
+    {"nl-sam", "Sam", "nl", "Clear Dutch voice", "vits-piper-nl_NL-pim-medium", 0, "nl_NL-pim-medium", 1.0F, "piper-nl_NL-pim-medium",
+     "Hallo, ik ben Sam. Laten we samen iets nieuws leren."},
+    {"uk-sam", "Sam", "uk", "Clear Ukrainian voice", "vits-piper-uk_UA-ukrainian_tts-medium", 0, "uk_UA-ukrainian_tts-medium", 1.0F, "piper-uk_UA-ukrainian_tts-medium",
+     "Привіт, я Сем. Давайте разом дізнаємося щось нове."},
+    {"pl-sam", "Sam", "pl", "Clear Polish voice", "vits-piper-pl_PL-darkman-medium", 0, "pl_PL-darkman-medium", 1.0F, "piper-pl_PL-darkman-medium",
+     "Cześć, jestem Sam. Nauczmy się razem czegoś nowego."},
+    {"cs-sam", "Sam", "cs", "Clear Czech voice", "vits-piper-cs_CZ-jirka-medium", 0, "cs_CZ-jirka-medium", 1.0F, "piper-cs_CZ-jirka-medium",
+     "Ahoj, jsem Sam. Pojďme se spolu naučit něco nového."},
+    {"sk-sam", "Sam", "sk", "Clear Slovak voice", "vits-piper-sk_SK-lili-medium", 0, "sk_SK-lili-medium", 1.0F, "piper-sk_SK-lili-medium",
+     "Ahoj, som Sam. Poďme sa spolu naučiť niečo nové."},
+    {"sl-sam", "Sam", "sl", "Clear Slovenian voice", "vits-piper-sl_SI-artur-medium", 0, "sl_SI-artur-medium", 1.0F, "piper-sl_SI-artur-medium",
+     "Živjo, jaz sem Sam. Naučimo se skupaj nekaj novega."},
+    {"sv-sam", "Sam", "sv", "Clear Swedish voice", "vits-piper-sv_SE-nst-medium", 0, "sv_SE-nst-medium", 1.0F, "piper-sv_SE-nst-medium",
+     "Hej, jag heter Sam. Låt oss lära oss något nytt tillsammans."},
+    {"da-sam", "Sam", "da", "Clear Danish voice", "vits-piper-da_DK-talesyntese-medium", 0, "da_DK-talesyntese-medium", 1.0F, "piper-da_DK-talesyntese-medium",
+     "Hej, jeg hedder Sam. Lad os lære noget nyt sammen."},
+    {"no-sam", "Sam", "no", "Clear Norwegian voice", "vits-piper-no_NO-talesyntese-medium", 0, "no_NO-talesyntese-medium", 1.0F, "piper-no_NO-talesyntese-medium",
+     "Hei, jeg heter Sam. La oss lære noe nytt sammen."},
+    {"fi-sam", "Sam", "fi", "Clear Finnish voice", "vits-piper-fi_FI-harri-medium", 0, "fi_FI-harri-medium", 1.0F, "piper-fi_FI-harri-medium",
+     "Hei, olen Sam. Opitaan yhdessä jotain uutta."},
+    {"ro-sam", "Sam", "ro", "Clear Romanian voice", "vits-piper-ro_RO-mihai-medium", 0, "ro_RO-mihai-medium", 1.0F, "piper-ro_RO-mihai-medium",
+     "Salut, eu sunt Sam. Hai să învățăm ceva nou împreună."},
+    {"hu-sam", "Sam", "hu", "Clear Hungarian voice", "vits-piper-hu_HU-anna-medium", 0, "hu_HU-anna-medium", 1.0F, "piper-hu_HU-anna-medium",
+     "Szia, én Sam vagyok. Tanuljunk együtt valami újat."},
+    {"fa-sam", "Sam", "fa", "Clear Persian voice", "vits-piper-fa_IR-amir-medium", 0, "fa_IR-amir-medium", 1.0F, "piper-fa_IR-amir-medium",
+     "سلام، من سم هستم. بیایید با هم چیز تازه‌ای یاد بگیریم."},
+    {"vi-sam", "Sam", "vi", "Clear Vietnamese voice", "vits-piper-vi_VN-vais1000-medium", 0, "vi_VN-vais1000-medium", 1.0F, "piper-vi_VN-vais1000-medium",
+     "Xin chào, tôi là Sam. Chúng ta hãy cùng học điều gì đó mới nhé."},
+});
 
 }  // namespace
 
@@ -45,6 +100,7 @@ const Voice* VoiceLibrary::find(std::string_view id) noexcept {
 
 std::string_view VoiceLibrary::speech_language(std::string_view lesson_language) noexcept {
     if (lesson_language == "hinglish") return "hi";
+    if (lesson_language == "ar-eg") return "ar";
     return lesson_language;
 }
 

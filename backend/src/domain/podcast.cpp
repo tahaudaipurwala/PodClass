@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <set>
 
+#include "domain/languages.hpp"
 #include "domain/voice.hpp"
 
 namespace podclass {
@@ -98,12 +99,13 @@ const std::string& HostVoices::for_role(HostRole role) const noexcept {
 Result<HostVoices> assign_host_voices(std::string_view language, int host_count, const HostVoices& requested) {
     const auto roles = hosts_for(host_count);
     if (roles.empty()) return bad("An episode has 2 or 3 hosts.");
-    if (language != "en" && language != "hi") return bad("Podcast episodes can be made in English or Hindi.");
+    if (!Languages::single_script_ok(language)) return bad("Unknown language for this episode (Hinglish is not available for episodes; use Hindi).");
     const Defaults* defaults = nullptr;
     for (const auto& d : kDefaults) {
         if (d.language == language) defaults = &d;
     }
-    if (defaults == nullptr) return bad("Podcast episodes can be made in English or Hindi.");
+    static constexpr Defaults kNone{"", "", "", ""};
+    if (defaults == nullptr) defaults = &kNone;  // languages beyond en/hi: the first voices of the language
 
     HostVoices out;
     std::set<std::string> used;
@@ -130,7 +132,12 @@ Result<HostVoices> assign_host_voices(std::string_view language, int host_count,
             if (!pick.empty()) break;
             if (VoiceLibrary::speaks(v, language) && used.count(std::string(v.id)) == 0) pick = std::string(v.id);
         }
-        if (pick.empty()) return bad("There are not enough different voices for this language.");
+        if (pick.empty()) {
+            // A language with a single voice: every host uses it (the script marks who speaks), rather
+            // than refusing to make the episode at all.
+            if (const Voice* only = VoiceLibrary::default_for(language)) pick = std::string(only->id);
+        }
+        if (pick.empty()) return bad("There is no voice for this language, so an audio episode cannot be made. The script is still available.");
         used.insert(pick);
         slot(role) = pick;
     }

@@ -39,11 +39,21 @@ cd ..
 This opens the backend in its own window (port 8080) and runs the web app here. Open http://localhost:5173. **"HTTP 502" or "server is not running" means the backend window is not running or crashed: read that window.**
 Open **Settings** in the app and press "Test the language model".
 
-## 4. Voices and speech to text **(not run by me)**
+## 4. Voices and speech to text **(script not yet run on Windows)**
+
 ```powershell
-.\scripts\setup-speech.ps1
+.\scripts\setup-speech.ps1            # speech-to-text "base"; add  -Stt small  for better listening
 ```
-It downloads the speech engine and models, then prints the `.env` lines and the rebuild command. If a model URL answers 404, open https://github.com/k2-fsa/sherpa-onnx/releases and adjust the script. Hindi voices also need espeak-ng (see `backend\.env.example`). Settings shows what is On.
+
+It downloads the speech engine, the Kokoro model (English, Hindi, Spanish, French, Italian, Portuguese), one voice pack for each of ~16 more languages (German, Russian, Turkish, Dutch, Ukrainian, Polish, Czech, Slovak, Slovenian, Swedish, Danish, Norwegian, Finnish, Romanian, Hungarian, Persian, Vietnamese), a multilingual speech-to-text model, installs espeak-ng, and **writes the lines into `backend\.env` for you**. Every URL in it was checked (HTTP 200) on 16 Dec 2026. Then rebuild once **with speech**:
+
+```powershell
+cd backend
+cmake --preset dev -DPODCLASS_WITH_SHERPA=ON -DSHERPA_ONNX_ROOT=C:\tools\sherpa-onnx-v2.0.3-win-x64-shared-MD-Release
+cmake --build --preset dev
+```
+
+`run-dev.ps1` prints which languages can be spoken when it starts. Languages without a voice (Japanese, Chinese, Korean, Mongolian, Arabic, Bengali, Tamil, ...) still get lessons, as text. What was and was not checked is in `docs/speech-samples/README.md` (you can listen to the samples there).
 
 ## 5. Optional: require sign-in
 In `backend\.env`: `PODCLASS_AUTH=required` and `PODCLASS_INVITE_CODE=a-long-phrase`. The first account needs no invite. See `docs/learning/phase-12-task-6.md` for what this does and does not protect.

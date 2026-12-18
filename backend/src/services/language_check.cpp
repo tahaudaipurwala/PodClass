@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "domain/languages.hpp"
 #include "providers/phonemizer.hpp"  // utf8_to_codepoints
 
 namespace podclass::services {
@@ -65,7 +66,35 @@ double devanagari_share(std::string_view utf8, std::size_t min_letters) {
     return static_cast<double>(c.devanagari) / static_cast<double>(total);
 }
 
+double target_script_share(std::string_view utf8, std::string_view language, std::size_t min_letters) {
+    const Language* info = Languages::find(language);
+    if (info == nullptr) return -1.0;
+    std::size_t target = 0;
+    std::size_t total = 0;
+    for (const auto cp : without_math_and_code(utf8)) {
+        const Script s = script_of(static_cast<char32_t>(cp));
+        if (s == Script::Other) continue;
+        ++total;
+        if (s == info->script || s == info->script2) ++target;
+    }
+    if (total < min_letters) return -1.0;
+    return static_cast<double>(target) / static_cast<double>(total);
+}
+
+namespace {
+bool generic_language(std::string_view language) { return language != "en" && language != "hi" && language != "hinglish"; }
+// Latin-script languages may carry some foreign words; others need at least half their own letters.
+double generic_threshold(std::string_view language) {
+    const Language* info = Languages::find(language);
+    return (info != nullptr && info->script == Script::Latin) ? 0.8 : 0.5;
+}
+}  // namespace
+
 bool spoken_text_fits_language(std::string_view spoken, std::string_view language) {
+    if (generic_language(language)) {
+        const double own = target_script_share(spoken, language);
+        return own < 0.0 || own >= generic_threshold(language);
+    }
     const double share = devanagari_share(spoken);
     if (share < 0.0) return true;
     if (language == "en") return share <= 0.05;
@@ -80,6 +109,19 @@ std::vector<std::string> find_language_problems(const Lesson& lesson, std::strin
     for (std::size_t i = 0; i < lesson.segments.size() && problems.size() < 6; ++i) {
         const auto& s = lesson.segments[i];
         const auto where = "segment " + std::to_string(i + 1);
+        if (generic_language(language)) {
+            const auto* info = Languages::find(language);
+            const std::string name = info != nullptr ? std::string(info->english_name) : std::string(language);
+            if (!spoken_text_fits_language(s.spoken_text, language)) {
+                problems.push_back(where + ": spoken_text must be written in " + name +
+                                   (info != nullptr && info->script != Script::Latin ? ", in its own script" : ""));
+            }
+            const double own = target_script_share(s.display_text, language);
+            if (own >= 0.0 && own < generic_threshold(language)) {
+                problems.push_back(where + ": display_text must be in " + name);
+            }
+            continue;
+        }
         if (!spoken_text_fits_language(s.spoken_text, language)) {
             problems.push_back(where + ": spoken_text " +
                                (language == "en"

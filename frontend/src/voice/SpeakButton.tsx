@@ -34,7 +34,7 @@ export function SpeakButton({ api, language, onText, disabled = false, recorder 
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  const hint = language === "en" || language === "hi" ? language : undefined;
+  const hint = language === "hinglish" ? undefined : language === "ar-eg" ? "ar" : language;
   const supported = languages !== null && (hint === undefined || languages.includes(hint));
 
   async function finish() {

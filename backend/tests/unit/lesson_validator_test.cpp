@@ -78,7 +78,7 @@ TEST(LessonValidator, RejectsUnknownKindLanguageAndExtraFields) {
     EXPECT_FALSE(find_lesson_problems(l).empty());
 
     l = valid_lesson();
-    l["language"] = "fr";
+    l["language"] = "xx";
     EXPECT_FALSE(find_lesson_problems(l).empty());
 
     l = valid_lesson();

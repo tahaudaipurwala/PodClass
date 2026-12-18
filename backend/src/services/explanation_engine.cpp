@@ -1,5 +1,6 @@
 #include "services/explanation_engine.hpp"
 
+#include "domain/languages.hpp"
 #include "services/language_check.hpp"
 
 #include <utility>
@@ -36,8 +37,9 @@ Result<void> ExplanationEngine::validate_request(std::string_view notes,
                          std::to_string(kMaxSourceCharacters) +
                          " (longer material will use Long-Form Listening)"};
     }
-    if (!one_of(options.language, {"en", "hi", "hinglish"})) {
-        return Error{ErrorCode::InvalidArgument, "language must be en, hi or hinglish"};
+    if (!Languages::known(options.language)) {
+        return Error{ErrorCode::InvalidArgument,
+                     "unknown language '" + options.language + "' (GET /api/v1/languages lists the supported codes)"};
     }
     if (!one_of(options.level, {"school", "undergraduate", "postgraduate"})) {
         return Error{ErrorCode::InvalidArgument,

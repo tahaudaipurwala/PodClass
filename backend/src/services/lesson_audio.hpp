@@ -23,6 +23,7 @@ struct SegmentAudio {
 struct VoiceOptions {
     int speaker_id = 0;
     float speed = 1.0F;
+    std::string engine;  // Voice::engine; empty = default model
 };
 
 // Files are named segment-01-introduction.wav, segment-02-intuition.wav, ...

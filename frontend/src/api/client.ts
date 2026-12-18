@@ -20,6 +20,7 @@ import type {
   AnswerStyle,
   VoiceInfo,
   VoiceList,
+  LanguageInfo,
   VoicePreview,
   HostRole,
   Podcast,
@@ -180,6 +181,11 @@ export function parseOcr(value: unknown): OcrResult {
   };
 }
 
+/** The server answered "no such endpoint": it is an older build than this page. */
+export const OUTDATED_SERVER_MESSAGE =
+  "This page is newer than the PodClass server that is running: the server does not have this feature yet. " +
+  "Stop the server, then start it with  .\\scripts\\run-dev.ps1  (it rebuilds the server first).";
+
 export function parseVoices(value: unknown): VoiceList {
   if (!isObject(value) || !Array.isArray(value["voices"]) || !isObject(value["default_voice"])) bad("voice list");
   const voices: VoiceInfo[] = value["voices"].map((v: unknown) => {
@@ -200,6 +206,32 @@ export function parseVoices(value: unknown): VoiceList {
     if (typeof id === "string") defaults[language] = id;
   }
   return { voices, default_voice: defaults };
+}
+
+export function parseLanguages(value: unknown): LanguageInfo[] {
+  if (!isObject(value) || !Array.isArray(value["languages"])) bad("language list");
+  return value["languages"].map((l: unknown) => {
+    if (
+      !isObject(l) ||
+      typeof l["code"] !== "string" ||
+      typeof l["name"] !== "string" ||
+      typeof l["native_name"] !== "string" ||
+      typeof l["region"] !== "string" ||
+      typeof l["speech"] !== "boolean"
+    ) {
+      bad("language");
+    }
+    return {
+      code: l["code"],
+      name: l["name"],
+      native_name: l["native_name"],
+      region: l["region"],
+      rtl: l["rtl"] === true,
+      speech: l["speech"],
+      has_voice_pack: l["has_voice_pack"] === true,
+      note: typeof l["note"] === "string" ? l["note"] : "",
+    };
+  });
 }
 
 export function parseVoicePreview(value: unknown): VoicePreview {
@@ -654,6 +686,8 @@ export interface ApiClient {
   cancelLesson(id: string, signal?: AbortSignal): Promise<void>;
   /** The voice library; `available` says what this server can really speak. */
   getVoices(signal?: AbortSignal): Promise<VoiceList>;
+  /** Every language the server can write a lesson in, and whether it can also read it aloud. */
+  getLanguages(signal?: AbortSignal): Promise<LanguageInfo[]>;
   /** The voice says one fixed sentence; play the returned address (see audioUrl). */
   previewVoice(id: string, signal?: AbortSignal): Promise<VoicePreview>;
   /** Current tutor state and every question and answer (poll this while an answer is being made). */
@@ -669,7 +703,7 @@ export interface ApiClient {
   /** Does this server have speech-to-text, and for which languages? */
   getSpeechInput(signal?: AbortSignal): Promise<SpeechInput>;
   /** Turns a 16 kHz mono WAV recording into text. The student checks and edits the words before using them. */
-  transcribe(recording: Blob, language?: "en" | "hi", signal?: AbortSignal): Promise<Transcript>;
+  transcribe(recording: Blob, language?: string, signal?: AbortSignal): Promise<Transcript>;
   /** Sends a photo (JPEG or PNG). The server removes location and camera data and keeps only the picture. */
   uploadImage(photo: Blob, signal?: AbortSignal): Promise<ImageInfo>;
   /** Reads the text in an uploaded photo. The result is a suggestion for the student to check. */
@@ -744,7 +778,9 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         response.status,
         typeof envelope?.["code"] === "string" ? envelope["code"] : "http_error",
         typeof envelope?.["message"] === "string"
-          ? envelope["message"]
+          ? envelope["message"] === "no such endpoint"
+            ? OUTDATED_SERVER_MESSAGE
+            : envelope["message"]
           : envelope === null && (response.status === 502 || response.status === 503 || response.status === 504)
             ? "The PodClass server is not running or cannot be reached. Start the backend (podclass_server.exe --port 8080), then try again."
             : `HTTP ${response.status}`,
@@ -801,6 +837,9 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
     async getVoices(signal) {
       return parseVoices(await request("/api/v1/voices", signal ? { signal } : {}));
+    },
+    async getLanguages(signal) {
+      return parseLanguages(await request("/api/v1/languages", signal ? { signal } : {}));
     },
     async previewVoice(id, signal) {
       return parseVoicePreview(
