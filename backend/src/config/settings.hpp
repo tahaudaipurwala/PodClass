@@ -38,11 +38,12 @@ using EnvLookup = std::function<std::optional<std::string>(std::string_view name
 struct Settings {
     std::string gemini_api_key;  // GEMINI_API_KEY (required for Gemini)
     std::string gemini_model;
+    bool gemini_low_thinking = true;  // PODCLASS_GEMINI_THINKING=off sends no thinking setting
     std::string gemini_base_url;  // PODCLASS_GEMINI_BASE_URL: for a proxy or a test double; default is Google
     std::vector<std::string> gemini_fallback_models;  // PODCLASS_GEMINI_FALLBACK_MODELS (comma list)
     std::string gemini_tts_model;   // PODCLASS_GEMINI_TTS_MODEL: cloud voice model
     bool cloud_voice = true;        // PODCLASS_CLOUD_VOICE=off turns Google cloud voices off (text then stays on this computer)
-    int llm_timeout_seconds = 120;  // PODCLASS_LLM_TIMEOUT_SECONDS (10..600)
+    int llm_timeout_seconds = 75;  // PODCLASS_LLM_TIMEOUT_SECONDS (10..600)
     std::string groq_api_key;   // GROQ_API_KEY (optional fallback)
     std::string groq_model;     // PODCLASS_GROQ_MODEL
     std::string local_llm_url;  // PODCLASS_LOCAL_LLM_URL, e.g. http://127.0.0.1:8080/v1 (optional)

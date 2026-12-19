@@ -13,10 +13,10 @@ const LABEL: Record<AgentEvent["kind"], string> = {
   approval_decision: "Your decision",
 };
 
-const SUGGESTIONS = [
-  "What can this server do right now?",
-  "Show my latest lessons.",
-  "Make a 5 minute podcast about Ohm's law with 2 hosts.",
+const SUGGESTION_GROUPS: { title: string; items: string[] }[] = [
+  { title: "Look around", items: ["What can this server do right now?", "Show my latest lessons.", "Which languages and voices can you use?"] },
+  { title: "Make something", items: ["Make a 5 minute podcast about Ohm's law with 2 hosts.", "Teach me photosynthesis in German at beginner level."] },
+  { title: "Study", items: ["What is due for review today?", "Quiz me on my latest lesson."] },
 ];
 
 /** The PodClass Agent: talk to it, watch every tool it uses, approve anything that costs model quota. */
@@ -27,6 +27,23 @@ export function AgentPage({ api }: { api: AgentApi }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!busy) {
+      setSeconds(0);
+      return;
+    }
+    const t = window.setInterval(() => setSeconds((n) => n + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [busy]);
+
+  function newConversation() {
+    setConversation(null);
+    setSnapshot(null);
+    setError(null);
+    setText("");
+  }
 
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "nearest" });
@@ -87,7 +104,11 @@ export function AgentPage({ api }: { api: AgentApi }) {
         </div>
       )}
       <div role="status" aria-live="polite">
-        {busy && <p className="muted">The agent is working…</p>}
+        {busy && (
+          <p className="muted">
+            The agent is working… {seconds}s{seconds > 20 ? " (a busy model can take a little longer; it retries on its own)" : ""}
+          </p>
+        )}
       </div>
       {error !== null && (
         <p role="alert" className="error">
@@ -95,21 +116,44 @@ export function AgentPage({ api }: { api: AgentApi }) {
         </p>
       )}
       {snapshot === null && (
-        <p className="muted">
-          Try:{" "}
-          {SUGGESTIONS.map((s) => (
-            <button key={s} type="button" className="link-button" disabled={busy} onClick={() => send(s)}>
-              {s}
-            </button>
+        <div className="agent-suggestions">
+          <p className="muted">Not sure what to ask? Pick one:</p>
+          {SUGGESTION_GROUPS.map((g) => (
+            <div key={g.title}>
+              <strong>{g.title}</strong>
+              <ul className="status-list">
+                {g.items.map((item) => (
+                  <li key={item}>
+                    <button type="button" className="link-button" disabled={busy} onClick={() => send(item)}>
+                      {item}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </p>
+        </div>
       )}
       <form onSubmit={submit}>
         <label htmlFor="agent-text">Message</label>
-        <textarea id="agent-text" rows={3} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} disabled={busy} />
+        <textarea id="agent-text" rows={3} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)}
+          disabled={busy}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              send(text);
+            }
+          }}
+        />
+        <p className="muted">Ctrl+Enter sends.</p>
         <button type="submit" disabled={busy || text.trim().length === 0}>
           Send
-        </button>
+        </button>{" "}
+        {snapshot !== null && (
+          <button type="button" disabled={busy} onClick={newConversation}>
+            New conversation
+          </button>
+        )}
       </form>
     </section>
   );

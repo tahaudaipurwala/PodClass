@@ -47,7 +47,9 @@ const SegmentCard = memo(function SegmentCard({
   total,
   current,
   onPlay,
+  audioNote,
 }: {
+  audioNote: string | null;
   segment: Segment;
   total: number | null;
   current: boolean;
@@ -73,7 +75,7 @@ const SegmentCard = memo(function SegmentCard({
         <p className="narration">{segment.spoken_text}</p>
       </details>
       {segment.audio_url === null ? (
-        <p className="muted">No audio for this part (text only).</p>
+        <p className="muted">No audio for this part (text only).{audioNote !== null && ` ${audioNote}`}</p>
       ) : (
         <button className="link-button" onClick={() => onPlay(segment.index)}>
           Play from here
@@ -250,6 +252,7 @@ export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSou
         <SegmentCard
           key={segment.index}
           segment={segment}
+          audioNote={lesson.audio_note ?? null}
           total={total}
           current={player.currentIndex === segment.index}
           onPlay={(index) => {

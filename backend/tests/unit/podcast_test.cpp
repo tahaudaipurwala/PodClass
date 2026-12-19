@@ -214,6 +214,27 @@ TEST(PodcastScript, JsonRoundTripAndShapeErrors) {
     }
 }
 
+TEST(PodcastScript, ABadTitleIsRepairedNotRejected) {
+    auto j = script_to_json(good3());
+    j["title"] = "";
+    auto empty = script_from_json(j);
+    ASSERT_TRUE(empty);
+    EXPECT_FALSE(empty->title.empty());  // taken from the first line
+    j.erase("title");
+    ASSERT_TRUE(script_from_json(j));
+    j["title"] = std::string(400, 'x');
+    auto longt = script_from_json(j);
+    ASSERT_TRUE(longt);
+    EXPECT_LE(longt->title.size(), 120U);
+    std::string accents;
+    for (int i = 0; i < 130; ++i) accents += "\xC3\xA9";  // 130 x e-acute: the cut must not split a character
+    j["title"] = accents;
+    auto odd = script_from_json(j);
+    ASSERT_TRUE(odd);
+    EXPECT_LE(odd->title.size(), 120U);
+    EXPECT_TRUE(parse_script(j.dump(), 3, "en"));
+}
+
 TEST(PodcastScript, ParseScriptChecksEverythingAndNamesTheProblems) {
     EXPECT_TRUE(parse_script(script_to_json(good3()).dump(), 3, "en"));
     EXPECT_FALSE(parse_script("not json", 3, "en"));

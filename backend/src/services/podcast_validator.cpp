@@ -54,14 +54,36 @@ json podcast_schema_for_llm(int host_count) {
             {"required", {"title", "language", "turns"}}};
 }
 
+static std::string normalise_title(std::string title, const std::string& first_line) {
+    constexpr std::size_t kMax = 120;
+    auto trim = [](std::string& t) {
+        const char* ws = " \t\r\n\"";
+        const auto b = t.find_first_not_of(ws);
+        if (b == std::string::npos) { t.clear(); return; }
+        t = t.substr(b, t.find_last_not_of(ws) - b + 1);
+    };
+    auto cut = [&](std::string& t) {
+        if (t.size() <= kMax) return;
+        std::size_t n = kMax - 3;
+        while (n > 0 && (static_cast<unsigned char>(t[n]) & 0xC0U) == 0x80U) --n;  // never split a character
+        t = t.substr(0, n) + "...";
+    };
+    trim(title);
+    if (title.empty()) { title = first_line; trim(title); }
+    if (title.empty()) title = "Podcast";
+    cut(title);
+    return title;
+}
+
 Result<PodcastScript> script_from_json(const json& v) {
     auto fail = [](std::string m) { return Result<PodcastScript>(Error{ErrorCode::ParseError, std::move(m)}); };
     if (!v.is_object()) return fail("the script must be a JSON object");
-    if (!v.contains("title") || !v["title"].is_string()) return fail("the script needs a title");
     if (!v.contains("language") || !v["language"].is_string()) return fail("the script needs a language");
     if (!v.contains("turns") || !v["turns"].is_array()) return fail("the script needs a list of turns");
     PodcastScript s;
-    s.title = v["title"].get<std::string>();
+    // A model sometimes leaves the title out, empty or far too long. That is cosmetic, so repair it rather than
+    // spend a retry (or fail the whole episode): trim, cut at a UTF-8 boundary, or fall back to the first line.
+    if (v.contains("title") && v["title"].is_string()) s.title = v["title"].get<std::string>();
     s.language = v["language"].get<std::string>();
     std::size_t n = 0;
     for (const auto& t : v["turns"]) {
@@ -73,6 +95,7 @@ Result<PodcastScript> script_from_json(const json& v) {
         if (!role) return fail("turn " + std::to_string(n) + " has an unknown speaker (use presenter, expert or student)");
         s.turns.push_back({*role, t["text"].get<std::string>()});
     }
+    s.title = normalise_title(s.title, s.turns.empty() ? std::string() : s.turns.front().text);
     return s;
 }
 

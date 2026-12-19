@@ -1,4 +1,7 @@
 #include "services/podcast_service.hpp"
+#include <vector>
+#include <future>
+#include <algorithm>
 
 #include <fstream>
 #include <iterator>
@@ -176,8 +179,25 @@ void PodcastService::run_render(const std::string& id, std::stop_token token) {
     if (!record) return finish_render_with(id, record.error());
 
     audio::EpisodeBuilder episode;
+    // Turns that need speech are rendered a few at a time (cloud voices answer in parallel) and used in order.
+    const std::size_t window = static_cast<std::size_t>(std::max(1, std::min(render_.tts->parallelism(), 6)));
+    std::vector<std::future<Result<audio::AudioClip>>> ahead(record->turns.size());
+    auto start = [&](std::size_t i) {
+        if (i >= ahead.size() || ahead[i].valid() || !record->audio[i].hash.empty()) return;
+        const auto* voice = VoiceLibrary::find(record->voices.for_role(record->turns[i].speaker));
+        if (voice == nullptr) return;
+        providers::TtsRequest speech;
+        speech.text = record->turns[i].text;
+        speech.language = record->language;
+        speech.speaker_id = voice->speaker_id;
+        speech.engine = std::string(voice->engine);
+        speech.voice_id = std::string(voice->id);
+        speech.speed = voice->default_speed;
+        ahead[i] = std::async(std::launch::async, [tts = render_.tts, speech, token]() { return tts->synthesize(speech, token); });
+    };
     for (std::size_t i = 0; i < record->turns.size(); ++i) {
         if (token.stop_requested()) return finish_render_with(id, cancelled);
+        for (std::size_t k = 0; k < window; ++k) start(i + k);
         const auto& turn = record->turns[i];
         storage::TurnAudio voiced = record->audio[i];
         std::optional<audio::Pcm16> pcm;
@@ -189,14 +209,9 @@ void PodcastService::run_render(const std::string& id, std::stop_token token) {
         if (!pcm) {
             const auto* voice = VoiceLibrary::find(record->voices.for_role(turn.speaker));
             if (voice == nullptr) return finish_render_with(id, Error{ErrorCode::InvalidArgument, "a host's voice no longer exists"});
-            providers::TtsRequest speech;
-            speech.text = turn.text;
-            speech.language = record->language;
-            speech.speaker_id = voice->speaker_id;
-            speech.engine = std::string(voice->engine);
-            speech.voice_id = std::string(voice->id);
-            speech.speed = voice->default_speed;
-            auto clip = render_.tts->synthesize(speech, token);
+            start(i);  // normally already running
+            if (!ahead[i].valid()) return finish_render_with(id, Error{ErrorCode::Internal, "no speech was started for a turn"});
+            auto clip = ahead[i].get();
             if (!clip) return finish_render_with(id, clip.error());
             auto wav = audio::encode_wav_pcm16(*clip);
             if (!wav) return finish_render_with(id, wav.error());

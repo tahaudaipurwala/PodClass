@@ -9,6 +9,11 @@
 #include "audio/wav_writer.hpp"
 #include "services/lesson_events.hpp"
 #include "util/ids.hpp"
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <future>
+#include <vector>
 
 namespace podclass::services {
 
@@ -120,8 +125,41 @@ void LessonService::run(const std::string& id, const LessonRequest& request,
 
     const Grounding grounding(request.notes);  // notes are used here and never stored
     bool voice_usable = tts_ != nullptr;
+    std::string audio_note;  // why this lesson has no sound (shown to the learner instead of a bare "text only")
+    if (tts_ == nullptr) audio_note = "This server has no voice engine running. Open Settings to see how to switch voices on.";
+
+    // Speech for the next few segments is rendered ahead of time, several at once when the engine allows it
+    // (cloud voices), then used strictly in order. A lesson of 8 parts no longer waits for 8 round trips in a row.
+    using Clip = Result<audio::AudioClip>;
+    const std::size_t window = tts_ ? static_cast<std::size_t>(std::max(1, std::min(tts_->parallelism(), 6))) : 1;
+    std::vector<std::future<Clip>> ahead(lesson.segments.size());
+    auto request_for = [&](const Segment& segment) {
+        providers::TtsRequest speech;
+        speech.text = segment.spoken_text;
+        speech.language = request.language;
+        if (const auto* v = VoiceLibrary::resolve(request.voice, request.language)) {  // the chosen persona
+            speech.speaker_id = v->speaker_id;
+            speech.engine = std::string(v->engine);
+            speech.voice_id = std::string(v->id);
+            speech.speed = v->default_speed;
+        }
+        return speech;
+    };
+    auto start = [&](std::size_t i) {
+        if (!voice_usable || i >= ahead.size() || ahead[i].valid()) return;
+        ahead[i] = std::async(std::launch::async, [this, speech = request_for(lesson.segments[i]), token]() {
+            return tts_->synthesize(speech, token);
+        });
+    };
+    const auto wait_all = [&]() {  // never leave a worker running past this function
+        for (auto& f : ahead) {
+            if (f.valid()) f.wait();
+        }
+    };
+    const auto started = std::chrono::steady_clock::now();
     for (std::size_t i = 0; i < lesson.segments.size(); ++i) {
         if (token.stop_requested()) {
+            wait_all();
             finish_with(id, Error{ErrorCode::Cancelled, "cancelled"});
             return;
         }
@@ -134,32 +172,28 @@ void LessonService::run(const std::string& id, const LessonRequest& request,
         stored.grounding = grounding.score(segment.spoken_text);
 
         if (voice_usable) {
-            providers::TtsRequest speech;
-            speech.text = segment.spoken_text;
-            speech.language = request.language;
-            if (const auto* v = VoiceLibrary::resolve(request.voice, request.language)) {  // the chosen persona
-                speech.speaker_id = v->speaker_id;
-                speech.engine = std::string(v->engine);
-                speech.voice_id = std::string(v->id);
-                speech.speed = v->default_speed;
-            }
-            auto clip = tts_->synthesize(speech, token);
+            for (std::size_t k = 0; k < window; ++k) start(i + k);
+            auto clip = ahead[i].get();
             if (!clip && clip.error().code == ErrorCode::Cancelled) {
+                wait_all();
                 finish_with(id, clip.error());
                 return;
             } else if (!clip) {
                 // The voice is missing or failed (no engine, cloud voice refused, rate limit...): the written
                 // lesson already cost a model call, so keep it as text and say why there is no sound.
                 voice_usable = false;
+                audio_note = "Voice unavailable: " + clip.error().message;
                 publish(id, "audio.skipped", nlohmann::json{{"reason", clip.error().message}}.dump());
             } else {
                 auto wav = audio::encode_wav_pcm16(*clip);
                 if (!wav) {
+                    wait_all();
                     finish_with(id, wav.error());
                     return;
                 }
                 auto put = audio_store_->put(*wav, ".wav");
                 if (!put) {
+                    wait_all();
                     finish_with(id, put.error());
                     return;
                 }
@@ -173,7 +207,15 @@ void LessonService::run(const std::string& id, const LessonRequest& request,
         }
         publish(id, "segment.ready", segment_event_data(stored));
     }
-    if (repository_->finish(id, storage::LessonStatus::Completed, std::nullopt)) {
+    wait_all();
+    std::fprintf(stderr, "[lesson %s] voice rendering took %lld ms (%zu parts, %zu at a time)\n", id.c_str(),
+                 static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                            std::chrono::steady_clock::now() - started).count()),
+                 lesson.segments.size(), window);
+    // A completed lesson can carry a note (reusing the error columns): why it has no sound.
+    const std::optional<Error> note = audio_note.empty() ? std::nullopt
+                                                          : std::optional<Error>(Error{ErrorCode::ProviderUnavailable, audio_note});
+    if (repository_->finish(id, storage::LessonStatus::Completed, note)) {
         publish(id, "lesson.completed",
                 completed_event_data(lesson.title, static_cast<int>(lesson.segments.size())), true);
     }

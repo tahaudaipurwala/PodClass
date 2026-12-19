@@ -343,6 +343,21 @@ TEST(GeminiLlm, FallsBackToAnotherModelWhenTheFirstStaysBusy) {
     EXPECT_NE(http->seen[3].url.find("backup-model"), std::string::npos);
 }
 
+TEST(GeminiLlm, AsksForLowThinkingAndDropsItWhenRejected) {
+    auto http = std::make_shared<FakeHttp>();
+    http->statuses = {400, 200};
+    http->bodies = {R"({"error":{"message":"Unknown name thinkingLevel"}})", kOk};
+    podclass::providers::gemini::GeminiProvider p(llm_config(), http);
+    podclass::providers::LlmRequest r;
+    r.user_content = "x";
+    ASSERT_TRUE(p.complete(r, std::stop_token{}).has_value());
+    ASSERT_EQ(http->seen.size(), 2U);
+    EXPECT_NE(http->seen[0].body.find("thinkingLevel"), std::string::npos);
+    EXPECT_EQ(http->seen[1].body.find("thinking"), std::string::npos);
+    ASSERT_TRUE(p.complete(r, std::stop_token{}).has_value());  // remembered: not asked again
+    EXPECT_EQ(http->seen[2].body.find("thinking"), std::string::npos);
+}
+
 TEST(GeminiLlm, ABadKeyIsNotRetried) {
     auto http = std::make_shared<FakeHttp>();
     http->statuses = {403};

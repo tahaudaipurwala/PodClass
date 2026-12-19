@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <atomic>
 #include <chrono>
 #include <string>
 #include <string_view>
@@ -22,7 +23,10 @@ struct GeminiConfig {
     std::string model = "gemini-3.5-flash";
     std::string base_url = "https://generativelanguage.googleapis.com/v1beta";
     // A full lesson (structured JSON from a thinking model) can take more than a minute.
-    std::chrono::milliseconds timeout{120'000};
+    std::chrono::milliseconds timeout{75'000};
+    // Ask for little "thinking": a lesson is writing, not a puzzle, and Gemini 3 models think a long time by default.
+    // If a model rejects the setting it is dropped automatically (and remembered).
+    bool low_thinking = true;
     // Tried in order when the main model is overloaded (HTTP 503/429/5xx) or too slow. A model that does
     // not exist for this key (404) is skipped, so a wrong name here costs nothing.
     std::vector<std::string> fallback_models;
@@ -51,6 +55,7 @@ public:
 
 private:
     GeminiConfig config_;
+    std::atomic<bool> thinking_rejected_{false};
     std::shared_ptr<IHttpClient> http_;  // shared: one HTTPS client serves all providers
 };
 

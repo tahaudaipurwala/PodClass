@@ -218,6 +218,7 @@ TEST(LessonService, VoiceFailureKeepsTheLessonAsText) {
     EXPECT_EQ(done.status, storage::LessonStatus::Completed);  // the written lesson is not thrown away
     ASSERT_FALSE(done.segments.empty());
     for (const auto& seg : done.segments) EXPECT_TRUE(seg.audio_hash.empty());
+    EXPECT_NE(done.error_message.find("Voice unavailable"), std::string::npos);  // the reason is kept for the learner
 }
 
 TEST(LessonService, CancelWhileGeneratingEndsCancelled) {

@@ -52,6 +52,7 @@ public:
     [[nodiscard]] std::string_view name() const noexcept override { return "gemini-tts (cloud)"; }
     [[nodiscard]] bool can_speak(std::string_view language) const noexcept override;
     [[nodiscard]] bool is_fallback() const noexcept override { return true; }
+    [[nodiscard]] int parallelism() const noexcept override { return 4; }
     [[nodiscard]] bool has_engine(std::string_view engine) const noexcept override { return engine == kGeminiTtsEngine; }
     Result<audio::AudioClip> synthesize(const TtsRequest& request, std::stop_token token) override;
 

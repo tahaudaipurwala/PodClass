@@ -34,6 +34,8 @@ export interface Lesson {
   /** Voice persona id; "" for a lesson from a server that predates voices. */
   voice: string;
   error: LessonError | null;
+  /** Why a finished lesson has no sound (for example the voice service refused); null when it is voiced. */
+  audio_note?: string | null;
   created_at: number;
   updated_at: number;
   segments: Segment[];

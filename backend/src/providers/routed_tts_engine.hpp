@@ -2,6 +2,8 @@
 // and the optional cloud one. A request goes to the first engine that serves the voice's model.
 #pragma once
 
+#include <algorithm>
+
 #include <memory>
 #include <vector>
 
@@ -26,6 +28,11 @@ public:
             if (e->has_engine(engine) || e->is_fallback()) return true;  // a fallback voices what a missing pack cannot
         }
         return false;
+    }
+    [[nodiscard]] int parallelism() const noexcept override {
+        int most = 1;
+        for (const auto& e : engines_) most = std::max(most, e->parallelism());
+        return most;
     }
     Result<audio::AudioClip> synthesize(const TtsRequest& request, std::stop_token token) override {
         for (const auto& e : engines_) {

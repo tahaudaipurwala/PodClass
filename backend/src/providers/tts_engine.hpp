@@ -47,6 +47,10 @@ public:
         return true;
     }
 
+    // How many requests may run at once. Local engines are serialised inside, so 1; a cloud engine answers
+    // several at a time, which turns a minutes-long lesson render into seconds.
+    [[nodiscard]] virtual int parallelism() const noexcept { return 1; }
+
     // Renders one piece of text to audio. Must return ErrorCode::Cancelled
     // promptly once `token` is stopped (the interrupt feature depends on it).
     virtual Result<audio::AudioClip> synthesize(const TtsRequest& request,

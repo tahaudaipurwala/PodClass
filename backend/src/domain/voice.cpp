@@ -1,6 +1,11 @@
 #include "domain/voice.hpp"
 
 #include <array>
+#include <deque>
+#include <string>
+#include <vector>
+
+#include "domain/languages.hpp"
 
 namespace podclass {
 namespace {
@@ -168,10 +173,61 @@ constexpr auto kVoices = std::to_array<Voice>({
 
 }  // namespace
 
-std::span<const Voice> VoiceLibrary::all() noexcept { return kVoices; }
+namespace {
+
+// Every catalogue language also gets Google's eight best-known prebuilt voices (the same Gemini key speaks them
+// all), so a learner can pick a bright, calm, firm or upbeat voice in German as easily as in Japanese. They are
+// generated once from the hand-written table above (the sample sentence of each language is reused) and appended
+// AFTER it, so a language's default voice never changes.
+struct CloudStyle {
+    const char* name;
+    const char* id;
+    int speaker;
+    const char* style;
+};
+constexpr std::array<CloudStyle, 8> kCloudStyles = {{
+    {"Kore", "kore", 3, "Firm"},       {"Puck", "puck", 1, "Upbeat"},     {"Aoede", "aoede", 7, "Breezy"},
+    {"Charon", "charon", 2, "Informative"}, {"Leda", "leda", 5, "Youthful"}, {"Fenrir", "fenrir", 4, "Excitable"},
+    {"Zephyr", "zephyr", 0, "Bright"}, {"Orus", "orus", 6, "Firm"},
+}};
+
+const std::vector<Voice>& merged_voices() {
+    static const struct Built {
+        std::deque<std::string> owned;  // stable storage for the generated ids and descriptions
+        std::vector<Voice> voices;
+        Built() {
+            voices.assign(kVoices.begin(), kVoices.end());
+            for (const auto& lang : Languages::all()) {
+                if (lang.code == "hinglish" || lang.code == "ar-eg") continue;  // spoken by hi / ar voices
+                const Voice* base = nullptr;
+                for (const auto& v : kVoices) {
+                    if (v.language == lang.code) { base = &v; break; }
+                }
+                if (base == nullptr) continue;
+                for (const auto& st : kCloudStyles) {
+                    const std::string id = std::string(lang.code) + "-" + st.id;
+                    bool exists = false;
+                    for (const auto& v : kVoices) exists = exists || v.id == id;
+                    if (exists) continue;
+                    owned.push_back(id);
+                    const std::string_view id_view = owned.back();
+                    owned.push_back(std::string(st.style) + " cloud voice in " + std::string(lang.english_name) + " (Google Gemini)");
+                    const std::string_view desc = owned.back();
+                    voices.push_back({id_view, st.name, lang.code, desc, "gemini-tts", st.speaker, st.name, 1.0F,
+                                      "gemini-tts-cloud", base->sample_text});
+                }
+            }
+        }
+    } built;
+    return built.voices;
+}
+
+}  // namespace
+
+std::span<const Voice> VoiceLibrary::all() noexcept { return merged_voices(); }
 
 const Voice* VoiceLibrary::find(std::string_view id) noexcept {
-    for (const auto& v : kVoices) {
+    for (const auto& v : merged_voices()) {
         if (v.id == id) return &v;
     }
     return nullptr;
@@ -185,7 +241,7 @@ std::string_view VoiceLibrary::speech_language(std::string_view lesson_language)
 
 const Voice* VoiceLibrary::default_for(std::string_view lesson_language) noexcept {
     const auto language = speech_language(lesson_language);
-    for (const auto& v : kVoices) {
+    for (const auto& v : merged_voices()) {
         if (v.language == language) return &v;
     }
     return nullptr;

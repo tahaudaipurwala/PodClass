@@ -23,7 +23,7 @@ void register_voice_routes(Router& router, std::function<bool(const std::string&
                                  if (v.language != speech_code) continue;
                                  const bool ready = voice_ready(v);
                                  speech = speech || ready;
-                                 voices.push_back({{"id", v.id}, {"name", v.name}, {"available", ready}});
+                                 voices.push_back({{"id", v.id}, {"name", v.name}, {"description", v.description}, {"available", ready}});
                              }
                              languages.push_back({{"code", l.code},
                                                   {"name", l.english_name},

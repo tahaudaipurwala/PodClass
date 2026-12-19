@@ -217,6 +217,9 @@ These voices are **not shipped**: text is sent to Google's Gemini API using the 
 
 | Voice | Speaker label | Licence key |
 |---|---|---|
+Every catalogue language also gets the same eight Google voices, generated as `<language>-<voice>` (for example `de-aoede`): `Kore`, `Puck`, `Aoede`, `Charon`, `Leda`, `Fenrir`, `Zephyr`, `Orus`, all under the licence key `gemini-tts-cloud`.
+
+
 | `ja-kore` | `Kore` | `gemini-tts-cloud` |
 | `ja-puck` | `Puck` | `gemini-tts-cloud` |
 | `zh-kore` | `Kore` | `gemini-tts-cloud` |

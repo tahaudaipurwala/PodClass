@@ -26,7 +26,11 @@ json lesson_to_json(const storage::LessonRecord& r) {
     if (r.status == storage::LessonStatus::Failed) {
         error = {{"code", r.error_code}, {"message", r.error_message}};
     }
+    // A completed lesson keeps its reason for having no sound in the same columns (see LessonService::run).
+    json audio_note = nullptr;
+    if (r.status == storage::LessonStatus::Completed && !r.error_message.empty()) audio_note = r.error_message;
     return {{"id", r.id},
+            {"audio_note", audio_note},
             {"status", std::string(storage::to_string(r.status))},
             {"title", r.title},
             {"language", r.language},

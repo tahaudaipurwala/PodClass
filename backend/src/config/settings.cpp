@@ -168,6 +168,7 @@ bool is_valid_origin(std::string_view origin) noexcept {
 Settings load_settings(const EnvLookup& env) {
     Settings s;
     s.gemini_api_key = non_empty(env, "GEMINI_API_KEY").value_or("");
+    s.gemini_low_thinking = non_empty(env, "PODCLASS_GEMINI_THINKING").value_or("low") != "off";
     s.gemini_base_url = non_empty(env, "PODCLASS_GEMINI_BASE_URL").value_or("https://generativelanguage.googleapis.com/v1beta");
     {   // a pasted key often carries a BOM, quotes, spaces or a line break: none of them belong to the key
         std::string k;

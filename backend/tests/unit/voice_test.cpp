@@ -89,7 +89,11 @@ TEST(VoiceLibrary, EveryVoiceHasALicenceRowInTheInventory) {
     const auto inventory = read_file(std::string(PODCLASS_REPO_DIR) + "/LICENCE_INVENTORY.md");
     ASSERT_FALSE(inventory.empty()) << "LICENCE_INVENTORY.md not found next to the backend";
     for (const auto& v : VoiceLibrary::all()) {
-        EXPECT_TRUE(contains(inventory, "`" + std::string(v.id) + "`")) << v.id << " has no row";
+        // Cloud voices are generated for every language (<language>-<voice>); the inventory lists the eight
+        // voice names once, with the licence key, instead of one row per language.
+        if (v.engine != "gemini-tts") {
+            EXPECT_TRUE(contains(inventory, "`" + std::string(v.id) + "`")) << v.id << " has no row";
+        }
         EXPECT_TRUE(contains(inventory, "`" + std::string(v.speaker_name) + "`")) << v.speaker_name;
         EXPECT_TRUE(contains(inventory, "`" + std::string(v.licence_id) + "`")) << v.licence_id;
     }

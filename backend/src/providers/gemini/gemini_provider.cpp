@@ -176,7 +176,7 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
     // through URL logging.
     http_request.headers = {{"Content-Type", "application/json"},
                             {"x-goog-api-key", config_.api_key}};
-    http_request.body = build_request_body(request).dump();
+    const json base_body = build_request_body(request);
     http_request.timeout = config_.timeout;
 
     std::vector<std::string> models{config_.model};
@@ -190,7 +190,21 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
     for (std::size_t mi = 0; mi < models.size(); ++mi) {
         const auto& model = models[mi];
         http_request.url = config_.base_url + "/models/" + model + ":generateContent";
-        for (std::size_t attempt = 0;; ++attempt) {
+        const auto body_for = [&](bool with_thinking) {
+            json b = base_body;
+            if (with_thinking) {
+                if (model.rfind("gemini-2.5", 0) == 0) {
+                    b["generationConfig"]["thinkingConfig"] = {{"thinkingBudget", 0}};
+                } else {
+                    b["generationConfig"]["thinkingConfig"] = {{"thinkingLevel", "low"}};
+                }
+            }
+            return b.dump();
+        };
+        bool with_thinking = config_.low_thinking && !thinking_rejected_.load();
+        std::size_t attempt = 0;
+        for (;;) {
+            http_request.body = body_for(with_thinking);
             auto response = http_->send(http_request, token);
             if (token.stop_requested()) {
                 return Error{ErrorCode::Cancelled, "cancelled while Gemini was answering"};
@@ -200,6 +214,12 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
                 break;  // slow or unreachable: do not wait again on the same model, try the next one
             }
             const int status = response->status;
+            if (status == 400 && with_thinking && response->body.find("hink") != std::string::npos) {
+                thinking_rejected_.store(true);  // this API version does not take the setting: stop sending it
+                with_thinking = false;
+                http_request.body = body_for(false);
+                continue;
+            }
             auto parsed = parse_response(status, response->body, model);
             if (parsed) {
                 return parsed;
@@ -211,6 +231,7 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
             const bool overloaded = status == 429 || status == 500 || status == 502 || status == 503;
             if (overloaded && attempt < config_.retry_waits.size()) {
                 std::this_thread::sleep_for(config_.retry_waits[attempt]);
+                ++attempt;
                 continue;
             }
             if (overloaded || status == 504 || status == 404) {

@@ -8,6 +8,7 @@ export interface LessonView {
   language: string;
   level: string;
   error: LessonError | null;
+  audio_note?: string | null;
   /** Ordered by index, one per index (replays and reconnects never duplicate). */
   segments: Segment[];
 }
@@ -55,8 +56,8 @@ export function mergeSegment(segments: readonly Segment[], segment: Segment): Se
 }
 
 function toView(lesson: Lesson): LessonView {
-  const { id, status, title, language, level, error, segments } = lesson;
-  return { id, status, title, language, level, error, segments: [...segments] };
+  const { id, status, title, language, level, error, segments, audio_note } = lesson;
+  return { id, status, title, language, level, error, audio_note: audio_note ?? null, segments: [...segments] };
 }
 
 /** A finished lesson never goes back to "generating" because of a late or replayed event. */
