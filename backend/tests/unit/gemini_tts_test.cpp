@@ -316,3 +316,15 @@ TEST(GeminiLlm, ABadKeyIsNotRetried) {
     EXPECT_FALSE(p.complete(r, std::stop_token{}).has_value());
     EXPECT_EQ(http->seen.size(), 1U);
 }
+
+TEST(GeminiLlm, AWrongMainModelNameFallsThroughToTheNextModel) {
+    auto http = std::make_shared<FakeHttp>();
+    http->statuses = {404, 200};
+    http->bodies = {R"({"error":{"code":404,"message":"model not found","status":"NOT_FOUND"}})", kOk};
+    podclass::providers::gemini::GeminiProvider p(llm_config(), http);
+    podclass::providers::LlmRequest r;
+    r.user_content = "x";
+    ASSERT_TRUE(p.complete(r, std::stop_token{}).has_value());
+    ASSERT_EQ(http->seen.size(), 2U);
+    EXPECT_NE(http->seen[1].url.find("backup-model"), std::string::npos);
+}

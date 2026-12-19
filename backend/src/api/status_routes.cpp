@@ -13,7 +13,7 @@ void register_status_routes(Router& router, StatusInfo info,
                          auto response = json_response(
                              200, {{"llm", {{"providers", info.llm_providers},
                                             {"gemini_model", info.gemini_model},
-                                            {"gemini_key_set", info.gemini_key_set},
+                                            {"gemini_key_set", info.gemini_key_set}, {"gemini_key_kind", info.gemini_key_kind}, {"gemini_key_length", info.gemini_key_length},
                                             {"groq_key_set", info.groq_key_set},
                                             {"timeout_seconds", info.llm_timeout_seconds}}},
                                    {"speech", {{"on", info.speech_on}, {"hindi", info.hindi_speech}, {"languages", info.spoken_languages}, {"cloud", info.cloud_voice}}},

@@ -159,3 +159,4 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 - Study notes and interview questions for every task (`docs/learning/`).
 - Phase 0 review and sign-off (`docs/PHASE_0_REVIEW.md`).
 - Baseline `.gitignore` blocking secrets, build output, model weights, databases and audio.
+- **T9 (Gemini + checks, 19 Dec):** default model `gemini-3.8-flash` (fallbacks `gemini-3.8-flash-lite`, `gemini-3.5-flash`; a missing model name is skipped), Api-Revision header on the speech call, key cleaned of quotes/BOM/spaces, Settings shows key shape and warns on a wrong length, clearer "key not accepted" message; "Make a podcast from this lesson" button; lesson keeps its text when the voice fails; Settings lists spoken/heard languages. Verification: `docs/VERIFICATION_2026-12-19.md`, `tools/smoke/`.

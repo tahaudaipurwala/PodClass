@@ -176,7 +176,7 @@ export function App() {
           <PodcastPage key={route.id} api={api} podcastId={route.id} onGone={() => (window.location.hash = studioHash)} />
         ) : route.page === "lesson" ? (
           // key: a different lesson id starts from a clean state
-          <LessonPage key={route.id} api={api} store={store} offline={offline} lessonId={route.id} onNew={goNew} />
+          <LessonPage key={route.id} api={api} store={store} offline={offline} lessonId={route.id} onNew={goNew} onOpenPodcast={(id) => (window.location.hash = podcastHash(id))} />
         ) : (
           <InputPage
             api={api}

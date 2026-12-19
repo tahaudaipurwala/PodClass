@@ -12,6 +12,11 @@ Method: the real `podclass_server` (Linux, speech enabled: Kokoro, 17 Piper pack
 
 Bugs found and fixed by this run: lesson failed outright when its voice failed (now kept as text); Settings said "English and Hindi" while 24 languages could be spoken; Gemini 503/overload gave up at once (now retries and falls back); `check-gemini.ps1` mojibake on Windows PowerShell 5.1.
 
+## Second pass (same day)
+- All 32 local voices re-synthesised through the real server and transcribed back by Whisper-small: every one spoke its own language; similarity to the written sentence ranged from 0.44 (ro-sam, varies between runs) to 1.00. Weakest: ro, hi-kabir, fa, fi, de-kim. A transcription test cannot prove a voice sounds natural.
+- The 38 Google cloud voices show "unavailable" with no key, as designed; this machine cannot reach Google, so they are untested against the real service.
+- Lesson -> podcast button added and checked in the browser (26/26 browser checks, 62/62 API checks).
+
 ## Not verified (cannot be from the build machine)
 - Any real Gemini call (lessons, OCR, cloud voices); the `AQ.` key. Your 503 screenshot shows Google did answer, so the key is accepted for lessons.
 - MSVC/Windows build of Phase 12 code, `run-dev.ps1`, `setup-speech.ps1` end to end.

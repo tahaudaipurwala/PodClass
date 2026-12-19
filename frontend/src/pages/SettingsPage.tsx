@@ -11,6 +11,13 @@ function Row({ label, ok, detail }: { label: string; ok: boolean; detail: string
 }
 
 /** What this server can do right now, and a button that proves the language model answers. Keys are never shown. */
+function keyWarning(kind: string, length: number): string {
+  if (kind === "AQ" && length !== 53) return ". Warning: a new AQ. key is 53 characters. Open the key in AI Studio and use Copy key (the list shows a shortened value)";
+  if (kind === "AIza" && length !== 39) return ". Warning: an AIza key is 39 characters; check it was copied completely";
+  if (kind === "other") return ". Warning: Gemini keys start with AQ. or AIza";
+  return "";
+}
+
 function languageDetail(codes: string[], hindi: boolean): string {
   if (codes.length > 0) {
     const names = new Intl.DisplayNames(["en"], { type: "language" });
@@ -63,7 +70,7 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
         <>
           <h2>Language model</h2>
           <ul className="status-list">
-            <Row label="Gemini" ok={status.llm.geminiKeySet} detail={status.llm.geminiKeySet ? `key set, model ${status.llm.geminiModel}` : "no GEMINI_API_KEY in .env"} />
+            <Row label="Gemini" ok={status.llm.geminiKeySet} detail={status.llm.geminiKeySet ? `key set (${status.llm.geminiKeyKind === "AQ" ? "new AQ. format" : status.llm.geminiKeyKind === "AIza" ? "AIza format" : "unusual format"}, ${status.llm.geminiKeyLength} characters), model ${status.llm.geminiModel}` + keyWarning(status.llm.geminiKeyKind, status.llm.geminiKeyLength) : "no GEMINI_API_KEY in .env"} />
             <Row label="Groq fallback" ok={status.llm.groqKeySet} detail={status.llm.groqKeySet ? "key set" : "optional"} />
             <li className="muted">Wait limit per request: {status.llm.timeoutSeconds} seconds (PODCLASS_LLM_TIMEOUT_SECONDS).</li>
           </ul>

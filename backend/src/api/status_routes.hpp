@@ -14,6 +14,8 @@ struct StatusInfo {
     std::vector<std::string> llm_providers;  // names in fallback order, e.g. {"gemini","groq"}
     std::string gemini_model;
     bool gemini_key_set = false;
+    std::string gemini_key_kind;  // "AQ", "AIza" or "other": the shape only, never the key
+    int gemini_key_length = 0;
     bool groq_key_set = false;
     int llm_timeout_seconds = 120;
     bool speech_on = false;

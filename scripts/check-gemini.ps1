@@ -10,7 +10,7 @@ Get-Content $envFile | ForEach-Object {
 }
 $key = $vars["GEMINI_API_KEY"]
 if (-not $key) { Write-Host "GEMINI_API_KEY is empty in backend\.env"; exit 1 }
-$model = if ($vars["PODCLASS_GEMINI_MODEL"]) { $vars["PODCLASS_GEMINI_MODEL"] } else { "gemini-3.5-flash" }
+$model = if ($vars["PODCLASS_GEMINI_MODEL"]) { $vars["PODCLASS_GEMINI_MODEL"] } else { "gemini-3.8-flash" }
 Write-Host ("Key starts with '{0}...' length {1}; model {2}" -f $key.Substring(0,[Math]::Min(3,$key.Length)), $key.Length, $model)
 $h = @{ "x-goog-api-key" = $key }
 $base = "https://generativelanguage.googleapis.com/v1beta"
@@ -21,6 +21,10 @@ try {
   $r = Invoke-RestMethod -Uri "$base/models?pageSize=100" -Headers $h -TimeoutSec 30
   Write-Host ("OK in {0} ms. Flash models you can use:" -f $sw.ElapsedMilliseconds)
   $r.models | Where-Object { $_.name -like "*flash*" -and $_.supportedGenerationMethods -contains "generateContent" } | ForEach-Object { "  " + $_.name.Replace("models/","") }
+  Write-Host "Speech (TTS) models:"
+  $r.models | Where-Object { $_.name -like "*tts*" } | ForEach-Object { "  " + $_.name.Replace("models/","") }
+  $names = $r.models | ForEach-Object { $_.name.Replace("models/","") }
+  foreach ($m in @($model, "gemini-3.8-flash-lite", "gemini-3.5-flash")) { if ($names -notcontains $m) { Write-Host "  note: '$m' is NOT in your list (PodClass skips a missing model)" } }
 } catch { Write-Host ("FAILED after {0} ms: {1}" -f $sw.ElapsedMilliseconds, $_.Exception.Message); if ($_.ErrorDetails) { Write-Host $_.ErrorDetails.Message } }
 
 Write-Host "`n[2] Tiny generateContent with $model"

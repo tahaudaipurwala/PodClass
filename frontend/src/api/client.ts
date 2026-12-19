@@ -580,6 +580,8 @@ function parseServerStatus(raw: unknown): ServerStatus {
       providers: Array.isArray(llm["providers"]) ? llm["providers"].filter((p): p is string => typeof p === "string") : [],
       geminiModel: typeof llm["gemini_model"] === "string" ? llm["gemini_model"] : "",
       geminiKeySet: llm["gemini_key_set"] === true,
+      geminiKeyKind: typeof llm["gemini_key_kind"] === "string" ? llm["gemini_key_kind"] : "",
+      geminiKeyLength: typeof llm["gemini_key_length"] === "number" ? llm["gemini_key_length"] : 0,
       groqKeySet: llm["groq_key_set"] === true,
       timeoutSeconds: typeof llm["timeout_seconds"] === "number" ? llm["timeout_seconds"] : 0,
     },

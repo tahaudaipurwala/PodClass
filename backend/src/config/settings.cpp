@@ -168,12 +168,19 @@ bool is_valid_origin(std::string_view origin) noexcept {
 Settings load_settings(const EnvLookup& env) {
     Settings s;
     s.gemini_api_key = non_empty(env, "GEMINI_API_KEY").value_or("");
+    {   // a pasted key often carries a BOM, quotes, spaces or a line break: none of them belong to the key
+        std::string k;
+        for (const char c : s.gemini_api_key) {
+            if (static_cast<unsigned char>(c) > 32 && static_cast<unsigned char>(c) < 127 && c != '"' && c != '\'') k.push_back(c);
+        }
+        s.gemini_api_key = std::move(k);
+    }
     s.gemini_tts_model = non_empty(env, "PODCLASS_GEMINI_TTS_MODEL").value_or("gemini-3.8-flash-tts");
     s.cloud_voice = non_empty(env, "PODCLASS_CLOUD_VOICE").value_or("on") != "off";
     s.gemini_model =
         non_empty(env, "PODCLASS_GEMINI_MODEL").value_or(std::string(kDefaultGeminiModel));
     {
-        const std::string list = non_empty(env, "PODCLASS_GEMINI_FALLBACK_MODELS").value_or("gemini-3.5-flash-lite,gemini-2.5-flash");
+        const std::string list = non_empty(env, "PODCLASS_GEMINI_FALLBACK_MODELS").value_or("gemini-3.8-flash-lite,gemini-3.5-flash");
         std::string cur;
         for (const char c : list + ",") {
             if (c == ',') {

@@ -171,6 +171,8 @@ int main(int argc, char** argv) {
     {
         status.gemini_model = settings.gemini_model;
         status.gemini_key_set = !settings.gemini_api_key.empty();
+        status.gemini_key_length = static_cast<int>(settings.gemini_api_key.size());
+        status.gemini_key_kind = settings.gemini_api_key.starts_with("AQ.") ? "AQ" : settings.gemini_api_key.starts_with("AIza") ? "AIza" : "other";
         status.groq_key_set = !settings.groq_api_key.empty();
         status.llm_timeout_seconds = settings.llm_timeout_seconds;
         if (status.gemini_key_set) status.llm_providers.push_back("gemini");

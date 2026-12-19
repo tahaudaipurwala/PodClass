@@ -48,6 +48,11 @@ const S = process.env.S;
   await p.getByRole('button', { name: /Write|Create|Make/i }).first().click();
   ok('podcast script appears', await p.getByText(/Welcome everyone/).first().waitFor({ timeout: 90000 }).then(()=>true).catch(()=>false), await p.locator('main').innerText());
   await p.screenshot({ path: S + '/shots/podcast.png', fullPage: true });
+  // lesson -> podcast via the lesson page button
+  await p.goto(p.url().split('#')[0] + '#/library'); await p.waitForTimeout(1200);
+  await p.getByRole('link', { name: /Ohm/i }).first().click().catch(()=>{});
+  await p.getByRole('button', { name: 'Make a podcast from this lesson' }).click().catch(()=>{});
+  ok('lesson turned into a podcast', await p.getByText(/Welcome everyone/).first().waitFor({ timeout: 90000 }).then(()=>true).catch(()=>false), (await p.locator('main').innerText()).slice(0,300));
   // long session via UI
   await p.goto('http://127.0.0.1:5198/#/session'); await p.getByLabel(/notes/i).first().fill("Explain Ohm's law and circuits in detail, please.");
   await p.getByRole('button', { name: /Plan|Start|Create|Make/i }).first().click();

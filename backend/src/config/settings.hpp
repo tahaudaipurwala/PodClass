@@ -68,7 +68,7 @@ struct Settings {
     [[nodiscard]] std::string describe() const;
 };
 
-inline constexpr std::string_view kDefaultGeminiModel = "gemini-3.5-flash";
+inline constexpr std::string_view kDefaultGeminiModel = "gemini-3.8-flash";
 inline constexpr std::string_view kDefaultGroqModel = "openai/gpt-oss-120b";
 
 [[nodiscard]] Settings load_settings(const EnvLookup& env);

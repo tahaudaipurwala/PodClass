@@ -23,8 +23,9 @@ function setup(responses: Record<string, () => Response>) {
   });
   const api = createApiClient({ fetchImpl: fetchImpl as unknown as typeof fetch });
   const onNew = vi.fn();
-  const view = render(<LessonPage api={api} lessonId={ID} onNew={onNew} createEventSource={factory} createAudio={audioFactory} store={store} />);
-  return { fetchImpl, onNew, unmount: view.unmount };
+  const onOpenPodcast = vi.fn();
+  const view = render(<LessonPage api={api} lessonId={ID} onNew={onNew} onOpenPodcast={onOpenPodcast} createEventSource={factory} createAudio={audioFactory} store={store} />);
+  return { fetchImpl, onNew, onOpenPodcast, unmount: view.unmount };
 }
 
 beforeEach(() => {
@@ -69,6 +70,19 @@ describe("LessonPage", () => {
     expect(await screen.findByText("Lesson ready")).toBeInTheDocument();
     expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(FakeEventSource.instances).toHaveLength(0);
+  });
+
+  it("turns a finished lesson into a podcast with its own text and language", async () => {
+    const { fetchImpl, onOpenPodcast } = setup({
+      [`GET /api/v1/lessons/${ID}`]: () => jsonResponse(200, lesson({ status: "completed", title: "Ohm", segments: [segment(0), segment(1)] })),
+      "POST /api/v1/podcasts": () => jsonResponse(202, { id: "pod_0123456789abcdef" }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Make a podcast from this lesson" }));
+    await waitFor(() => expect(onOpenPodcast).toHaveBeenCalledWith("pod_0123456789abcdef"));
+    const post = fetchImpl.mock.calls.find((c) => String(c[0]) === "/api/v1/podcasts");
+    const body = JSON.parse(String((post![1] as RequestInit).body)) as { notes: string; language: string };
+    expect(body.notes).toContain("Ohm");
+    expect(body.language).toBe("en");
   });
 
   it("says when a part has no audio", async () => {

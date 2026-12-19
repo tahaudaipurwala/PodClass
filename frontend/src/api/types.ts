@@ -359,7 +359,7 @@ export interface LibraryQuery {
 
 /** What this server can do right now (GET /api/v1/status). Never contains a key. */
 export interface ServerStatus {
-  llm: { providers: string[]; geminiModel: string; geminiKeySet: boolean; groqKeySet: boolean; timeoutSeconds: number };
+  llm: { providers: string[]; geminiModel: string; geminiKeySet: boolean; geminiKeyKind: string; geminiKeyLength: number; groqKeySet: boolean; timeoutSeconds: number };
   speech: { on: boolean; hindi: boolean; languages: string[]; cloud: boolean };
   listening: { on: boolean; hindi: boolean; languages: string[] };
   photoReading: boolean;

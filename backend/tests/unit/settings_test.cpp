@@ -106,3 +106,18 @@ TEST(LoadSettings, CorsOriginsAreOffByDefaultAndParsedStrictly) {
     EXPECT_FALSE(podclass::config::is_valid_origin("file://localhost"));
     EXPECT_EQ(bad.cors_invalid.size(), 7U);
 }
+
+TEST(Settings, AGeminiKeyLosesQuotesSpacesAndLineBreaksButNothingElse) {
+    const auto s = load_settings(fake_env({{"GEMINI_API_KEY", "  \"AQ.Ab-cd_ef.123\"\r\n"}}));
+    EXPECT_EQ(s.gemini_api_key, "AQ.Ab-cd_ef.123");
+}
+
+TEST(Settings, GeminiFallbackModelsComeFromTheListAndCanBeSwitchedOff) {
+    auto s = load_settings(fake_env({}));
+    EXPECT_EQ(s.gemini_model, "gemini-3.8-flash");
+    ASSERT_EQ(s.gemini_fallback_models.size(), 2U);
+    s = load_settings(fake_env({{"PODCLASS_GEMINI_FALLBACK_MODELS", "a, b ,c"}}));
+    EXPECT_EQ(s.gemini_fallback_models, (std::vector<std::string>{"a", "b", "c"}));
+    s = load_settings(fake_env({{"PODCLASS_GEMINI_FALLBACK_MODELS", "none"}}));
+    EXPECT_TRUE(s.gemini_fallback_models.empty());
+}

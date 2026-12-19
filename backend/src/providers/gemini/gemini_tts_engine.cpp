@@ -224,7 +224,7 @@ Result<audio::AudioClip> GeminiTtsEngine::one_piece(std::string_view text, std::
         const bool legacy = use_generate_content_.load();
         HttpRequest request;
         request.method = "POST";
-        request.headers = {{"Content-Type", "application/json"}, {"x-goog-api-key", config_.api_key}};
+        request.headers = {{"Content-Type", "application/json"}, {"x-goog-api-key", config_.api_key}, {"Api-Revision", "2026-05-20"}};
         if (legacy) {
             request.url = config_.base_url + "/models/" + config_.fallback_model + ":generateContent";
             request.body = build_generate_content_body(text, voice).dump();
@@ -258,7 +258,7 @@ Result<audio::AudioClip> GeminiTtsEngine::one_piece(std::string_view text, std::
             case 401:
             case 403:
                 return Error{ErrorCode::ProviderUnavailable,
-                             "the cloud voice rejected the Gemini key (HTTP " + std::to_string(status) + ")" + suffix};
+                             "the cloud voice rejected the Gemini key (HTTP " + std::to_string(status) + "); run scripts/check-gemini.ps1" + suffix};
             case 404:
                 return Error{ErrorCode::ProviderUnavailable,
                              "cloud voice model not found; check PODCLASS_GEMINI_TTS_MODEL" + suffix};

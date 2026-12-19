@@ -87,6 +87,8 @@ export interface LessonPageProps {
   api: ApiClient;
   lessonId: string;
   onNew: () => void;
+  /** Opens a podcast made from this lesson. Optional so older callers and tests keep working. */
+  onOpenPodcast?: (podcastId: string) => void;
   createEventSource?: EventSourceFactory;
   createAudio?: AudioFactory;
   /** Tests give a scripted microphone. */
@@ -97,7 +99,7 @@ export interface LessonPageProps {
   offline?: OfflineLibrary | undefined;
 }
 
-export function LessonPage({ api, lessonId, onNew, createEventSource, createAudio, recorder, store, offline }: LessonPageProps) {
+export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSource, createAudio, recorder, store, offline }: LessonPageProps) {
   const savedCopy = useMemo(() => (offline ? (id: string) => offline.get(id) : undefined), [offline]);
   const { lesson, connection, loadError, notFound, fromDevice } = useLesson(api, lessonId, createEventSource, savedCopy);
   const segments = lesson?.segments ?? NO_SEGMENTS;
@@ -150,6 +152,7 @@ export function LessonPage({ api, lessonId, onNew, createEventSource, createAudi
     if (last !== null) void tutorApi.finished(last);
   }, [player.status, lessonDone, snapshot, segments, tutorApi]);
 
+  const [podcastBusy, setPodcastBusy] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [stopError, setStopError] = useState<string | null>(null);
 
@@ -162,6 +165,20 @@ export function LessonPage({ api, lessonId, onNew, createEventSource, createAudi
       // 409 means it just finished: the stream will say so. Anything else is worth showing.
       if (!(e instanceof ApiError && e.status === 409)) setStopError("Could not stop the lesson. Please try again.");
       setStopping(false);
+    }
+  }
+
+  async function makePodcast() {
+    if (lesson === null || onOpenPodcast === undefined) return;
+    setPodcastBusy(true);
+    setStopError(null);
+    try {
+      const text = [lesson.title, ...lesson.segments.map((s) => s.display_text)].join("\n\n").slice(0, 12000);
+      const made = await api.createPodcast({ notes: text, language: lesson.language, hosts: 2, minutes: 5 });
+      onOpenPodcast(made.id);
+    } catch (e) {
+      setStopError(e instanceof ApiError ? e.message : "Could not start the podcast. Please try again.");
+      setPodcastBusy(false);
     }
   }
 
@@ -214,6 +231,11 @@ export function LessonPage({ api, lessonId, onNew, createEventSource, createAudi
           {!generating && (
             <button className="primary" onClick={onNew}>
               Make another lesson
+            </button>
+          )}
+          {lesson.status === "completed" && onOpenPodcast !== undefined && lesson.language !== "hinglish" && (
+            <button onClick={() => void makePodcast()} disabled={podcastBusy}>
+              {podcastBusy ? "Starting the podcast…" : "Make a podcast from this lesson"}
             </button>
           )}
         </div>

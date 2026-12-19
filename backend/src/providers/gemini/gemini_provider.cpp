@@ -43,7 +43,9 @@ Error http_status_error(int status, const std::string& detail) {
         case 401:
         case 403:
             return {ErrorCode::ProviderUnavailable,
-                    prefix + ": API key missing, invalid or not permitted; check GEMINI_API_KEY" +
+                    prefix + ": Google did not accept the key. Create a new key in Google AI Studio (a new project helps), open the key's "
+                                 "detail view and use \"Copy key\" (the list shows only a shortened value; a new AQ. key is 53 characters), "
+                                 "put it in backend/.env as GEMINI_API_KEY=... and restart" +
                         suffix};
         case 404:
             return {ErrorCode::ProviderUnavailable,
@@ -211,7 +213,7 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
                 std::this_thread::sleep_for(config_.retry_waits[attempt]);
                 continue;
             }
-            if (overloaded || status == 504 || (status == 404 && mi > 0)) {
+            if (overloaded || status == 504 || status == 404) {
                 break;  // next model
             }
             return last;  // 400/401/403/404 on the main model, or an unusable answer: another model won't help

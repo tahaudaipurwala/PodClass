@@ -5,7 +5,7 @@ import { SettingsPage } from "./SettingsPage";
 import type { ServerStatus } from "../api/types";
 
 const status: ServerStatus = {
-  llm: { providers: ["gemini"], geminiModel: "m1", geminiKeySet: true, groqKeySet: false, timeoutSeconds: 120 },
+  llm: { providers: ["gemini"], geminiModel: "m1", geminiKeySet: true, geminiKeyKind: "AQ", geminiKeyLength: 53, groqKeySet: false, timeoutSeconds: 120 },
   speech: { on: false, hindi: false, languages: [], cloud: false },
   listening: { on: true, hindi: false, languages: [] },
   photoReading: true,
@@ -14,7 +14,7 @@ const status: ServerStatus = {
 describe("SettingsPage", () => {
   it("shows what is on and off without any key", async () => {
     render(<SettingsPage api={{ getStatus: async () => status, testLlm: async () => ({ ok: true, ms: 5, model: "m1", error: null }) }} />);
-    expect(await screen.findByText(/key set, model m1/)).toBeInTheDocument();
+    expect(await screen.findByText(/key set \(new AQ. format, 53 characters\), model m1/)).toBeInTheDocument();
     expect(screen.getByText(/run scripts\/setup-speech.ps1/)).toBeInTheDocument();
   });
 
