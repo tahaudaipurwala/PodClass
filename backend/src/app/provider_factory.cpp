@@ -1,10 +1,13 @@
 #include "app/provider_factory.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <iostream>
 #include <vector>
 
 #include "providers/fallback_llm_provider.hpp"
 #include "providers/gemini/gemini_provider.hpp"
+#include "providers/gemini/gemini_stt_engine.hpp"
 #include "providers/gemini/gemini_tts_engine.hpp"
 #include "providers/routed_tts_engine.hpp"
 #include "providers/openai_compat/openai_compat_provider.hpp"
@@ -127,18 +130,40 @@ Result<std::unique_ptr<providers::ITTSEngine>> make_tts(const config::Settings& 
     return std::unique_ptr<providers::ITTSEngine>(new providers::RoutedTtsEngine(std::move(engines)));
 }
 
-Result<std::unique_ptr<providers::ISTTEngine>> make_stt(const config::Settings& settings) {
+Result<std::unique_ptr<providers::ISTTEngine>> make_stt(const config::Settings& settings,
+                                                        std::shared_ptr<providers::IHttpClient> http) {
+    std::vector<std::shared_ptr<providers::ISTTEngine>> engines;
+    std::string local_problem;
+    if (!settings.stt_model_dir.empty()) {
 #ifdef PODCLASS_WITH_SHERPA
-    if (settings.stt_model_dir.empty()) {
-        return Error{ErrorCode::InvalidArgument, "PODCLASS_STT_MODEL_DIR is not set"};
-    }
-    providers::SherpaSttConfig config;
-    config.model_dir = settings.stt_model_dir;
-    return providers::make_sherpa_stt_engine(config);
+        providers::SherpaSttConfig config;
+        config.model_dir = settings.stt_model_dir;
+        auto local = providers::make_sherpa_stt_engine(config);
+        if (local) {
+            engines.push_back(std::shared_ptr<providers::ISTTEngine>(std::move(local).value()));
+        } else {
+            local_problem = local.error().message;
+        }
 #else
-    (void)settings;
-    return Error{ErrorCode::InvalidArgument, "this build has no speech engine (rebuild with -DPODCLASS_WITH_SHERPA=ON)"};
+        local_problem = "this build has no local speech engine (rebuild with -DPODCLASS_WITH_SHERPA=ON)";
 #endif
+    }
+    const bool cloud = settings.cloud_voice && !settings.gemini_api_key.empty() && http != nullptr;
+    if (cloud) {
+        providers::gemini::GeminiSttConfig c;
+        c.api_key = settings.gemini_api_key;
+        c.models = {settings.gemini_model};
+        for (const auto& m : settings.gemini_fallback_models) c.models.push_back(m);
+        c.base_url = settings.gemini_base_url;
+        c.timeout = std::chrono::seconds(std::min(settings.llm_timeout_seconds, 90));
+        engines.push_back(std::make_shared<providers::gemini::GeminiSttEngine>(std::move(c), std::move(http)));
+    }
+    if (engines.empty()) {
+        return Error{ErrorCode::InvalidArgument, local_problem.empty() ? "no speech-to-text is set up: set PODCLASS_STT_MODEL_DIR or GEMINI_API_KEY"
+                                                                       : local_problem};
+    }
+    if (!local_problem.empty()) std::cerr << "warning: local speech-to-text is off (" << local_problem << "); using Google instead.\n";
+    return std::unique_ptr<providers::ISTTEngine>(new providers::gemini::RoutedSttEngine(std::move(engines)));
 }
 
 }  // namespace podclass::app

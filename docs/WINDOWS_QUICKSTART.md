@@ -61,3 +61,8 @@ In `backend\.env`: `PODCLASS_AUTH=required` and `PODCLASS_INVITE_CODE=a-long-phr
 ## Where things are
 - Agent: `#/agent`. Review cards: `#/review`. Settings and status: `#/settings`.
 - Backend log: the backend window. Data: `backend\data\` (database and audio).
+
+
+## Voices and listening without the local speech build
+
+If you only put `GEMINI_API_KEY` in `backend\.env`, PodClass still speaks and listens in all 44 languages through Google (the text of each lesson, or your recording, is sent to Google and counts against your free quota). Local voices, when installed (`.\scripts\setup-speech.ps1` + the speech build), are used first. Set `PODCLASS_CLOUD_VOICE=off` to keep everything on your machine.

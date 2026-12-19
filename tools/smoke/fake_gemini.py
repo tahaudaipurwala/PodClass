@@ -12,6 +12,8 @@ class H(http.server.BaseHTTPRequestHandler):
             v=req['generation_config']['speech_config'][0]['voice']; VOICES[v]=VOICES.get(v,0)+1
             open(sys.argv[1],'a').write("tts "+v+" "+req['input'][0]['content'][0]['text'][:30].replace("\n"," ")+"\n")
             return self.out(200,{"steps":[{"type":"model_output","content":[{"type":"audio","mime_type":"audio/wav","data":base64.b64encode(wav(1.0+len(req['input'][0]['content'][0]['text'])/200)).decode()}]}]})
+        if any('inline_data' in p for c in req.get('contents',[]) for p in c.get('parts',[])):
+            open(sys.argv[1],'a').write('stt\n'); return self.out(200,{'candidates':[{'content':{'parts':[{'text':' What is Ohm law? '}]}}]})
         # LLM: forward to the other fake
         import urllib.request
         txt=json.dumps(req)

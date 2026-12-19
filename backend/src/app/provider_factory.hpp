@@ -36,6 +36,6 @@ struct LlmChain {
     const config::Settings& settings, std::shared_ptr<providers::IHttpClient> http = nullptr);
 
 // Offline speech-to-text (sherpa-onnx Whisper). Errors say what is missing.
-[[nodiscard]] Result<std::unique_ptr<providers::ISTTEngine>> make_stt(const config::Settings& settings);
+[[nodiscard]] Result<std::unique_ptr<providers::ISTTEngine>> make_stt(const config::Settings& settings, std::shared_ptr<providers::IHttpClient> http = nullptr);
 
 }  // namespace podclass::app

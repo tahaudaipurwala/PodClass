@@ -17,6 +17,12 @@ Bugs found and fixed by this run: lesson failed outright when its voice failed (
 - The 38 Google cloud voices show "unavailable" with no key, as designed; this machine cannot reach Google, so they are untested against the real service.
 - Lesson -> podcast button added and checked in the browser (26/26 browser checks, 62/62 API checks).
 
+## Third pass: engineering recheck (same day)
+- Voice fallback: with no local speech at all, every voice is spoken by cloud voices; lessons, podcasts, tutor and previews produced audio (stand-in Google service). With local speech and cloud off: 62/62 API checks.
+- Listening fallback (Gemini speech-to-text) added and unit-tested; end-to-end against the stand-in.
+- Limits and safety (`tools/smoke/limits.py`): malformed/oversized bodies, path traversal (3 forms), silly inputs, injection text treated as data, 12 parallel lessons all complete, server alive after the burst, cancel, API key absent from every response and from the server log, SSE content type, half-open connection does not block others.
+- ThreadSanitizer: 26 integration + 225 selected unit tests, no reports. ASan/UBSan: 639 unit + 26 integration. Frontend: 347 Vitest, 57 Playwright, 26 browser smoke checks.
+
 ## Not verified (cannot be from the build machine)
 - Any real Gemini call (lessons, OCR, cloud voices); the `AQ.` key. Your 503 screenshot shows Google did answer, so the key is accepted for lessons.
 - MSVC/Windows build of Phase 12 code, `run-dev.ps1`, `setup-speech.ps1` end to end.

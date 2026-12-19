@@ -365,3 +365,65 @@ TEST(GeminiLlm, AWrongMainModelNameFallsThroughToTheNextModel) {
     ASSERT_EQ(http->seen.size(), 2U);
     EXPECT_NE(http->seen[1].url.find("backup-model"), std::string::npos);
 }
+
+// ---- Gemini speech-to-text --------------------------------------------------------------------
+#include "providers/gemini/gemini_stt_engine.hpp"
+
+namespace {
+podclass::providers::gemini::GeminiSttConfig stt_config() {
+    podclass::providers::gemini::GeminiSttConfig c;
+    c.api_key = "k";
+    c.models = {"m1", "m2"};
+    c.retry_waits = {std::chrono::milliseconds(0)};
+    return c;
+}
+podclass::providers::SttRequest one_second() {
+    podclass::providers::SttRequest r;
+    r.audio.sample_rate = 16000;
+    r.audio.samples.assign(16000, 0.1F);
+    r.language = "ja";
+    return r;
+}
+}  // namespace
+
+TEST(GeminiStt, BuildsTheRequestWithInlineAudioAndParsesTheTranscript) {
+    const auto body = podclass::providers::gemini::build_stt_body("QUJD", "Japanese");
+    EXPECT_EQ(body["contents"][0]["parts"][1]["inline_data"]["mime_type"], "audio/wav");
+    EXPECT_EQ(body["contents"][0]["parts"][1]["inline_data"]["data"], "QUJD");
+    EXPECT_NE(body["contents"][0]["parts"][0]["text"].get<std::string>().find("Japanese"), std::string::npos);
+    const auto t = podclass::providers::gemini::parse_stt_response(kOk);
+    ASSERT_TRUE(t.has_value());
+    EXPECT_EQ(*t, "hi");
+    EXPECT_FALSE(podclass::providers::gemini::parse_stt_response("{}").has_value());
+    EXPECT_FALSE(podclass::providers::gemini::parse_stt_response("garbage").has_value());
+}
+
+TEST(GeminiStt, TranscribesRetriesAndNeverPutsTheKeyInTheUrl) {
+    auto http = std::make_shared<FakeHttp>();
+    http->statuses = {503, 200};
+    http->bodies = {kBusy, R"({"candidates":[{"content":{"parts":[{"text":"  konnichiwa \n"}]}}]})"};
+    podclass::providers::gemini::GeminiSttEngine e(stt_config(), http);
+    const auto r = e.transcribe(one_second(), std::stop_token{});
+    ASSERT_TRUE(r.has_value());
+    EXPECT_EQ(r->text, "konnichiwa");
+    EXPECT_EQ(http->seen.size(), 2U);
+    EXPECT_EQ(http->seen[0].url.find("key"), std::string::npos);
+    EXPECT_TRUE(e.can_hear("ja"));
+    EXPECT_FALSE(e.can_hear("xx"));
+}
+
+TEST(GeminiStt, UsesTheNextModelAndExplainsARejectedKey) {
+    auto http = std::make_shared<FakeHttp>();
+    http->statuses = {500, 500, 200};  // m1 twice (one retry), then m2
+    http->bodies = {"{}", "{}", R"({"candidates":[{"content":{"parts":[{"text":"ok"}]}}]})"};
+    podclass::providers::gemini::GeminiSttEngine e(stt_config(), http);
+    ASSERT_TRUE(e.transcribe(one_second(), std::stop_token{}).has_value());
+    EXPECT_NE(http->seen[2].url.find("m2"), std::string::npos);
+    auto bad = std::make_shared<FakeHttp>();
+    bad->statuses = {403};
+    bad->bodies = {"{}"};
+    podclass::providers::gemini::GeminiSttEngine e2(stt_config(), bad);
+    const auto r = e2.transcribe(one_second(), std::stop_token{});
+    ASSERT_FALSE(r.has_value());
+    EXPECT_NE(r.error().message.find("did not accept"), std::string::npos);
+}

@@ -139,8 +139,8 @@ int main(int argc, char** argv) {
         }
     }
     std::shared_ptr<podclass::providers::ISTTEngine> listener;
-    if (!settings.stt_model_dir.empty()) {
-        auto stt = podclass::app::make_stt(settings);
+    if (!settings.stt_model_dir.empty() || (settings.cloud_voice && !settings.gemini_api_key.empty())) {
+        auto stt = podclass::app::make_stt(settings, podclass::app::make_http_client(settings));
         if (!stt) {
             std::cerr << "warning: speech-to-text is off: " << stt.error().message << '\n';
         } else {

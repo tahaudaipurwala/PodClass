@@ -54,6 +54,7 @@ add_library(podclass_core STATIC
     src/jobs/cancellable_job.cpp
     src/providers/gemini/gemini_provider.cpp
     src/providers/gemini/gemini_tts_engine.cpp
+    src/providers/gemini/gemini_stt_engine.cpp
     src/providers/openai_compat/openai_compat_provider.cpp
     src/providers/fallback_llm_provider.cpp
     src/config/settings.cpp
