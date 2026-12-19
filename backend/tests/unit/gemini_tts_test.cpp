@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <chrono>
 #include <cstdint>
+#include <thread>
+#include <vector>
 #include <string>
 
 #include "domain/languages.hpp"
@@ -229,6 +233,53 @@ TEST(GeminiTts, ErrorsAreSpecificAndRateLimitsAreRetried) {
         ASSERT_FALSE(e.has_value());
         EXPECT_EQ(e.error().code, ErrorCode::RateLimited);
     }
+}
+
+namespace {
+// Counts how many requests are in flight at once; the first request answers 429.
+class CountingHttp final : public IHttpClient {
+public:
+    std::atomic<int> now{0};
+    std::atomic<int> peak{0};
+    std::atomic<int> calls{0};
+    Result<HttpResponse> send(const HttpRequest&, std::stop_token) override {
+        const int n = ++now;
+        int p = peak.load();
+        while (n > p && !peak.compare_exchange_weak(p, n)) {
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        --now;
+        HttpResponse r;
+        if (calls.fetch_add(1) == 0) {
+            r.status = 429;
+            r.body = "{}";
+        } else {
+            r.status = 200;
+            r.body = interactions_answer(wav_bytes(pcm_bytes({1, 2}), 24000));
+        }
+        return r;
+    }
+};
+}  // namespace
+
+TEST(GeminiTts, ManyAtOnceStayUnderTheLimitAndSurviveARateLimit) {
+    auto http = std::make_shared<CountingHttp>();
+    auto cfg = quick_config();
+    cfg.max_concurrent = 2;
+    GeminiTtsEngine engine(cfg, http);
+    std::vector<std::thread> threads;
+    std::atomic<int> good{0};
+    for (int i = 0; i < 8; ++i) {
+        threads.emplace_back([&] {
+            TtsRequest r;
+            r.text = "x.";
+            r.language = "ko";
+            if (engine.synthesize(r, std::stop_token{}).has_value()) ++good;
+        });
+    }
+    for (auto& t : threads) t.join();
+    EXPECT_EQ(good.load(), 8);       // the 429 was retried, nobody gave up
+    EXPECT_LE(http->peak.load(), 2);  // never more than the limit at once
 }
 
 namespace {

@@ -11,6 +11,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -29,8 +31,9 @@ struct GeminiTtsConfig {
     std::string fallback_model = "gemini-3.1-flash-tts-preview";
     std::string base_url = "https://generativelanguage.googleapis.com/v1beta";
     std::chrono::milliseconds timeout{90'000};
-    int max_attempts = 3;                       // on 429 (rate limit) only
-    std::chrono::seconds retry_wait{12};
+    int max_attempts = 5;                       // on 429 (rate limit) only
+    std::chrono::seconds retry_wait{6};         // base pause after a 429; grows with each attempt, capped at 30 s
+    int max_concurrent = 3;                     // requests in flight at once; drops to 1 after a 429, then recovers
 };
 
 // The 30 prebuilt voice names from Google's docs; Voice::speaker_id indexes this list.
@@ -61,6 +64,16 @@ private:
 
     GeminiTtsConfig config_;
     std::shared_ptr<IHttpClient> http_;
+    // Rate-limit gate: at most `limit_` requests at once, and after a 429 everyone waits out a shared cool-down
+    // instead of stampeding Google again.
+    Result<void> acquire(std::stop_token token);
+    void release(bool rate_limited, int attempt);
+
+    std::mutex gate_mutex_;
+    std::condition_variable_any gate_cv_;
+    int in_flight_ = 0;
+    int limit_ = 3;
+    std::chrono::steady_clock::time_point cool_until_{};
     std::atomic<bool> use_generate_content_{false};  // flips once if the interactions endpoint does not exist
 };
 

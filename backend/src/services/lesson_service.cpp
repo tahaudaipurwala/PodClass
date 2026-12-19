@@ -174,6 +174,11 @@ void LessonService::run(const std::string& id, const LessonRequest& request,
         if (voice_usable) {
             for (std::size_t k = 0; k < window; ++k) start(i + k);
             auto clip = ahead[i].get();
+            if (!clip && window > 1 && clip.error().code != ErrorCode::Cancelled && !token.stop_requested()) {
+                // One part failed while several ran at once (usually a rate limit): try it alone before giving up
+                // the voice for the whole lesson.
+                clip = tts_->synthesize(request_for(segment), token);
+            }
             if (!clip && clip.error().code == ErrorCode::Cancelled) {
                 wait_all();
                 finish_with(id, clip.error());

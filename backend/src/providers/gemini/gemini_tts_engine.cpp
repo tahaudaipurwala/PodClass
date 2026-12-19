@@ -1,5 +1,7 @@
 #include "providers/gemini/gemini_tts_engine.hpp"
 
+#include <algorithm>
+
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -209,7 +211,39 @@ std::vector<std::string> split_for_tts(std::string_view text, std::size_t max_ch
 }
 
 GeminiTtsEngine::GeminiTtsEngine(GeminiTtsConfig config, std::shared_ptr<IHttpClient> http)
-    : config_(std::move(config)), http_(std::move(http)) {}
+    : config_(std::move(config)), http_(std::move(http)) {
+    config_.max_concurrent = std::max(1, config_.max_concurrent);
+    limit_ = config_.max_concurrent;
+}
+
+Result<void> GeminiTtsEngine::acquire(std::stop_token token) {
+    std::unique_lock lock(gate_mutex_);
+    for (;;) {
+        if (token.stop_requested()) return Error{ErrorCode::Cancelled, "speech generation was cancelled"};
+        const auto now = std::chrono::steady_clock::now();
+        if (in_flight_ < limit_ && now >= cool_until_) {
+            ++in_flight_;
+            return ok();
+        }
+        const auto until = now < cool_until_ ? cool_until_ : now + std::chrono::milliseconds(200);
+        gate_cv_.wait_until(lock, token, until, [] { return false; });
+    }
+}
+
+void GeminiTtsEngine::release(bool rate_limited, int attempt) {
+    {
+        const std::lock_guard lock(gate_mutex_);
+        --in_flight_;
+        if (rate_limited) {
+            limit_ = 1;  // be gentle until a request succeeds again
+            const auto wait = std::min<std::chrono::seconds>(config_.retry_wait * attempt, std::chrono::seconds(30));
+            cool_until_ = std::max(cool_until_, std::chrono::steady_clock::now() + wait);
+        } else if (limit_ < config_.max_concurrent) {
+            ++limit_;
+        }
+    }
+    gate_cv_.notify_all();
+}
 
 bool GeminiTtsEngine::can_speak(std::string_view language) const noexcept {
     // Gemini speaks 130+ languages; every language PodClass writes lessons in is covered.
@@ -231,7 +265,10 @@ Result<audio::AudioClip> GeminiTtsEngine::one_piece(std::string_view text, std::
             request.body = build_interactions_body(config_.model, text, voice).dump();
         }
         request.timeout = config_.timeout;
+        if (auto gate = acquire(token); !gate) return gate.error();
         auto response = http_->send(request, token);
+        const bool limited = response && response->status == 429;
+        release(limited, attempt);
         if (!response) return std::move(response).error();
         const int status = response->status;
         if (status >= 200 && status < 300) return parse_tts_response(response->body);
@@ -243,13 +280,7 @@ Result<audio::AudioClip> GeminiTtsEngine::one_piece(std::string_view text, std::
             use_generate_content_.store(true);
             continue;
         }
-        if (status == 429 && attempt < config_.max_attempts) {
-            for (int s = 0; s < config_.retry_wait.count(); ++s) {
-                if (token.stop_requested()) return Error{ErrorCode::Cancelled, "speech generation was cancelled"};
-                std::this_thread::sleep_for(std::chrono::seconds(1));
-            }
-            continue;
-        }
+        if (status == 429 && attempt < config_.max_attempts) continue;  // acquire() waits out the shared cool-down
         switch (status) {
             case 400:
                 return Error{ErrorCode::ProviderUnavailable, "the cloud voice refused the request" + suffix};

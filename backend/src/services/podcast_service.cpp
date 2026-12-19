@@ -212,6 +212,18 @@ void PodcastService::run_render(const std::string& id, std::stop_token token) {
             start(i);  // normally already running
             if (!ahead[i].valid()) return finish_render_with(id, Error{ErrorCode::Internal, "no speech was started for a turn"});
             auto clip = ahead[i].get();
+            if (!clip && window > 1 && clip.error().code != ErrorCode::Cancelled && !token.stop_requested()) {
+                // Failed while several ran at once (often a rate limit): once more on its own.
+                const auto* again = VoiceLibrary::find(record->voices.for_role(turn.speaker));
+                providers::TtsRequest speech;
+                speech.text = turn.text;
+                speech.language = record->language;
+                speech.speaker_id = again->speaker_id;
+                speech.engine = std::string(again->engine);
+                speech.voice_id = std::string(again->id);
+                speech.speed = again->default_speed;
+                clip = render_.tts->synthesize(speech, token);
+            }
             if (!clip) return finish_render_with(id, clip.error());
             auto wav = audio::encode_wav_pcm16(*clip);
             if (!wav) return finish_render_with(id, wav.error());
