@@ -179,7 +179,8 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
     // through URL logging.
     http_request.headers = {{"Content-Type", "application/json"},
                             {"x-goog-api-key", config_.api_key}};
-    const json base_body = build_request_body(request);
+    json base_body = build_request_body(request);
+    int output_limit = request.max_output_tokens;
     http_request.timeout = config_.timeout;
 
     std::vector<std::string> models{config_.model};
@@ -242,6 +243,12 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
                 return parsed;
             }
             last = std::move(parsed).error();
+            if (last.code == ErrorCode::ParseError && last.message.find("token limit") != std::string::npos && output_limit < 32768) {
+                // Thinking models spend part of the limit on reasoning: give the answer more room and ask again.
+                output_limit = std::min(32768, output_limit * 2);
+                base_body["generationConfig"]["maxOutputTokens"] = output_limit;
+                continue;
+            }
             if (mi > 0) {
                 last.message += " [model " + model + "]";
             }

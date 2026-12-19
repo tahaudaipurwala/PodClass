@@ -98,7 +98,7 @@ bool spoken_text_fits_language(std::string_view spoken, std::string_view languag
     const double share = devanagari_share(spoken);
     if (share < 0.0) return true;
     if (language == "en") return share <= 0.05;
-    return share >= 0.5;  // hi and hinglish are both SPOKEN in Devanagari
+    return share >= 0.3;  // hi and hinglish are SPOKEN in Devanagari; technical lessons keep many English terms
 }
 
 std::vector<std::string> find_language_problems(const Lesson& lesson, std::string_view language) {
@@ -132,7 +132,7 @@ std::vector<std::string> find_language_problems(const Lesson& lesson, std::strin
         }
         const double display = devanagari_share(s.display_text);
         if (display >= 0.0) {
-            if (language == "hi" && display < 0.5) {
+            if (language == "hi" && display < 0.3) {
                 problems.push_back(where + ": display_text must be in Hindi (Devanagari)");
             } else if (language == "hinglish" && display > 0.15) {
                 problems.push_back(where + ": display_text must be Hinglish in Latin letters, not Devanagari");

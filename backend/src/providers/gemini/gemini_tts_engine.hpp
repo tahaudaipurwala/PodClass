@@ -30,10 +30,10 @@ struct GeminiTtsConfig {
     std::string model = "gemini-3.8-flash-tts";
     std::string fallback_model = "gemini-3.1-flash-tts-preview";
     std::string base_url = "https://generativelanguage.googleapis.com/v1beta";
-    std::chrono::milliseconds timeout{90'000};
-    int max_attempts = 5;                       // on 429 (rate limit) only
+    std::chrono::milliseconds timeout{60'000};
+    int max_attempts = 4;                       // on 429 (rate limit) only
     std::chrono::seconds retry_wait{6};         // base pause after a 429; grows with each attempt, capped at 30 s
-    int max_concurrent = 3;                     // requests in flight at once; drops to 1 after a 429, then recovers
+    int max_concurrent = 4;                     // requests in flight at once; drops to 1 after a 429, then recovers
 };
 
 // The 30 prebuilt voice names from Google's docs; Voice::speaker_id indexes this list.

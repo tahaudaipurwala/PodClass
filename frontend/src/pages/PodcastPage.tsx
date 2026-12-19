@@ -47,6 +47,17 @@ export function PodcastPage({ api, podcastId, onGone, pollMs }: PodcastPageProps
     if (podcast !== null && podcast.status === "ready" && draft === null) setDraft(draftOf(podcast));
   }, [podcast, draft]);
 
+  // Voice the episode by itself the first time the script is ready: no extra click for the normal case.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (podcast === null || autoStarted.current) return;
+    if (podcast.status === "ready" && podcast.audio.status === "none" && podcast.turns.every((t) => t.audio_url === null)) {
+      autoStarted.current = true;
+      api.renderPodcast(podcastId).then(state.refresh, (e: unknown) => setProblem(podcastMessage(e)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [podcast, api, podcastId]);
+
   if (state.notFound) {
     return (
       <section className="card">

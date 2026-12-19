@@ -115,6 +115,13 @@ describe("PodcastPage", () => {
     expect(api.getPodcast.mock.calls.length).toBeGreaterThanOrEqual(3);
   });
 
+  it("starts voicing by itself when the script is ready and nothing has been voiced", async () => {
+    const api = fakeApi([podcast()]);
+    page(api);
+    await waitFor(() => expect(api.renderPodcast).toHaveBeenCalledWith(POD_ID));
+    expect(api.renderPodcast).toHaveBeenCalledTimes(1);
+  });
+
   it("saves an edited script with each turn's speaker and trimmed text", async () => {
     const saved = podcast({ title: "New title", turns: [0, 1, 2, 3, 4, 5].map((i) => podTurn(i, i === 2 ? { text: "A better line for the expert." } : {})) });
     const api = fakeApi([podcast()], { savePodcastScript: vi.fn(() => Promise.resolve(saved)) });

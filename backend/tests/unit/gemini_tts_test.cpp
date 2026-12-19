@@ -522,3 +522,17 @@ TEST(GeminiLlm, StopsWaitingAfterTheTotalBudget) {
     EXPECT_EQ(out.error().code, podclass::ErrorCode::Timeout);
     EXPECT_TRUE(http->seen.empty());
 }
+
+TEST(GeminiLlm, ACutOffAnswerIsAskedAgainWithMoreRoom) {
+    auto http = std::make_shared<FakeHttp>();
+    http->statuses = {200, 200};
+    http->bodies = {R"({"candidates":[{"finishReason":"MAX_TOKENS","content":{"parts":[{"text":"{"}]}}]})", kOk};
+    podclass::providers::gemini::GeminiProvider p(llm_config(), http);
+    podclass::providers::LlmRequest r;
+    r.user_content = "x";
+    r.max_output_tokens = 1024;
+    ASSERT_TRUE(p.complete(r, std::stop_token{}).has_value());
+    ASSERT_EQ(http->seen.size(), 2U);
+    EXPECT_NE(http->seen[0].body.find("\"maxOutputTokens\":1024"), std::string::npos);
+    EXPECT_NE(http->seen[1].body.find("\"maxOutputTokens\":2048"), std::string::npos);
+}

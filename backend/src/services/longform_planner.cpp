@@ -85,7 +85,7 @@ Result<GeneratedPlan> LongFormPlanner::plan(std::string_view notes, const PlanOp
     request.user_content = wrap_source_material(trimmed);
     request.response_schema = plan_schema_for_llm();
     request.temperature = 0.3;  // an outline should be steady, not creative
-    request.max_output_tokens = 2048;
+    request.max_output_tokens = 6144;
 
     GeneratedPlan out;
     auto response = llm_->complete(request, token);

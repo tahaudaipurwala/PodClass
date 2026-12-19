@@ -180,3 +180,10 @@ TEST(EdgeApi, InvalidUtf8InAResponseNeverThrows) {
 }
 
 }  // namespace
+
+TEST(LanguageCheckTechnical, AHindiLessonFullOfEnglishTermsStillCounts) {
+    // About 40% Devanagari: a system-design lesson keeps many English terms.
+    EXPECT_TRUE(podclass::services::spoken_text_fits_language(
+        "load balancer और cache server का काम traffic को बांटना है, database replication latency घटाता है", "hi"));
+    EXPECT_FALSE(podclass::services::spoken_text_fits_language("load balancer distributes traffic across servers using caching and replication", "hi"));
+}

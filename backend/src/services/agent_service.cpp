@@ -165,7 +165,7 @@ Result<void> AgentService::run(Conversation& c, std::stop_token stop) {
         request.user_content = transcript(c);
         request.response_schema = response_schema();
         request.temperature = 0.2;
-        request.max_output_tokens = 1024;
+        request.max_output_tokens = 4096;
         auto answer = llm_->complete(request, stop);
         if (!answer) {
             c.events.push_back({"assistant", "I could not reach the language model: " + answer.error().message, nullptr});
