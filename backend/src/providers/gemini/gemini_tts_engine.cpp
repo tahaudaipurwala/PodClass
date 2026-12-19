@@ -6,6 +6,7 @@
 #include <cstring>
 #include <thread>
 
+#include "domain/languages.hpp"
 #include "domain/voice.hpp"
 #include "util/base64.hpp"
 
@@ -211,11 +212,8 @@ GeminiTtsEngine::GeminiTtsEngine(GeminiTtsConfig config, std::shared_ptr<IHttpCl
     : config_(std::move(config)), http_(std::move(http)) {}
 
 bool GeminiTtsEngine::can_speak(std::string_view language) const noexcept {
-    const auto speech = VoiceLibrary::speech_language(language);
-    for (const auto& v : VoiceLibrary::all()) {
-        if (v.engine == kGeminiTtsEngine && v.language == speech) return true;
-    }
-    return false;
+    // Gemini speaks 130+ languages; every language PodClass writes lessons in is covered.
+    return Languages::find(VoiceLibrary::speech_language(language)) != nullptr;
 }
 
 Result<audio::AudioClip> GeminiTtsEngine::one_piece(std::string_view text, std::string_view voice, std::stop_token token) {

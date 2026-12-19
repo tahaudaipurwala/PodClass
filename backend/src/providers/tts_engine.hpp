@@ -18,6 +18,7 @@ namespace podclass::providers {
 struct TtsRequest {
     std::string text;      // plain spoken words (a Segment's spoken_text)
     std::string language;  // a code from domain/languages.hpp: "en", "hi", "hinglish", "de", ...
+    std::string voice_id;  // the Voice Library id, e.g. "de-sam"; lets a fallback engine pick a stable voice
     std::string engine;    // the voice's model (Voice::engine); empty = the default Kokoro model
     int speaker_id = 0;    // engine-specific voice index (the Voice Library maps persona -> number)
     float speed = 1.0F;    // 1.0 normal; >1 faster
@@ -34,6 +35,10 @@ public:
     [[nodiscard]] virtual bool can_speak(std::string_view language) const noexcept {
         return language == "en";
     }
+
+    // A fallback engine can voice ANY voice of a language it can speak when the voice's own model is missing
+    // (the Google cloud engine does this, so a missing local voice pack never means silence).
+    [[nodiscard]] virtual bool is_fallback() const noexcept { return false; }
 
     // Is the model named `engine` (Voice::engine) installed and loadable? Lets the voice list grey out
     // single voices, not only whole languages. Default: yes.

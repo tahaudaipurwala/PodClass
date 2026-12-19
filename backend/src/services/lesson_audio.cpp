@@ -29,6 +29,7 @@ Result<std::vector<SegmentAudio>> render_lesson_audio(const Lesson& lesson,
         request.language = lesson.language;
         request.speaker_id = voice.speaker_id;
         request.engine = voice.engine;
+        request.voice_id = voice.voice_id;
         request.speed = voice.speed;
         auto clip = engine.synthesize(request, token);
         if (!clip) {

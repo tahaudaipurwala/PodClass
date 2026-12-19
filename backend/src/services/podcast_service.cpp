@@ -194,6 +194,7 @@ void PodcastService::run_render(const std::string& id, std::stop_token token) {
             speech.language = record->language;
             speech.speaker_id = voice->speaker_id;
             speech.engine = std::string(voice->engine);
+            speech.voice_id = std::string(voice->id);
             speech.speed = voice->default_speed;
             auto clip = render_.tts->synthesize(speech, token);
             if (!clip) return finish_render_with(id, clip.error());

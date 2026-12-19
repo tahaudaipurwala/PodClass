@@ -133,22 +133,24 @@ int main(int argc, char** argv) {
         (settings.cloud_voice && !settings.gemini_api_key.empty())) {
         auto tts = podclass::app::make_tts(settings, podclass::app::make_http_client(settings));
         if (!tts) {
-            std::cerr << "error: " << tts.error().message << '\n';
-            return 2;
+            std::cerr << "warning: no voice: " << tts.error().message << " (lessons will be text only)\n";
+        } else {
+            voice = std::move(tts).value();
         }
-        voice = std::move(tts).value();
     }
     std::shared_ptr<podclass::providers::ISTTEngine> listener;
     if (!settings.stt_model_dir.empty()) {
         auto stt = podclass::app::make_stt(settings);
         if (!stt) {
-            std::cerr << "error: " << stt.error().message << '\n';
-            return 2;
+            std::cerr << "warning: speech-to-text is off: " << stt.error().message << '\n';
+        } else {
+            listener = std::move(stt).value();
         }
-        listener = std::move(stt).value();
         int heard = 0;
-        for (const auto& l : podclass::Languages::all()) heard += listener->can_hear(std::string(l.code)) ? 1 : 0;
-        std::cout << "Listening: speech-to-text on (" << listener->name() << ", " << heard << " language(s)).\n";
+        if (listener) {
+            for (const auto& l : podclass::Languages::all()) heard += listener->can_hear(std::string(l.code)) ? 1 : 0;
+            std::cout << "Listening: speech-to-text on (" << listener->name() << ", " << heard << " language(s)).\n";
+        }
     }
     auto hub = std::make_shared<podclass::services::EventHub>();
     auto service = std::make_shared<podclass::services::LessonService>(

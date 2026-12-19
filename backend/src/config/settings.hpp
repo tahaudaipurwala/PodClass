@@ -38,6 +38,7 @@ using EnvLookup = std::function<std::optional<std::string>(std::string_view name
 struct Settings {
     std::string gemini_api_key;  // GEMINI_API_KEY (required for Gemini)
     std::string gemini_model;
+    std::string gemini_base_url;  // PODCLASS_GEMINI_BASE_URL: for a proxy or a test double; default is Google
     std::vector<std::string> gemini_fallback_models;  // PODCLASS_GEMINI_FALLBACK_MODELS (comma list)
     std::string gemini_tts_model;   // PODCLASS_GEMINI_TTS_MODEL: cloud voice model
     bool cloud_voice = true;        // PODCLASS_CLOUD_VOICE=off turns Google cloud voices off (text then stays on this computer)

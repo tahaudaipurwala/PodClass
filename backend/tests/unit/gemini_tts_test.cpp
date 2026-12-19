@@ -148,8 +148,7 @@ TEST(GeminiTts, SplitsLongTextAtSentenceEnds) {
 
 TEST(GeminiTts, SpeaksEveryLanguageThatHasACloudVoiceAndNoOthers) {
     GeminiTtsEngine engine(quick_config(), std::make_shared<FakeHttp>());
-    for (const char* l : {"ja", "zh", "ko", "ar", "ar-eg", "bn", "ta", "te", "mn", "th", "ur"}) EXPECT_TRUE(engine.can_speak(l)) << l;
-    EXPECT_FALSE(engine.can_speak("de"));  // local voice exists, no cloud voice is listed
+    for (const char* l : {"ja", "zh", "ko", "ar", "ar-eg", "bn", "ta", "te", "mn", "th", "ur", "de", "da", "en", "hinglish"}) EXPECT_TRUE(engine.can_speak(l)) << l;
     EXPECT_FALSE(engine.can_speak("xx"));
     EXPECT_TRUE(engine.has_engine("gemini-tts"));
     EXPECT_FALSE(engine.has_engine("vits-piper-de_DE-thorsten-medium"));
@@ -250,6 +249,44 @@ private:
     std::string model_, language_;
 };
 }  // namespace
+
+namespace {
+class Cloudish final : public ITTSEngine {
+public:
+    std::string_view name() const noexcept override { return "cloudish"; }
+    bool can_speak(std::string_view l) const noexcept override { return l != "xx"; }
+    bool is_fallback() const noexcept override { return true; }
+    bool has_engine(std::string_view e) const noexcept override { return e == "gemini-tts"; }
+    Result<audio::AudioClip> synthesize(const TtsRequest& r, std::stop_token) override {
+        audio::AudioClip c;
+        c.sample_rate = 100 + r.speaker_id;  // lets the test see which voice was asked for
+        c.samples = {0.0F};
+        return c;
+    }
+};
+}  // namespace
+
+TEST(RoutedTts, AMissingLocalVoiceIsSpokenByTheCloudFallbackWithDifferentVoicesPerPerson) {
+    RoutedTtsEngine routed({std::make_shared<Named>("local", "en"), std::make_shared<Cloudish>()});
+    EXPECT_TRUE(routed.has_engine("vits-piper-da_DK-talesyntese-medium"));
+    EXPECT_TRUE(routed.can_speak("da"));
+    TtsRequest a;
+    a.text = "Hej";
+    a.language = "da";
+    a.engine = "vits-piper-da_DK-talesyntese-medium";
+    a.voice_id = "da-sam";
+    const auto one = routed.synthesize(a, std::stop_token{});
+    ASSERT_TRUE(one.has_value());
+    EXPECT_GE(one->sample_rate, 100);
+    TtsRequest b = a;
+    b.language = "de";
+    b.engine = "vits-piper-de_DE-kerstin-low";
+    b.voice_id = "de-kim";
+    TtsRequest c = b;
+    c.voice_id = "de-sam";
+    c.engine = "vits-piper-de_DE-thorsten-medium";
+    EXPECT_NE(routed.synthesize(b, std::stop_token{})->sample_rate, routed.synthesize(c, std::stop_token{})->sample_rate);
+}
 
 TEST(RoutedTts, SendsEachVoiceToTheEngineThatServesItsModel) {
     RoutedTtsEngine routed({std::make_shared<Named>("local", "de"), std::make_shared<Named>("cloud-x", "ja")});

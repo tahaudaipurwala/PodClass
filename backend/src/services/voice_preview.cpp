@@ -26,6 +26,7 @@ Result<VoicePreview> VoicePreviewService::preview(std::string_view voice_id, std
     request.language = std::string(voice->language);
     request.speaker_id = voice->speaker_id;
     request.engine = std::string(voice->engine);
+    request.voice_id = std::string(voice->id);
     request.speed = voice->default_speed;
     auto clip = tts_->synthesize(request, token);
     if (!clip) {

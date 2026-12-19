@@ -15,6 +15,8 @@
 #include "providers/sherpa/sherpa_tts_engine.hpp"
 #endif
 
+#include <iostream>
+
 namespace podclass::app {
 
 std::shared_ptr<providers::IHttpClient> make_http_client(const config::Settings& settings) {
@@ -32,6 +34,7 @@ LlmChain make_llm_chain(const config::Settings& settings,
         providers::gemini::GeminiConfig gemini;
         gemini.api_key = settings.gemini_api_key;
         gemini.model = settings.gemini_model;
+        gemini.base_url = settings.gemini_base_url;
         gemini.fallback_models = settings.gemini_fallback_models;
         gemini.timeout = std::chrono::seconds(settings.llm_timeout_seconds);
         chain.push_back(std::make_shared<providers::gemini::GeminiProvider>(gemini, http));
@@ -99,13 +102,20 @@ Result<std::unique_ptr<providers::ITTSEngine>> make_tts(const config::Settings& 
     std::vector<std::shared_ptr<providers::ITTSEngine>> engines;
     if (!settings.tts_model_dir.empty() || !settings.voice_packs_dir.empty()) {
         auto local = make_local_tts(settings);
-        if (!local) return local.error();  // a configured local voice that cannot load must be said out loud
-        engines.push_back(std::shared_ptr<providers::ITTSEngine>(std::move(local).value()));
+        if (local) {
+            engines.push_back(std::shared_ptr<providers::ITTSEngine>(std::move(local).value()));
+        } else if (!(settings.cloud_voice && !settings.gemini_api_key.empty() && http != nullptr)) {
+            return local.error();  // no cloud voice to fall back on: say out loud why there is no voice
+        } else {
+            std::cerr << "warning: local voices are off (" << local.error().message
+                      << "). Speaking through Google cloud voices instead.\n";
+        }
     }
     if (settings.cloud_voice && !settings.gemini_api_key.empty() && http != nullptr) {
         providers::gemini::GeminiTtsConfig cloud;
         cloud.api_key = settings.gemini_api_key;
         cloud.model = settings.gemini_tts_model;
+        cloud.base_url = settings.gemini_base_url;
         cloud.timeout = std::chrono::seconds(settings.llm_timeout_seconds);
         engines.push_back(std::make_shared<providers::gemini::GeminiTtsEngine>(cloud, std::move(http)));
     }
