@@ -66,7 +66,7 @@ Result<GeneratedLesson> ExplanationEngine::generate(std::string_view notes,
     request.user_content = build_lesson_user_content(trimmed, options.part_brief);
     request.response_schema = lesson_schema_for_llm();
     request.temperature = 0.4;
-    request.max_output_tokens = 8192;
+    request.max_output_tokens = 16384;
 
     GeneratedLesson out;
     auto response = llm_->complete(request, token);

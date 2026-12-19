@@ -113,7 +113,7 @@ Result<GeneratedPodcast> PodcastEngine::generate(std::string_view notes, const P
     request.user_content = wrap_source_material(trimmed);
     request.response_schema = podcast_schema_for_llm(options.host_count);
     request.temperature = 0.6;  // a conversation may be a little livelier than a lesson
-    request.max_output_tokens = 8192;
+    request.max_output_tokens = 16384;
 
     GeneratedPodcast out;
     out.target_words = podcast_target_words(options.target_minutes);

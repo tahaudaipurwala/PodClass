@@ -24,6 +24,8 @@ export function lesson(over: Partial<Lesson> = {}): Lesson {
     language: "en",
     level: "school",
     voice: "",
+    audio_note: null,
+    stage: null,
     error: null,
     created_at: 1,
     updated_at: 1,

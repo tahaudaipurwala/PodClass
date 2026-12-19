@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "domain/error.hpp"
+#include "util/call_log.hpp"
 
 namespace podclass::api {
 
@@ -19,6 +20,17 @@ void register_status_routes(Router& router, StatusInfo info,
                                    {"speech", {{"on", info.speech_on}, {"hindi", info.hindi_speech}, {"languages", info.spoken_languages}, {"cloud", info.cloud_voice}}},
                                    {"listening", {{"on", info.listening_on}, {"hindi", info.hindi_listening}, {"languages", info.heard_languages}}},
                                    {"photo_reading", info.photo_reading}});
+                         response.headers.emplace_back("Cache-Control", "no-store");
+                         return response;
+                     }});
+
+    router.add(Route{Method::Get, "/api/v1/status/calls", [](const ApiRequest&) {
+                         nlohmann::json list = nlohmann::json::array();
+                         for (const auto& c : util::CallLog::instance().recent()) {
+                             list.push_back({{"at", c.at_ms}, {"kind", c.kind}, {"target", c.target},
+                                             {"outcome", c.outcome}, {"ms", c.took_ms}});
+                         }
+                         auto response = json_response(200, {{"calls", list}});
                          response.headers.emplace_back("Cache-Control", "no-store");
                          return response;
                      }});

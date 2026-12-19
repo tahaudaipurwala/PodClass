@@ -1,6 +1,9 @@
 #include "providers/gemini/gemini_provider.hpp"
 
 #include <algorithm>
+#include "util/call_log.hpp"
+
+#include <algorithm>
 #include <cstddef>
 #include <thread>
 #include <utility>
@@ -187,6 +190,7 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
     }
 
     Error last{ErrorCode::ProviderUnavailable, "Gemini was not called"};
+    const auto began = std::chrono::steady_clock::now();
     for (std::size_t mi = 0; mi < models.size(); ++mi) {
         const auto& model = models[mi];
         http_request.url = config_.base_url + "/models/" + model + ":generateContent";
@@ -205,7 +209,20 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
         std::size_t attempt = 0;
         for (;;) {
             http_request.body = body_for(with_thinking);
+            // One overall budget for the whole request, however many models and retries it takes, so a stuck
+            // service fails in about two minutes with a clear message instead of ten minutes of silent waiting.
+            const auto spent = std::chrono::steady_clock::now() - began;
+            if (spent >= config_.total_budget) {
+                return Error{ErrorCode::Timeout, "Gemini did not answer within " +
+                                                     std::to_string(config_.total_budget.count()) +
+                                                     " seconds in total (" + last.message + ")"};
+            }
+            http_request.timeout = std::min<std::chrono::milliseconds>(
+                config_.timeout, std::chrono::duration_cast<std::chrono::milliseconds>(config_.total_budget - spent));
+            util::CallTimer timer("language model", model);
             auto response = http_->send(http_request, token);
+            timer.outcome(!response ? "failed: " + response.error().message.substr(0, 80)
+                                    : (response->status >= 200 && response->status < 300 ? "ok" : "HTTP " + std::to_string(response->status)));
             if (token.stop_requested()) {
                 return Error{ErrorCode::Cancelled, "cancelled while Gemini was answering"};
             }

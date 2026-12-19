@@ -36,6 +36,8 @@ export interface Lesson {
   error: LessonError | null;
   /** Why a finished lesson has no sound (for example the voice service refused); null when it is voiced. */
   audio_note?: string | null;
+  /** What the server is doing right now while a lesson is being made. */
+  stage?: string | null;
   created_at: number;
   updated_at: number;
   segments: Segment[];
@@ -365,6 +367,14 @@ export interface ServerStatus {
   speech: { on: boolean; hindi: boolean; languages: string[]; cloud: boolean };
   listening: { on: boolean; hindi: boolean; languages: string[] };
   photoReading: boolean;
+}
+
+export interface CallRecord {
+  at: number;
+  kind: string;
+  target: string;
+  outcome: string;
+  ms: number;
 }
 
 export interface LlmTestResult {

@@ -56,6 +56,14 @@ describe("getLesson", () => {
     expect(fetchImpl.mock.calls[0]![0]).toBe("/api/v1/lessons/lsn_0123456789abcdef");
   });
 
+  it("keeps the reason a lesson has no sound and the live stage", async () => {
+    const wire = lesson({ status: "generating", audio_note: "Voice unavailable: quota", stage: "Adding the voice: part 2 of 6" });
+    const { api } = clientWith(() => jsonResponse(200, wire));
+    const got = await api.getLesson("lsn_0123456789abcdef");
+    expect(got.audio_note).toBe("Voice unavailable: quota");
+    expect(got.stage).toBe("Adding the voice: part 2 of 6");
+  });
+
   it("rejects a response with the wrong shape instead of passing it on", async () => {
     const { api } = clientWith(() => jsonResponse(200, { id: "x", status: "weird" }));
     await expect(api.getLesson("x")).rejects.toMatchObject({ code: "bad_response" });

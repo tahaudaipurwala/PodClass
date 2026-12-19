@@ -9,6 +9,8 @@ export interface LessonView {
   level: string;
   error: LessonError | null;
   audio_note?: string | null;
+  /** What the server is doing right now ("Writing the lesson" / "Voicing part 2 of 6"), from lesson.stage events. */
+  stage?: string | null;
   /** Ordered by index, one per index (replays and reconnects never duplicate). */
   segments: Segment[];
 }
@@ -57,7 +59,7 @@ export function mergeSegment(segments: readonly Segment[], segment: Segment): Se
 
 function toView(lesson: Lesson): LessonView {
   const { id, status, title, language, level, error, segments, audio_note } = lesson;
-  return { id, status, title, language, level, error, audio_note: audio_note ?? null, segments: [...segments] };
+  return { id, status, title, language, level, error, audio_note: audio_note ?? null, stage: lesson.stage ?? null, segments: [...segments] };
 }
 
 /** A finished lesson never goes back to "generating" because of a late or replayed event. */

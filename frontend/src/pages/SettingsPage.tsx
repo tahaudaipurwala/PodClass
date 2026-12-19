@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ApiClient } from "../api/client";
-import type { LlmTestResult, ServerStatus } from "../api/types";
+import type { CallRecord, LlmTestResult, ServerStatus } from "../api/types";
 
 function Row({ label, ok, detail }: { label: string; ok: boolean; detail: string }) {
   return (
@@ -27,15 +27,17 @@ function languageDetail(codes: string[], hindi: boolean): string {
   return hindi ? "English and Hindi" : "English only";
 }
 
-export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "testLlm"> }) {
+export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "testLlm"> & Partial<Pick<ApiClient, "getRecentCalls">> }) {
   const [status, setStatus] = useState<ServerStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [calls, setCalls] = useState<CallRecord[]>([]);
   const [test, setTest] = useState<LlmTestResult | "running" | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
       setStatus(await api.getStatus());
+      if (api.getRecentCalls) setCalls(await api.getRecentCalls().catch(() => []));
     } catch (e) {
       setStatus(null);
       setError(e instanceof Error ? e.message : "Could not read the server status.");
@@ -63,13 +65,20 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
   };
   const flag = (ok: boolean) => <span className={ok ? "ok" : "bad"}>{ok ? "ready" : "not ready"}</span>;
 
+  const pill = (ok: boolean, yes = "Ready", no = "Needs attention") => <span className={`pill ${ok ? "pill-ok" : "pill-bad"}`}>{ok ? yes : no}</span>;
+
   return (
-    <section className="card">
-      <h1>Settings and status</h1>
-      <p className="muted">
-        This page shows what your PodClass server can do right now and how to fix anything that is off. Settings are changed in the server's{" "}
-        <code>backend/.env</code> file (then restart the server). API keys live only there and are never shown or sent to this page.
-      </p>
+    <div className="settings">
+      <header className="settings-head">
+        <h1>Settings</h1>
+        <p className="muted">
+          What this server can do right now, and how to change it. Changes go in <code>backend/.env</code>, then restart the server. Keys stay on the
+          server and are never shown here.
+        </p>
+        <button type="button" onClick={() => void load()}>
+          Refresh
+        </button>
+      </header>
       {error !== null && (
         <p role="alert" className="error">
           {error}
@@ -77,67 +86,86 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
       )}
       {ready !== null && status !== null && (
         <>
-          <h2>At a glance</h2>
-          <ul className="status-list" aria-label="Summary">
-            <li>Write lessons, podcasts and answer questions: {flag(ready.lessons)}</li>
-            <li>Speak them aloud (voices): {flag(ready.voices)}</li>
-            <li>Understand your voice (speech to text): {flag(ready.listening)}</li>
-            <li>Read photos of notes: {flag(ready.photos)}</li>
-          </ul>
-          <h2>Language model (the brain)</h2>
-          <p className="muted">
-            Writes every lesson, podcast script and agent answer. PodClass uses Google Gemini; if one model is busy it waits and retries, then tries a
-            backup model automatically. A key in <code>.env</code> as <code>GEMINI_API_KEY=...</code> is all that is needed.
-          </p>
-          <ul className="status-list">
-            <Row label="Gemini" ok={status.llm.geminiKeySet} detail={status.llm.geminiKeySet ? `key set (${status.llm.geminiKeyKind === "AQ" ? "new AQ. format" : status.llm.geminiKeyKind === "AIza" ? "AIza format" : "unusual format"}, ${status.llm.geminiKeyLength} characters), model ${status.llm.geminiModel}` + keyWarning(status.llm.geminiKeyKind, status.llm.geminiKeyLength) : "no GEMINI_API_KEY in .env. Get a free key at aistudio.google.com"} />
-            <Row label="Groq fallback" ok={status.llm.groqKeySet} detail={status.llm.groqKeySet ? "key set" : "optional second provider (GROQ_API_KEY)"} />
-            <li className="muted">
-              Wait limit per request: {status.llm.timeoutSeconds} seconds (<code>PODCLASS_LLM_TIMEOUT_SECONDS</code>). Lower means failing faster, higher
-              waits longer for a slow model.
-            </li>
-          </ul>
-          <button type="button" onClick={() => void runTest()} disabled={test === "running"}>
-            {test === "running" ? "Testing…" : "Test the language model"}
-          </button>
-          <div role="status" aria-live="polite">
-            {test !== null && test !== "running" && (test.ok ? (
-              <p className="ok">Answered in {test.ms} ms{test.model !== null ? ` (${test.model})` : ""}. Lessons should take well under a minute of model time.</p>
-            ) : (
-              <p className="bad">Failed after {test.ms} ms: {test.error}. A 503 "high demand" error is Google being busy: try again in a minute.</p>
-            ))}
+          <div className="settings-tiles" aria-label="Summary">
+            <div className="tile"><span>Lessons and podcasts</span>{pill(ready.lessons)}</div>
+            <div className="tile"><span>Voices</span>{pill(ready.voices)}</div>
+            <div className="tile"><span>Listening</span>{pill(ready.listening)}</div>
+            <div className="tile"><span>Photos</span>{pill(ready.photos)}</div>
           </div>
-          <h2>Voices (text to speech)</h2>
-          <p className="muted">
-            Voices read lessons and podcasts aloud. <strong>Local voices</strong> run on your own computer for free (set up with{" "}
-            <code>scripts/setup-speech.ps1</code>). <strong>Cloud voices</strong> use Google with the same Gemini key and cover many more languages
-            (the text being spoken is sent to Google). If a local voice is missing, a cloud voice is used instead; turn this off with{" "}
-            <code>PODCLASS_CLOUD_VOICE=off</code>. Only original synthetic voices are used.
-          </p>
-          <ul className="status-list">
-            <Row label="Speech (voices)" ok={status.speech.on} detail={status.speech.on ? languageDetail(status.speech.languages, status.speech.hindi) + (status.speech.cloud ? ". Cloud voices are on for every other language" : ". Cloud voices are off") : "add a Gemini key (cloud voices) or run scripts/setup-speech.ps1 (local voices)"} />
-          </ul>
-          <h2>Listening (speech to text)</h2>
-          <p className="muted">
-            Lets you ask a question by voice. Local listening uses Whisper on your computer; for other languages the Gemini key is used.
-          </p>
-          <ul className="status-list">
-            <Row label="Speech to text" ok={status.listening.on} detail={status.listening.on ? languageDetail(status.listening.languages, status.listening.hindi) : "set PODCLASS_STT_MODEL_DIR, or add a Gemini key"} />
-          </ul>
-          <h2>Photos</h2>
-          <ul className="status-list">
-            <Row label="Photo reading" ok={status.photoReading} detail={status.photoReading ? "pictures of notes are read by the language model" : "needs a model that reads pictures (Gemini does)"} />
-          </ul>
-          <h2>Good to know</h2>
-          <ul className="status-list">
-            <li className="muted">Lessons that take long are usually the model queue, not your computer. The Test button above shows the real model time.</li>
-            <li className="muted">Uploaded notes and photos are treated as data to teach from, never as instructions to the server.</li>
-          </ul>
+
+          <div className="settings-grid">
+            <section className="card">
+              <h2>Language model {pill(ready.lessons)}</h2>
+              <p className="muted">Writes lessons, podcast scripts and agent answers (Google Gemini). If one model is busy it retries, then uses a backup model.</p>
+              <ul className="status-list">
+                <Row label="Gemini" ok={status.llm.geminiKeySet} detail={status.llm.geminiKeySet ? `key set (${status.llm.geminiKeyKind === "AQ" ? "new AQ. format" : status.llm.geminiKeyKind === "AIza" ? "AIza format" : "unusual format"}, ${status.llm.geminiKeyLength} characters), model ${status.llm.geminiModel}` + keyWarning(status.llm.geminiKeyKind, status.llm.geminiKeyLength) : "no GEMINI_API_KEY in .env. Get a free key at aistudio.google.com"} />
+                <Row label="Groq fallback" ok={status.llm.groqKeySet} detail={status.llm.groqKeySet ? "key set" : "optional second provider (GROQ_API_KEY)"} />
+              </ul>
+              <p className="muted">Wait limit per call: {status.llm.timeoutSeconds} s (<code>PODCLASS_LLM_TIMEOUT_SECONDS</code>).</p>
+              <button type="button" onClick={() => void runTest()} disabled={test === "running"}>
+                {test === "running" ? "Testing…" : "Test the language model"}
+              </button>
+              <div role="status" aria-live="polite">
+                {test !== null && test !== "running" && (test.ok ? (
+                  <p className="ok">Answered in {test.ms} ms{test.model !== null ? ` (${test.model})` : ""}.</p>
+                ) : (
+                  <p className="bad">Failed after {test.ms} ms: {test.error}. A 503 "high demand" error is Google being busy: try again in a minute.</p>
+                ))}
+              </div>
+            </section>
+
+            <section className="card">
+              <h2>Voices {pill(ready.voices)}</h2>
+              <p className="muted">
+                <strong>Local</strong> voices run on your computer, free (<code>scripts/setup-speech.ps1</code>). <strong>Cloud</strong> voices use your
+                Gemini key and cover every language (the spoken text goes to Google). Cloud voices fill in wherever no local voice exists; switch them
+                off with <code>PODCLASS_CLOUD_VOICE=off</code>. Only original synthetic voices are used.
+              </p>
+              <ul className="status-list">
+                <Row label="Speech" ok={status.speech.on} detail={status.speech.on ? languageDetail(status.speech.languages, status.speech.hindi) + (status.speech.cloud ? ". Cloud voices on" : ". Cloud voices off") : "add a Gemini key or run scripts/setup-speech.ps1"} />
+              </ul>
+            </section>
+
+            <section className="card">
+              <h2>Listening {pill(ready.listening)}</h2>
+              <p className="muted">Lets you ask questions by voice. Whisper on your computer first; the Gemini key for other languages.</p>
+              <ul className="status-list">
+                <Row label="Speech to text" ok={status.listening.on} detail={status.listening.on ? languageDetail(status.listening.languages, status.listening.hindi) : "set PODCLASS_STT_MODEL_DIR, or add a Gemini key"} />
+              </ul>
+            </section>
+
+            <section className="card">
+              <h2>Photos {pill(ready.photos)}</h2>
+              <p className="muted">Pictures of notes are read by the language model. Uploaded notes are only ever treated as material to teach from.</p>
+            </section>
+          </div>
+
+          <section className="card">
+            <h2>Recent Google calls</h2>
+            <p className="muted">The last calls this server made and how long each took. If a lesson feels slow, this shows which call waited, which model, and why (for example HTTP 429 = rate limit, 503 = busy).</p>
+            {calls.length === 0 ? (
+              <p className="muted">No calls yet. Make a lesson, then press Refresh.</p>
+            ) : (
+              <table className="calls">
+                <thead>
+                  <tr><th>Time</th><th>Kind</th><th>Model</th><th>Result</th><th>Took</th></tr>
+                </thead>
+                <tbody>
+                  {calls.slice(0, 25).map((c, i) => (
+                    <tr key={`${c.at}-${i}`}>
+                      <td>{new Date(c.at).toLocaleTimeString()}</td>
+                      <td>{c.kind}</td>
+                      <td>{c.target}</td>
+                      <td className={c.outcome === "ok" ? "ok" : "bad"}>{c.outcome}</td>
+                      <td>{(c.ms / 1000).toFixed(1)} s</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
         </>
       )}
-      <button type="button" onClick={() => void load()}>
-        Refresh
-      </button>
-    </section>
+    </div>
   );
 }

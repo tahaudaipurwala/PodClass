@@ -10,6 +10,7 @@
 #include "services/lesson_events.hpp"
 #include "util/ids.hpp"
 #include <algorithm>
+#include "util/progress.hpp"
 #include <chrono>
 #include <cstdio>
 #include <future>
@@ -93,6 +94,7 @@ void LessonService::publish(const std::string& id, std::string type, std::string
 // The terminal event is published only if finish() won: a lesson that already
 // finished (say, completed just before a late cancel) must not announce twice.
 void LessonService::finish_with(const std::string& id, const Error& error) {
+    util::Progress::instance().clear(id);
     if (error.code == ErrorCode::Cancelled) {
         if (repository_->finish(id, storage::LessonStatus::Cancelled, std::nullopt)) {
             publish(id, "lesson.cancelled", cancelled_event_data(), true);
@@ -109,6 +111,7 @@ void LessonService::run(const std::string& id, const LessonRequest& request,
         finish_with(id, Error{ErrorCode::Cancelled, "cancelled"});
         return;
     }
+    util::Progress::instance().set(id, "Writing the lesson with the language model");
     auto generated = engine_.generate(request.notes, {request.language, request.level, request.part_brief}, token);
     if (!generated) {
         finish_with(id, generated.error());
@@ -172,6 +175,7 @@ void LessonService::run(const std::string& id, const LessonRequest& request,
         stored.grounding = grounding.score(segment.spoken_text);
 
         if (voice_usable) {
+            util::Progress::instance().set(id, "Adding the voice: part " + std::to_string(i + 1) + " of " + std::to_string(lesson.segments.size()));
             for (std::size_t k = 0; k < window; ++k) start(i + k);
             auto clip = ahead[i].get();
             if (!clip && window > 1 && clip.error().code != ErrorCode::Cancelled && !token.stop_requested()) {
@@ -213,6 +217,7 @@ void LessonService::run(const std::string& id, const LessonRequest& request,
         publish(id, "segment.ready", segment_event_data(stored));
     }
     wait_all();
+    util::Progress::instance().clear(id);
     std::fprintf(stderr, "[lesson %s] voice rendering took %lld ms (%zu parts, %zu at a time)\n", id.c_str(),
                  static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
                                             std::chrono::steady_clock::now() - started).count()),

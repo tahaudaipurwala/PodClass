@@ -1,6 +1,7 @@
 #include "providers/gemini/gemini_tts_engine.hpp"
 
 #include <algorithm>
+#include "util/call_log.hpp"
 
 #include <array>
 #include <cmath>
@@ -266,7 +267,10 @@ Result<audio::AudioClip> GeminiTtsEngine::one_piece(std::string_view text, std::
         }
         request.timeout = config_.timeout;
         if (auto gate = acquire(token); !gate) return gate.error();
+        util::CallTimer timer("voice", config_.model);
         auto response = http_->send(request, token);
+        timer.outcome(!response ? "failed: " + response.error().message.substr(0, 80)
+                                : (response->status >= 200 && response->status < 300 ? "ok" : "HTTP " + std::to_string(response->status)));
         const bool limited = response && response->status == 429;
         release(limited, attempt);
         if (!response) return std::move(response).error();
@@ -279,6 +283,14 @@ Result<audio::AudioClip> GeminiTtsEngine::one_piece(std::string_view text, std::
         if (!legacy && (status == 404 || status == 405)) {
             use_generate_content_.store(true);
             continue;
+        }
+        // A per-day quota (or a limit of 0) will not clear in a minute: waiting would only make the lesson look hung.
+        const bool daily = status == 429 && (response->body.find("PerDay") != std::string::npos ||
+                                             response->body.find("limit: 0") != std::string::npos);
+        if (daily) {
+            return Error{ErrorCode::RateLimited,
+                         "Google's daily free quota for cloud voices is used up (or is zero for this key). Use a local voice, "
+                         "enable billing, or try tomorrow" + suffix};
         }
         if (status == 429 && attempt < config_.max_attempts) continue;  // acquire() waits out the shared cool-down
         switch (status) {

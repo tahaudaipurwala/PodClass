@@ -14,6 +14,33 @@ import { TutorPanel } from "../tutor/TutorPanel";
 import type { RecorderDeps } from "../voice/useRecorder";
 import { useTutor } from "../tutor/useTutor";
 
+/** Live "what is it doing, for how long" line, so a slow step is visible instead of a silent spinner. */
+function Elapsed({ api, lessonId }: { api: Pick<ApiClient, "getLesson">; lessonId: string }) {
+  const [seconds, setSeconds] = useState(0);
+  const [stage, setStage] = useState<string | null>(null);
+  useEffect(() => {
+    const t = window.setInterval(() => setSeconds((n) => n + 1), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  useEffect(() => {
+    let live = true;
+    const poll = () => {
+      api.getLesson(lessonId).then((l) => live && setStage(l.stage ?? null), () => undefined);
+    };
+    poll();
+    const t = window.setInterval(poll, 3000);
+    return () => {
+      live = false;
+      window.clearInterval(t);
+    };
+  }, [api, lessonId]);
+  return (
+    <p className="muted" aria-live="off">
+      {stage ?? "Starting"} · {seconds}s{seconds > 60 ? ". This is slower than usual: Settings → Recent Google calls shows which step is waiting." : ""}
+    </p>
+  );
+}
+
 const STATUS_TEXT: Record<LessonStatus, string> = {
   generating: "Preparing your lesson…",
   completed: "Lesson ready",
@@ -217,6 +244,7 @@ export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSou
           {STATUS_TEXT[lesson.status]}
           {generating && ` (${lesson.segments.length} ${lesson.segments.length === 1 ? "part" : "parts"} so far)`}
         </p>
+        {generating && <Elapsed api={api} lessonId={lessonId} />}
         {hint !== null && <p className="muted">{hint}</p>}
         {lesson.status === "failed" && lesson.error !== null && (
           <p role="alert" className="error">

@@ -44,7 +44,7 @@ import type {
   SessionPartStatus,
   SessionStatus,
   ServerStatus,
-  LlmTestResult,
+  CallRecord, LlmTestResult,
   AgentSnapshot,
   ReviewCard,
   ReviewGrade,
@@ -268,6 +268,8 @@ export function parseLesson(value: unknown): Lesson {
     level,
     voice: typeof value["voice"] === "string" ? value["voice"] : "", // older servers have none
     error: parseLessonError(value["error"]),
+    audio_note: typeof value["audio_note"] === "string" ? value["audio_note"] : null,
+    stage: typeof value["stage"] === "string" ? value["stage"] : null,
     created_at,
     updated_at,
     segments: segments.map(parseSegment),
@@ -686,6 +688,7 @@ export interface ApiClient {
   getStatus(signal?: AbortSignal): Promise<ServerStatus>;
   /** Sends one tiny prompt to the language model and reports whether it answered and how fast. */
   testLlm(signal?: AbortSignal): Promise<LlmTestResult>;
+  getRecentCalls(signal?: AbortSignal): Promise<CallRecord[]>;
   createLesson(request: CreateLessonRequest, signal?: AbortSignal): Promise<CreatedLesson>;
   getLesson(id: string, signal?: AbortSignal): Promise<Lesson>;
   listLessons(limit?: number, offset?: number, signal?: AbortSignal): Promise<LessonSummary[]>;
@@ -927,6 +930,17 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
     async getStatus(signal) {
       return parseServerStatus(await request("/api/v1/status", signal ? { signal } : {}));
+    },
+    async getRecentCalls(signal) {
+      const raw = await request("/api/v1/status/calls", signal ? { signal } : {});
+      const list = isObject(raw) && Array.isArray(raw["calls"]) ? raw["calls"] : [];
+      return list.filter(isObject).map((c) => ({
+        at: typeof c["at"] === "number" ? c["at"] : 0,
+        kind: typeof c["kind"] === "string" ? c["kind"] : "",
+        target: typeof c["target"] === "string" ? c["target"] : "",
+        outcome: typeof c["outcome"] === "string" ? c["outcome"] : "",
+        ms: typeof c["ms"] === "number" ? c["ms"] : 0,
+      }));
     },
     async testLlm(signal) {
       return parseLlmTest(await request("/api/v1/status/test-llm", { method: "POST", ...(signal ? { signal } : {}) }));

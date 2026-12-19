@@ -262,6 +262,20 @@ public:
 };
 }  // namespace
 
+TEST(GeminiTts, ADailyQuotaFailsAtOnceWithAClearReason) {
+    auto http = std::make_shared<FakeHttp>();
+    http->statuses = {429};
+    http->bodies = {R"({"error":{"message":"Quota exceeded for metric ... PerDay limit: 0"}})"};
+    GeminiTtsEngine engine(quick_config(), http);
+    TtsRequest r;
+    r.text = "x.";
+    r.language = "ko";
+    auto out = engine.synthesize(r, std::stop_token{});
+    ASSERT_FALSE(out.has_value());
+    EXPECT_NE(out.error().message.find("daily"), std::string::npos);
+    EXPECT_EQ(http->seen.size(), 1U);  // not retried
+}
+
 TEST(GeminiTts, ManyAtOnceStayUnderTheLimitAndSurviveARateLimit) {
     auto http = std::make_shared<CountingHttp>();
     auto cfg = quick_config();
@@ -492,4 +506,19 @@ TEST(GeminiStt, UsesTheNextModelAndExplainsARejectedKey) {
     const auto r = e2.transcribe(one_second(), std::stop_token{});
     ASSERT_FALSE(r.has_value());
     EXPECT_NE(r.error().message.find("did not accept"), std::string::npos);
+}
+
+TEST(GeminiLlm, StopsWaitingAfterTheTotalBudget) {
+    auto http = std::make_shared<FakeHttp>();
+    http->statuses = {503};
+    http->bodies = {R"({"error":{"message":"busy"}})"};
+    auto cfg = llm_config();
+    cfg.total_budget = std::chrono::seconds(0);
+    podclass::providers::gemini::GeminiProvider p(cfg, http);
+    podclass::providers::LlmRequest r;
+    r.user_content = "x";
+    auto out = p.complete(r, std::stop_token{});
+    ASSERT_FALSE(out.has_value());
+    EXPECT_EQ(out.error().code, podclass::ErrorCode::Timeout);
+    EXPECT_TRUE(http->seen.empty());
 }

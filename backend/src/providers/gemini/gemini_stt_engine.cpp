@@ -1,4 +1,5 @@
 #include "providers/gemini/gemini_stt_engine.hpp"
+#include "util/call_log.hpp"
 
 #include <thread>
 
@@ -64,7 +65,9 @@ Result<SttResult> GeminiSttEngine::transcribe(const SttRequest& request, std::st
     for (const auto& model : config_.models) {
         http.url = config_.base_url + "/models/" + model + ":generateContent";
         for (std::size_t attempt = 0;; ++attempt) {
+            util::CallTimer timer("listening", model);
             auto response = http_->send(http, token);
+            timer.outcome(!response ? "failed" : (response->status >= 200 && response->status < 300 ? "ok" : "HTTP " + std::to_string(response->status)));
             if (token.stop_requested()) return Error{ErrorCode::Cancelled, "cancelled while Gemini was listening"};
             if (!response) {
                 last = std::move(response).error();

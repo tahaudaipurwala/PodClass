@@ -1,4 +1,5 @@
 #include "api/lesson_routes.hpp"
+#include "util/progress.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -99,7 +100,11 @@ void register_lesson_routes(Router& router, std::shared_ptr<services::LessonServ
                          if (!record) {
                              return error_response(record.error(), request.request_id);
                          }
-                         return json_response(200, lesson_to_json(*record));
+                         auto body = lesson_to_json(*record);
+                         if (record->status == storage::LessonStatus::Generating) {
+                             if (auto stage = util::Progress::instance().get(record->id); !stage.empty()) body["stage"] = stage;
+                         }
+                         return json_response(200, body);
                      }});
 
     router.add(Route{
