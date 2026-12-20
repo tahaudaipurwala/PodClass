@@ -42,3 +42,20 @@ describe("SettingsPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("not running");
   });
 });
+
+describe("Check everything", () => {
+  it("runs every step in order and explains a failure in plain words", async () => {
+    const calls: string[] = [];
+    const diagnose = async (step: string) => {
+      calls.push(step);
+      return step === "long"
+        ? { step, ok: false, ms: 75000, detail: "no response before the read timeout", hint: "Google did not answer in time." }
+        : { step, ok: true, ms: 800, detail: "fine", hint: "" };
+    };
+    render(<SettingsPage api={{ getStatus: async () => status, testLlm: async () => ({ ok: true, ms: 5, model: "m", error: null }), diagnose }} />);
+    await userEvent.click(await screen.findByRole("button", { name: /check everything/i }));
+    await screen.findByText(/Google did not answer in time/);
+    expect(calls).toEqual(["key", "quick", "long", "json", "lesson", "podcast", "voice", "cloudvoice"]);
+    expect(screen.getByRole("button", { name: /copy report/i })).toBeInTheDocument();
+  });
+});

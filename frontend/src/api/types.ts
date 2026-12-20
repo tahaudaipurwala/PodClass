@@ -369,6 +369,14 @@ export interface ServerStatus {
   photoReading: boolean;
 }
 
+export interface DiagnoseStep {
+  step: string;
+  ok: boolean;
+  ms: number;
+  detail: string;
+  hint: string;
+}
+
 export interface CallRecord {
   at: number;
   kind: string;

@@ -191,6 +191,8 @@ int main(int argc, char** argv) {
         status.hindi_listening = listener != nullptr && listener->can_hear("hi");
         status.photo_reading = chain.provider->supports_images();
         podclass::api::register_status_routes(router, status, chain.provider);
+        podclass::api::register_diagnose_routes(router, {chain.provider, podclass::app::make_http_client(settings), voice,
+                                                         settings.gemini_api_key, settings.gemini_base_url});
     }
     podclass::api::register_lesson_routes(router, service, lessons, hub);
     podclass::api::register_tutor_routes(router, tutor);

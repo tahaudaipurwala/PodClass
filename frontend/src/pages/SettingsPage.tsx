@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ApiClient } from "../api/client";
-import type { CallRecord, LlmTestResult, ServerStatus } from "../api/types";
+import type { CallRecord, DiagnoseStep, LlmTestResult, ServerStatus } from "../api/types";
 
 function Row({ label, ok, detail }: { label: string; ok: boolean; detail: string }) {
   return (
@@ -27,9 +27,11 @@ function languageDetail(codes: string[], hindi: boolean): string {
   return hindi ? "English and Hindi" : "English only";
 }
 
-export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "testLlm"> & Partial<Pick<ApiClient, "getRecentCalls">> }) {
+export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "testLlm"> & Partial<Pick<ApiClient, "getRecentCalls" | "diagnose">> }) {
   const [status, setStatus] = useState<ServerStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  type Check = { step: string; label: string; state: "wait" | "run" | "done"; result?: DiagnoseStep };
+  const [checks, setChecks] = useState<Check[]>([]);
   const [calls, setCalls] = useState<CallRecord[]>([]);
   const [test, setTest] = useState<LlmTestResult | "running" | null>(null);
 
@@ -56,6 +58,42 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
     } catch (e) {
       setTest({ ok: false, ms: 0, model: null, error: e instanceof Error ? e.message : "The test failed." });
     }
+  }
+
+  const CHECKS: [string, string][] = [
+    ["key", "Google accepts the key"],
+    ["quick", "Short answer"],
+    ["long", "Long answer (lesson size)"],
+    ["json", "Structured answer"],
+    ["lesson", "A real lesson (same request as the Lesson page)"],
+    ["podcast", "A real 3-host podcast script"],
+    ["voice", "Default voice speaks"],
+    ["cloudvoice", "Google cloud voice speaks"],
+  ];
+
+  async function runChecks() {
+    if (!api.diagnose) return;
+    const list: Check[] = CHECKS.map(([step, label]) => ({ step, label, state: "wait" }));
+    setChecks(list);
+    for (let i = 0; i < list.length; i += 1) {
+      list[i] = { ...list[i]!, state: "run" };
+      setChecks([...list]);
+      let result: DiagnoseStep;
+      try {
+        result = await api.diagnose(list[i]!.step);
+      } catch (e) {
+        result = { step: list[i]!.step, ok: false, ms: 0, detail: e instanceof Error ? e.message : "The call failed.", hint: "The PodClass server did not answer. Is it running?" };
+      }
+      list[i] = { ...list[i]!, state: "done", result };
+      setChecks([...list]);
+    }
+    if (api.getRecentCalls) setCalls(await api.getRecentCalls().catch(() => []));
+  }
+
+  function reportText(): string {
+    return checks
+      .map((c) => `${c.label}: ${c.result ? (c.result.ok ? "OK" : "FAILED") : "not run"} (${c.result ? (c.result.ms / 1000).toFixed(1) : "-"} s) ${c.result?.detail ?? ""}`)
+      .join("\n");
   }
 
   const ready = status === null ? null : {
@@ -149,6 +187,39 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
               <p className="muted">Pictures of notes are read by the language model. Uploaded notes are only ever treated as material to teach from.</p>
             </section>
           </div>
+
+          <section className="card">
+            <h2>Check everything</h2>
+            <p className="muted">
+              Runs one real, timed call for each part, in order, and says in plain words what is wrong. It uses a little of your Google quota and can take a
+              few minutes if Google is slow. If something fails, press Copy report and send it to the developer.
+            </p>
+            <button type="button" onClick={() => void runChecks()} disabled={checks.some((c) => c.state === "run")}>
+              {checks.some((c) => c.state === "run") ? "Checking…" : "Check everything"}
+            </button>{" "}
+            {checks.length > 0 && (
+              <button type="button" onClick={() => void navigator.clipboard?.writeText(reportText())}>
+                Copy report
+              </button>
+            )}
+            {checks.length > 0 && (
+              <table className="calls">
+                <thead>
+                  <tr><th>Part</th><th>Result</th><th>Took</th><th>What it means</th></tr>
+                </thead>
+                <tbody>
+                  {checks.map((c) => (
+                    <tr key={c.step}>
+                      <td>{c.label}</td>
+                      <td className={c.result ? (c.result.ok ? "ok" : "bad") : "muted"}>{c.state === "wait" ? "waiting" : c.state === "run" ? "checking…" : c.result?.ok ? "works" : "failed"}</td>
+                      <td>{c.result ? `${(c.result.ms / 1000).toFixed(1)} s` : ""}</td>
+                      <td>{c.result ? `${c.result.detail}${c.result.hint ? ` ${c.result.hint}` : ""}` : ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
 
           <section className="card">
             <h2>Recent Google calls</h2>

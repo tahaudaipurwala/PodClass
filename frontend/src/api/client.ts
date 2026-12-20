@@ -44,7 +44,7 @@ import type {
   SessionPartStatus,
   SessionStatus,
   ServerStatus,
-  CallRecord, LlmTestResult,
+  CallRecord, DiagnoseStep, LlmTestResult,
   AgentSnapshot,
   ReviewCard,
   ReviewGrade,
@@ -689,6 +689,8 @@ export interface ApiClient {
   /** Sends one tiny prompt to the language model and reports whether it answered and how fast. */
   testLlm(signal?: AbortSignal, kind?: "quick" | "long" | "json"): Promise<LlmTestResult>;
   getRecentCalls(signal?: AbortSignal): Promise<CallRecord[]>;
+  /** One real, timed call to Google (key, quick, long, json, lesson, podcast, voice, cloudvoice). */
+  diagnose(step: string, signal?: AbortSignal): Promise<DiagnoseStep>;
   createLesson(request: CreateLessonRequest, signal?: AbortSignal): Promise<CreatedLesson>;
   getLesson(id: string, signal?: AbortSignal): Promise<Lesson>;
   listLessons(limit?: number, offset?: number, signal?: AbortSignal): Promise<LessonSummary[]>;
@@ -930,6 +932,17 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
     async getStatus(signal) {
       return parseServerStatus(await request("/api/v1/status", signal ? { signal } : {}));
+    },
+    async diagnose(step, signal) {
+      const raw = await request(`/api/v1/status/diagnose?step=${encodeURIComponent(step)}`, { method: "POST", ...(signal ? { signal } : {}) });
+      const o = isObject(raw) ? raw : {};
+      return {
+        step,
+        ok: o["ok"] === true,
+        ms: typeof o["ms"] === "number" ? o["ms"] : 0,
+        detail: typeof o["detail"] === "string" ? o["detail"] : "",
+        hint: typeof o["hint"] === "string" ? o["hint"] : "",
+      };
     },
     async getRecentCalls(signal) {
       const raw = await request("/api/v1/status/calls", signal ? { signal } : {});

@@ -24,6 +24,9 @@ class H(http.server.BaseHTTPRequestHandler):
         r=urllib.request.Request('http://127.0.0.1:18990/v1/chat/completions',data=json.dumps({"messages":[{"role":"system","content":"\n".join(p.get("text","") for p in (req.get('systemInstruction') or req.get('system_instruction') or {}).get("parts",[]))},{"role":"user","content":"\n".join(p.get("text","") for c in req.get('contents',[]) for p in c.get("parts",[]))}]}).encode(),headers={'Content-Type':'application/json'})
         o=json.loads(urllib.request.urlopen(r).read())['choices'][0]['message']['content']
         return self.out(200,{"candidates":[{"content":{"parts":[{"text":o}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":5}})
+    def do_GET(self):
+        if self.headers.get('x-goog-api-key')!='AQ.fakekeyfakekeyfakekeyfakekeyfakekeyfakekey1': return self.out(403,{"error":{"code":403,"message":"API key not valid"}})
+        return self.out(200,{"models":[{"name":"models/gemini-3.8-flash"}]})
     def out(self,c,b):
         d=json.dumps(b).encode(); self.send_response(c); self.send_header('Content-Type','application/json'); self.send_header('Content-Length',str(len(d))); self.end_headers(); self.wfile.write(d)
     def log_message(self,*a): pass

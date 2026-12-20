@@ -6,7 +6,9 @@
 #include <vector>
 
 #include "api/router.hpp"
+#include "providers/http_client.hpp"
 #include "providers/llm_provider.hpp"
+#include "providers/tts_engine.hpp"
 
 namespace podclass::api {
 
@@ -32,5 +34,18 @@ struct StatusInfo {
 // POST /api/v1/status/test-llm -> sends one tiny prompt: {"ok":bool,"ms":N,"model":"..","error":".."}
 void register_status_routes(Router& router, StatusInfo info,
                             std::shared_ptr<providers::ILLMProvider> llm);
+
+// What the one-click "Check everything" needs. Nothing here is ever sent to the browser.
+struct DiagnoseDeps {
+    std::shared_ptr<providers::ILLMProvider> llm;
+    std::shared_ptr<providers::IHttpClient> http;
+    std::shared_ptr<providers::ITTSEngine> tts;  // may be null
+    std::string gemini_key;
+    std::string gemini_base_url;  // empty = Google
+};
+
+// POST /api/v1/status/diagnose?step=key|quick|long|json|lesson|podcast|voice
+//   -> {"step","ok","ms","detail","hint"}. Each step is one real call, timed, with a plain-words verdict.
+void register_diagnose_routes(Router& router, DiagnoseDeps deps);
 
 }  // namespace podclass::api
