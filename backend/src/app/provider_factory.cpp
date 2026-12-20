@@ -29,10 +29,36 @@ std::shared_ptr<providers::IHttpClient> make_http_client(const config::Settings&
     return std::make_shared<transport::HttpsClient>(options);
 }
 
+std::shared_ptr<providers::ILLMProvider> make_custom_provider(const CustomConnection& custom, const config::Settings& settings,
+                                                              std::shared_ptr<providers::IHttpClient> http) {
+    if (custom.kind == "gemini") {
+        providers::gemini::GeminiConfig gemini;
+        gemini.api_key = custom.api_key;
+        if (!custom.model.empty()) gemini.model = custom.model;
+        if (!custom.base_url.empty()) gemini.base_url = custom.base_url;
+        gemini.timeout = std::chrono::seconds(settings.llm_timeout_seconds);
+        gemini.max_long_calls = settings.llm_long_calls;
+        gemini.max_quick_calls = settings.llm_quick_calls;
+        return std::make_shared<providers::gemini::GeminiProvider>(gemini, std::move(http));
+    }
+    providers::openai_compat::OpenAiCompatConfig config;
+    config.provider_name = "your-ai";
+    config.base_url = custom.base_url;
+    config.api_key = custom.api_key;
+    config.require_api_key = !custom.api_key.empty();  // a local model needs none
+    config.model = custom.model;
+    return std::make_shared<providers::openai_compat::OpenAiCompatProvider>(config, std::move(http));
+}
+
 LlmChain make_llm_chain(const config::Settings& settings,
-                        std::shared_ptr<providers::IHttpClient> http) {
+                        std::shared_ptr<providers::IHttpClient> http,
+                        const std::optional<CustomConnection>& custom) {
     std::vector<std::shared_ptr<providers::ILLMProvider>> chain;
     std::string names;
+    if (custom) {  // the person's own choice goes first; the server's own keys stay as the backup
+        chain.push_back(make_custom_provider(*custom, settings, http));
+        names += "your-ai ";
+    }
     if (!settings.gemini_api_key.empty()) {
         providers::gemini::GeminiConfig gemini;
         gemini.api_key = settings.gemini_api_key;

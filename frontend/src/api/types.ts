@@ -385,6 +385,26 @@ export interface CallRecord {
   ms: number;
 }
 
+export interface ConnectionInfo {
+  configured: boolean;
+  kind: "gemini" | "openai";
+  baseUrl: string;
+  model: string;
+  /** Whether a key is saved on the server. The key itself is never sent to the browser. */
+  keySet: boolean;
+  canEdit: boolean;
+  /** What the server is using right now, e.g. "your-ai gemini". */
+  active: string;
+}
+
+export interface ConnectionInput {
+  kind: "gemini" | "openai";
+  baseUrl: string;
+  model: string;
+  /** Empty = keep the key already saved. */
+  apiKey: string;
+}
+
 export interface UsageRow {
   kind: string;
   model: string;

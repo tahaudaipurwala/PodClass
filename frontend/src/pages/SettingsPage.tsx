@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { YourAiCard } from "./YourAiCard";
 import type { ApiClient } from "../api/client";
 import type { CallRecord, UsageRow, DiagnoseStep, LlmTestResult, ServerStatus } from "../api/types";
 
@@ -27,7 +28,7 @@ function languageDetail(codes: string[], hindi: boolean): string {
   return hindi ? "English and Hindi" : "English only";
 }
 
-export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "testLlm"> & Partial<Pick<ApiClient, "getRecentCalls" | "getUsage" | "diagnose">> }) {
+export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "testLlm"> & Partial<Pick<ApiClient, "getRecentCalls" | "getUsage" | "diagnose" | "getConnection" | "saveConnection" | "removeConnection" | "testConnection">> }) {
   const [status, setStatus] = useState<ServerStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   type Check = { step: string; label: string; state: "wait" | "run" | "done"; result?: DiagnoseStep };
@@ -222,6 +223,10 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
               </table>
             )}
           </section>
+
+          {api.getConnection && api.saveConnection && api.removeConnection && api.testConnection && (
+            <YourAiCard api={{ getConnection: api.getConnection, saveConnection: api.saveConnection, removeConnection: api.removeConnection, testConnection: api.testConnection }} />
+          )}
 
           <section className="card">
             <h2>Google requests used today</h2>

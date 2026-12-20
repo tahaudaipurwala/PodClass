@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "config/settings.hpp"
@@ -14,6 +15,15 @@
 #include "providers/tts_engine.hpp"
 
 namespace podclass::app {
+
+// The AI the person connected in Settings ("Your own AI"): a Gemini key, or anything that speaks the OpenAI chat API
+// (OpenAI, Groq, OpenRouter, a local Ollama or LM Studio).
+struct CustomConnection {
+    std::string kind = "openai";  // "gemini" or "openai"
+    std::string base_url;         // openai kind: e.g. http://localhost:11434/v1; gemini kind: empty = Google's address
+    std::string model;
+    std::string api_key;          // never sent back to the browser, never logged
+};
 
 struct LlmChain {
     std::shared_ptr<providers::ILLMProvider> provider;  // null when nothing is configured
@@ -27,7 +37,12 @@ struct LlmChain {
 // Gemini (free default) -> Groq (free fallback) -> local llama-server, using
 // whichever are configured. `provider` is null if none is.
 [[nodiscard]] LlmChain make_llm_chain(const config::Settings& settings,
-                                      std::shared_ptr<providers::IHttpClient> http);
+                                      std::shared_ptr<providers::IHttpClient> http,
+                                      const std::optional<CustomConnection>& custom = std::nullopt);
+
+// Just the custom connection, as a provider (used to test it before saving).
+[[nodiscard]] std::shared_ptr<providers::ILLMProvider> make_custom_provider(
+    const CustomConnection& custom, const config::Settings& settings, std::shared_ptr<providers::IHttpClient> http);
 
 // The offline voice (sherpa-onnx + Kokoro). Errors say exactly what is missing
 // (build option, model folder, lexicon).

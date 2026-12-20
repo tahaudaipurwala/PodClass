@@ -19,6 +19,9 @@
 #include "api/agent_routes.hpp"
 #include "api/review_routes.hpp"
 #include "api/auth_routes.hpp"
+#include "app/connection_routes.hpp"
+#include "app/connection_store.hpp"
+#include "providers/switchable_llm_provider.hpp"
 #include "util/call_log.hpp"
 #include "services/auth_service.hpp"
 #include "services/review_service.hpp"
@@ -107,17 +110,23 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    const auto chain =
-        podclass::app::make_llm_chain(settings, podclass::app::make_http_client(settings));
-    if (!chain.provider) {
-        std::cerr << "error: no LLM provider is configured. Set GEMINI_API_KEY (free key: "
-                     "https://aistudio.google.com/apikey) in backend/.env; see .env.example.\n";
-        return 2;
-    }
-
     const std::filesystem::path data_dir = settings.data_dir;
     std::error_code ec;
     std::filesystem::create_directories(data_dir, ec);
+    // The language model is swappable at run time (Settings -> Your own AI). Nothing configured is allowed: the page
+    // then says so and lets the person connect one.
+    auto http_for_llm = podclass::app::make_http_client(settings);
+    auto connection_store = std::make_shared<podclass::app::ConnectionStore>(data_dir, settings.secret_key);
+    auto switchable = std::make_shared<podclass::providers::SwitchableLlmProvider>();
+    podclass::app::ConnectionDeps connection_deps{settings, http_for_llm, connection_store, switchable, {}};
+    struct Chain { std::shared_ptr<podclass::providers::ILLMProvider> provider; std::string description; } chain;
+    chain.provider = switchable;
+    chain.description = podclass::app::apply_connection(connection_deps);
+    if (!switchable->connected()) {
+        chain.description = "NOT CONNECTED yet";
+        std::cerr << "warning: no AI is connected. Put GEMINI_API_KEY in backend/.env (free key: https://aistudio.google.com/apikey) "
+                     "or open Settings -> Your own AI in the app.\n";
+    }
     auto repository =
         podclass::storage::SqliteLessonRepository::open({data_dir / "podclass.db", {}});
     if (!repository) {
@@ -190,7 +199,7 @@ int main(int argc, char** argv) {
         }
         status.listening_on = listener != nullptr;
         status.hindi_listening = listener != nullptr && listener->can_hear("hi");
-        status.photo_reading = chain.provider->supports_images();
+        status.photo_reading = switchable->supports_images();
         podclass::api::register_status_routes(router, status, chain.provider);
         podclass::api::register_diagnose_routes(router, {chain.provider, podclass::app::make_http_client(settings), voice,
                                                          settings.gemini_api_key, settings.gemini_base_url});
@@ -218,6 +227,11 @@ int main(int argc, char** argv) {
     auto auth = std::make_shared<podclass::services::AuthService>(
         sqlite, [] { return static_cast<std::int64_t>(std::time(nullptr)); }, auth_options);
     podclass::api::register_auth_routes(router, auth, {settings.auth_required, settings.cookie_secure});
+    connection_deps.username_of = [sqlite](const std::string& id) {
+        const auto found = sqlite->find_user_by_id(id);
+        return found && found->has_value() ? (*found)->username : std::string{};
+    };
+    podclass::app::register_connection_routes(router, connection_deps);
     auto agent = std::make_shared<podclass::services::AgentService>(
         chain.provider, podclass::app::make_agent_toolbox(status, lessons, service, podcasts));
     podclass::api::register_agent_routes(router, agent);
@@ -257,7 +271,7 @@ int main(int argc, char** argv) {
     auto image_store = std::make_shared<podclass::storage::ImageStore>(data_dir / "images");
     podclass::api::register_image_routes(router, image_store);
     std::shared_ptr<podclass::providers::IOCREngine> ocr;
-    if (chain.provider->supports_images()) ocr = std::make_shared<podclass::providers::LlmOcrEngine>(chain.provider);
+    if (switchable->supports_images()) ocr = std::make_shared<podclass::providers::LlmOcrEngine>(chain.provider);
     podclass::api::register_ocr_routes(router, image_store, ocr);
     podclass::api::register_stt_routes(router, listener);
     podclass::util::CallLog::instance().persist_to(data_dir / "usage_today.json");

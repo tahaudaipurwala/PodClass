@@ -86,6 +86,7 @@ add_library(podclass_core STATIC
     src/api/auth_routes.cpp
     src/api/ownership.cpp
     src/util/crypto.cpp
+    src/util/secret_box.cpp
     src/services/agent_service.cpp
     src/app/agent_toolbox.cpp
     src/services/voice_preview.cpp
@@ -133,7 +134,7 @@ add_library(podclass_core STATIC
     src/api/tutor_routes.cpp)
 
 # Composition root helpers (settings -> real providers), shared by the CLI and the server.
-add_library(podclass_app STATIC src/app/provider_factory.cpp)
+add_library(podclass_app STATIC src/app/provider_factory.cpp src/app/connection_store.cpp src/app/connection_routes.cpp)
 target_include_directories(podclass_app PUBLIC src)
 target_link_libraries(podclass_app PUBLIC podclass_core PRIVATE podclass_warnings)
 target_include_directories(podclass_core PUBLIC
@@ -251,6 +252,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/auth_test.cpp
         tests/unit/ownership_test.cpp
         tests/unit/call_log_usage_test.cpp
+        tests/unit/connection_store_test.cpp
         tests/unit/sha256_test.cpp
         tests/unit/ids_test.cpp
         tests/unit/audio_store_test.cpp
@@ -270,7 +272,7 @@ if(PODCLASS_BUILD_TESTS)
     target_compile_definitions(podclass_unit_tests PRIVATE
         PODCLASS_REPO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
     target_link_libraries(podclass_unit_tests PRIVATE
-        podclass_core podclass_warnings SQLiteCpp GTest::gtest GTest::gtest_main)
+        podclass_core podclass_app podclass_warnings SQLiteCpp GTest::gtest GTest::gtest_main)
 
     # Integration tests: real HttpsClient against a local server (no internet).
     add_executable(podclass_integration_tests

@@ -64,6 +64,8 @@ struct Settings {
     std::vector<std::string> cors_origins;
     // PODCLASS_AUTH=required: every request except /health and /auth/* needs a signed-in session. Default off.
     bool auth_required = false;
+    std::string admin_user;         // PODCLASS_ADMIN_USER: with sign-in on, the only account that may change the AI connection
+    std::string secret_key;         // PODCLASS_SECRET_KEY: passphrase that encrypts saved keys (default: a random file in the data folder)
     std::string invite_code;        // PODCLASS_INVITE_CODE: needed to register. Empty = only the very first account may register.
     bool cookie_secure = false;     // PODCLASS_COOKIE_SECURE=1: mark the session cookie Secure (set when served over HTTPS)
     std::vector<std::string> cors_invalid;   // entries that were not a plain origin (the server refuses to start)

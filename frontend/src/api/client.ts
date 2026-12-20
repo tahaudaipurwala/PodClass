@@ -44,7 +44,7 @@ import type {
   SessionPartStatus,
   SessionStatus,
   ServerStatus,
-  CallRecord, UsageRow, DiagnoseStep, LlmTestResult,
+  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, DiagnoseStep, LlmTestResult,
   AgentSnapshot,
   ReviewCard,
   ReviewGrade,
@@ -185,6 +185,24 @@ export function parseOcr(value: unknown): OcrResult {
 export const OUTDATED_SERVER_MESSAGE =
   "This page is newer than the PodClass server that is running: the server does not have this feature yet. " +
   "Stop the server, then start it with  .\\scripts\\run-dev.ps1  (it rebuilds the server first).";
+
+function connectionBody(input: ConnectionInput) {
+  return { kind: input.kind, base_url: input.baseUrl, model: input.model, api_key: input.apiKey };
+}
+
+export function parseConnection(value: unknown): ConnectionInfo {
+  const o = isObject(value) ? value : {};
+  const str = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : "");
+  return {
+    configured: o["configured"] === true,
+    kind: o["kind"] === "gemini" ? "gemini" : "openai",
+    baseUrl: str("base_url"),
+    model: str("model"),
+    keySet: o["key_set"] === true,
+    canEdit: o["can_edit"] === true,
+    active: str("active"),
+  };
+}
 
 export function parseVoices(value: unknown): VoiceList {
   if (!isObject(value) || !Array.isArray(value["voices"]) || !isObject(value["default_voice"])) bad("voice list");
@@ -691,6 +709,11 @@ export interface ApiClient {
   getRecentCalls(signal?: AbortSignal): Promise<CallRecord[]>;
   /** Requests Google counted today, per model (the free daily allowance is small). */
   getUsage(signal?: AbortSignal): Promise<UsageRow[]>;
+  /** The AI the person connected in Settings (never includes the key). */
+  getConnection(signal?: AbortSignal): Promise<ConnectionInfo>;
+  saveConnection(input: ConnectionInput, signal?: AbortSignal): Promise<ConnectionInfo>;
+  removeConnection(signal?: AbortSignal): Promise<ConnectionInfo>;
+  testConnection(input: ConnectionInput, signal?: AbortSignal): Promise<LlmTestResult>;
   /** One real, timed call to Google (key, quick, long, json, lesson, podcast, voice, cloudvoice). */
   diagnose(step: string, signal?: AbortSignal): Promise<DiagnoseStep>;
   createLesson(request: CreateLessonRequest, signal?: AbortSignal): Promise<CreatedLesson>;
@@ -956,6 +979,18 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         outcome: typeof c["outcome"] === "string" ? c["outcome"] : "",
         ms: typeof c["ms"] === "number" ? c["ms"] : 0,
       }));
+    },
+    async getConnection(signal) {
+      return parseConnection(await request("/api/v1/connection", signal ? { signal } : {}));
+    },
+    async saveConnection(input, signal) {
+      return parseConnection(await request("/api/v1/connection", { ...json(connectionBody(input)), method: "PUT", ...(signal ? { signal } : {}) }));
+    },
+    async removeConnection(signal) {
+      return parseConnection(await request("/api/v1/connection", { method: "DELETE", ...(signal ? { signal } : {}) }));
+    },
+    async testConnection(input, signal) {
+      return parseLlmTest(await request("/api/v1/connection/test", { ...json(connectionBody(input)), method: "POST", ...(signal ? { signal } : {}) }));
     },
     async getUsage(signal) {
       const raw = await request("/api/v1/status/usage", signal ? { signal } : {});
