@@ -1,5 +1,6 @@
 #include "providers/gemini/gemini_tts_engine.hpp"
 
+#include <cctype>
 #include <algorithm>
 #include "util/call_log.hpp"
 
@@ -252,27 +253,53 @@ bool GeminiTtsEngine::can_speak(std::string_view language) const noexcept {
 }
 
 Result<audio::AudioClip> GeminiTtsEngine::one_piece(std::string_view text, std::string_view voice, std::stop_token token) {
+    std::vector<std::string> models{config_.model};
+    if (!config_.fallback_model.empty()) models.push_back(config_.fallback_model);
+    for (const auto& m : config_.extra_models) {
+        if (!m.empty() && std::find(models.begin(), models.end(), m) == models.end()) models.push_back(m);
+    }
+    Error daily_error{ErrorCode::RateLimited, "the cloud voice quota is used up"};
     for (int attempt = 1;; ++attempt) {
         if (token.stop_requested()) return Error{ErrorCode::Cancelled, "speech generation was cancelled"};
-        const bool legacy = use_generate_content_.load();
+        // The first model whose daily allowance is not used up.
+        std::size_t mi = models.size();
+        {
+            const std::lock_guard lock(gate_mutex_);
+            const auto now = std::chrono::steady_clock::now();
+            for (std::size_t i = 0; i < models.size(); ++i) {
+                const auto it = exhausted_until_.find(models[i]);
+                if (it == exhausted_until_.end() || it->second <= now) { mi = i; break; }
+            }
+        }
+        if (mi == models.size()) return daily_error;
+        const std::string& model = models[mi];
+        const bool legacy = mi > 0 || use_generate_content_.load();
         HttpRequest request;
         request.method = "POST";
         request.headers = {{"Content-Type", "application/json"}, {"x-goog-api-key", config_.api_key}, {"Api-Revision", "2026-05-20"}};
         if (legacy) {
-            request.url = config_.base_url + "/models/" + config_.fallback_model + ":generateContent";
+            request.url = config_.base_url + "/models/" + (mi == 0 && !config_.fallback_model.empty() ? config_.fallback_model : model) + ":generateContent";
             request.body = build_generate_content_body(text, voice).dump();
         } else {
             request.url = config_.base_url + "/interactions";
-            request.body = build_interactions_body(config_.model, text, voice).dump();
+            request.body = build_interactions_body(model, text, voice).dump();
         }
         request.timeout = config_.timeout;
         if (auto gate = acquire(token); !gate) return gate.error();
-        util::CallTimer timer("voice", config_.model);
+        util::CallTimer timer("voice", model);
         auto response = http_->send(request, token);
         timer.outcome(!response ? "failed: " + response.error().message.substr(0, 80)
                                 : (response->status >= 200 && response->status < 300 ? "ok" : "HTTP " + std::to_string(response->status)));
         const bool limited = response && response->status == 429;
-        release(limited, attempt);
+        // A per-day quota will not clear in a minute (and retrying would waste requests): note it and use the next model.
+        std::string lower;
+        if (limited) {
+            lower = response->body;
+            std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        }
+        const bool daily = limited && (lower.find("perday") != std::string::npos || lower.find("per day") != std::string::npos ||
+                                       lower.find("limit: 0") != std::string::npos);
+        release(limited && !daily, attempt);
         if (!response) return std::move(response).error();
         const int status = response->status;
         if (status >= 200 && status < 300) return parse_tts_response(response->body);
@@ -284,13 +311,21 @@ Result<audio::AudioClip> GeminiTtsEngine::one_piece(std::string_view text, std::
             use_generate_content_.store(true);
             continue;
         }
-        // A per-day quota (or a limit of 0) will not clear in a minute: waiting would only make the lesson look hung.
-        const bool daily = status == 429 && (response->body.find("PerDay") != std::string::npos ||
-                                             response->body.find("limit: 0") != std::string::npos);
         if (daily) {
-            return Error{ErrorCode::RateLimited,
-                         "Google's daily free quota for cloud voices is used up (or is zero for this key). Use a local voice, "
-                         "enable billing, or try tomorrow" + suffix};
+            {
+                const std::lock_guard lock(gate_mutex_);
+                exhausted_until_[model] = std::chrono::steady_clock::now() + std::chrono::hours(1);  // re-checked hourly
+            }
+            daily_error = Error{ErrorCode::RateLimited,
+                                "Google's free daily limit for cloud voices is used up (about 10 voice requests per model per day on a "
+                                "free key). Use a local voice, enable billing, or try again tomorrow" + suffix};
+            continue;
+        }
+        if (mi > 0 && (status == 404 || status == 400)) {  // this extra model is not usable with this key: skip it
+            const std::lock_guard lock(gate_mutex_);
+            exhausted_until_[model] = std::chrono::steady_clock::now() + std::chrono::hours(6);
+            daily_error = Error{ErrorCode::ProviderUnavailable, "the cloud voice refused the request" + suffix};
+            continue;
         }
         if (status == 429 && attempt < config_.max_attempts) continue;  // acquire() waits out the shared cool-down
         switch (status) {
@@ -304,7 +339,7 @@ Result<audio::AudioClip> GeminiTtsEngine::one_piece(std::string_view text, std::
                 return Error{ErrorCode::ProviderUnavailable,
                              "cloud voice model not found; check PODCLASS_GEMINI_TTS_MODEL" + suffix};
             case 429:
-                return Error{ErrorCode::RateLimited, "the cloud voice free-tier limit was reached; try again in a minute" + suffix};
+                return Error{ErrorCode::RateLimited, "the cloud voice is busy (too many requests per minute); try again in a minute" + suffix};
             case 504:
                 return Error{ErrorCode::Timeout, "the cloud voice timed out" + suffix};
             default:

@@ -226,6 +226,13 @@ export function PodcastPage({ api, podcastId, onGone, pollMs }: PodcastPageProps
                 />
               ))}
               <p className="muted">Changing a voice means the whole episode is voiced again. Each host needs a different voice.</p>
+              {rolesOf(podcast.hosts).some((r) => (choices.find((v) => v.id === podcast.voices[r])?.description ?? "").includes("cloud voice")) && (
+                <p className="muted">
+                  Google cloud voices on a free key allow only about 10 voice requests per day per model, so a long episode
+                  may finish tomorrow (parts already voiced are kept). Voices without "cloud" in their description run on this
+                  computer without a limit, where your language has them.
+                </p>
+              )}
             </section>
           )}
 

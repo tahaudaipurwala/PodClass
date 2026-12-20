@@ -228,6 +228,11 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
         }
     }
 
+    // A chat answer (no response schema) should come in seconds: ask the light model first and give up on a silent
+    // model after 25 s, so the next one answers instead of the person waiting a minute and a half.
+    if (!long_lane) {
+        std::stable_partition(models.begin(), models.end(), [](const std::string& m) { return m.find("lite") != std::string::npos; });
+    }
     Error last{ErrorCode::ProviderUnavailable, "Gemini was not called"};
     const auto began = std::chrono::steady_clock::now();
     for (std::size_t mi = 0; mi < models.size(); ++mi) {
@@ -262,6 +267,7 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
                                                      " seconds in total (" + last.message + ")"};
             }
             auto limit = config_.timeout;
+            if (!long_lane) limit = std::min<std::chrono::milliseconds>(limit, config_.quick_timeout);
             if (base_body["generationConfig"].contains("responseJsonSchema") && !schema_slow_.load()) {
                 limit = std::min<std::chrono::milliseconds>(limit, std::chrono::seconds(50));  // fail over to no-schema sooner
             }

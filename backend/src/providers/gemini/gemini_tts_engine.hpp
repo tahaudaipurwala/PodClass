@@ -13,6 +13,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
+#include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
@@ -29,6 +30,9 @@ struct GeminiTtsConfig {
     std::string api_key;  // GEMINI_API_KEY; never logged
     std::string model = "gemini-3.8-flash-tts";
     std::string fallback_model = "gemini-3.1-flash-tts-preview";
+    // Each model has its OWN free daily allowance (the main one is only 10 requests a day), so when one is used up
+    // the next is tried. Every name here is checked at run time: a model this key cannot use is skipped.
+    std::vector<std::string> extra_models{"gemini-2.5-flash-preview-tts"};
     std::string base_url = "https://generativelanguage.googleapis.com/v1beta";
     std::chrono::milliseconds timeout{60'000};
     int max_attempts = 4;                       // on 429 (rate limit) only
@@ -74,6 +78,7 @@ private:
     int in_flight_ = 0;
     int limit_ = 3;
     std::chrono::steady_clock::time_point cool_until_{};
+    std::map<std::string, std::chrono::steady_clock::time_point> exhausted_until_;  // model -> daily quota used up
     std::atomic<bool> use_generate_content_{false};  // flips once if the interactions endpoint does not exist
 };
 

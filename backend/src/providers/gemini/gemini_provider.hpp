@@ -39,6 +39,7 @@ struct GeminiConfig {
     // script and a chat answer in three tabs) can all stall on a free-tier key, so they take turns: "long" calls
     // (a response schema: lessons, podcast scripts) and "quick" calls (Agent, tutor, checks) have separate lanes,
     // so a quick answer never waits behind a long one. 0 = no limit.
+    std::chrono::milliseconds quick_timeout{25'000};  // per try for chat-style answers
     int max_long_calls = 2;
     int max_quick_calls = 3;
     std::chrono::seconds max_queue_wait{420};  // longest a call waits for its turn

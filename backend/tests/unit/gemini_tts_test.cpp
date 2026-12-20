@@ -274,7 +274,25 @@ TEST(GeminiTts, ADailyQuotaFailsAtOnceWithAClearReason) {
     auto out = engine.synthesize(r, std::stop_token{});
     ASSERT_FALSE(out.has_value());
     EXPECT_NE(out.error().message.find("daily"), std::string::npos);
-    EXPECT_EQ(http->seen.size(), 1U);  // not retried
+    EXPECT_EQ(http->seen.size(), 3U);  // each voice model tried once, none retried
+}
+
+TEST(GeminiTts, WhenOneModelsDailyQuotaIsUsedTheNextModelSpeaks) {
+    auto http = std::make_shared<FakeHttp>();
+    http->statuses = {429, 200};
+    http->bodies = {R"X({"error":{"message":"Rate limit exceeded for model x (limit: 10 requests per day on Free Tier)"}})X",
+                    interactions_answer(wav_bytes(pcm_bytes({1, 2}), 24000))};
+    GeminiTtsEngine engine(quick_config(), http);
+    TtsRequest r;
+    r.text = "x.";
+    r.language = "en";
+    auto out = engine.synthesize(r, std::stop_token{});
+    ASSERT_TRUE(out.has_value());
+    ASSERT_EQ(http->seen.size(), 2U);
+    EXPECT_NE(http->seen[1].url.find("gemini-3.1-flash-tts-preview"), std::string::npos);
+    // the used-up model is not asked again for the next piece
+    EXPECT_TRUE(engine.synthesize(r, std::stop_token{}).has_value());
+    EXPECT_NE(http->seen[2].url.find("gemini-3.1-flash-tts-preview"), std::string::npos);
 }
 
 TEST(GeminiTts, ManyAtOnceStayUnderTheLimitAndSurviveARateLimit) {
