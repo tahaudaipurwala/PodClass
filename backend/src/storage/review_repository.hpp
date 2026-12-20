@@ -28,6 +28,7 @@ struct LessonMastery {
     std::string title;
     int cards = 0;
     int due = 0;
+    int mastered = 0;
     double average_p_known = 0.0;
 };
 

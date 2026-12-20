@@ -263,6 +263,8 @@ int main(int argc, char** argv) {
     gateway_options.cors_origins = settings.cors_origins;
     if (settings.auth_required) {
         gateway_options.guard = podclass::api::make_auth_guard(auth);
+        gateway_options.identify = podclass::api::make_identify(auth);
+        gateway_options.ownership = sqlite;
         std::cout << "Sign-in is REQUIRED (PODCLASS_AUTH=required).\n";
     }
     auto gateway = std::make_shared<podclass::api::ApiGateway>(std::move(router), gateway_options);

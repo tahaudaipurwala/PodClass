@@ -14,7 +14,7 @@ namespace {
 
 // Migrations: index i upgrades the database from version i to version i+1.
 // NEVER edit a migration that has shipped; append a new one.
-constexpr std::array<const char*, 10> kMigrations = {
+constexpr std::array<const char*, 11> kMigrations = {
     // v1: lessons and their segments
     R"SQL(
     CREATE TABLE lessons (
@@ -221,6 +221,16 @@ constexpr std::array<const char*, 10> kMigrations = {
         expires_at INTEGER NOT NULL
     );
     CREATE INDEX auth_sessions_expiry ON auth_sessions (expires_at);
+    )SQL",
+    // 11: who owns what (lessons, podcasts, sessions, agent conversations, images), so people see only their own.
+    R"SQL(
+    CREATE TABLE ownership (
+        kind    TEXT NOT NULL,
+        id      TEXT NOT NULL,
+        user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        PRIMARY KEY (kind, id)
+    );
+    CREATE INDEX ownership_user ON ownership (user_id);
     )SQL"
 };
 
@@ -1863,6 +1873,7 @@ Result<MasterySummary> SqliteLessonRepository::summary(std::int64_t now) {
             m.cards = q.getColumn(2).getInt();
             m.due = q.getColumn(3).getInt();
             m.average_p_known = q.getColumn(4).getDouble();
+            m.mastered = q.getColumn(5).getInt();
             out.total += m.cards;
             out.due += m.due;
             out.mastered += q.getColumn(5).getInt();
@@ -1943,6 +1954,33 @@ Result<std::optional<User>> SqliteLessonRepository::find_user_by_id(const std::s
         q.bind(1, id);
         if (!q.executeStep()) return std::optional<User>{};
         return std::optional<User>{read_user(q)};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::claim(const std::string& kind, const std::string& id, const std::string& user_id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "INSERT OR IGNORE INTO ownership (kind, id, user_id) VALUES (?, ?, ?)");
+        q.bind(1, kind);
+        q.bind(2, id);
+        q.bind(3, user_id);
+        q.exec();
+        return {};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::optional<std::string>> SqliteLessonRepository::owner(const std::string& kind, const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "SELECT user_id FROM ownership WHERE kind = ? AND id = ?");
+        q.bind(1, kind);
+        q.bind(2, id);
+        if (!q.executeStep()) return std::optional<std::string>{};
+        return std::optional<std::string>{q.getColumn(0).getString()};
     } catch (const std::exception& e) {
         return db_error(e);
     }

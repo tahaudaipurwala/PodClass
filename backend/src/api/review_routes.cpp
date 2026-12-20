@@ -47,8 +47,16 @@ std::string clip(std::string text, std::size_t max) {
 
 void register_review_routes(Router& router, std::shared_ptr<services::ReviewService> review, EpisodeStarter start_episode) {
     router.add(Route{Method::Post, "/api/v1/review/episode", [review, start_episode](const ApiRequest& request) {
-                         auto cards = review->due(6);  // most overdue first
-                         if (!cards) return error_response(cards.error(), request.request_id);
+                         // Most overdue first, and only this person's cards when sign-in is on.
+                         auto all = review->due(request.may_access ? 50 : 6);
+                         if (!all) return error_response(all.error(), request.request_id);
+                         auto cards = all;
+                         if (request.may_access) {
+                             cards->clear();
+                             for (const auto& c : *all) {
+                                 if (cards->size() < 6 && request.may_access("lesson", c.lesson_id)) cards->push_back(c);
+                             }
+                         }
                          if (cards->empty()) {
                              return error_response(409, "conflict", "no cards are due: nothing to revise right now", false, request.request_id);
                          }
@@ -102,7 +110,7 @@ void register_review_routes(Router& router, std::shared_ptr<services::ReviewServ
                          if (!s) return error_response(s.error(), request.request_id);
                          json lessons = json::array();
                          for (const auto& l : s->lessons) {
-                             lessons.push_back({{"lesson_id", l.lesson_id}, {"title", l.title}, {"cards", l.cards}, {"due", l.due}, {"average_p_known", l.average_p_known}});
+                             lessons.push_back({{"lesson_id", l.lesson_id}, {"title", l.title}, {"cards", l.cards}, {"due", l.due}, {"mastered", l.mastered}, {"average_p_known", l.average_p_known}});
                          }
                          return no_store(json_response(200, {{"total", s->total}, {"due", s->due}, {"mastered", s->mastered},
                                                              {"average_p_known", s->average_p_known}, {"lessons", lessons}}));

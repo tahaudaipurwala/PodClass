@@ -1,5 +1,7 @@
 #include "api/api_gateway.hpp"
 
+#include "api/ownership.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <exception>
@@ -107,7 +109,19 @@ ApiResponse ApiGateway::handle(ApiRequest request) {
                                               request.request_id);
                 } else {
                     request.path_params = std::move(lookup.params);
-                    response = lookup.route->handler(request);
+                    std::optional<ApiResponse> refused;
+                    const bool owned = options_.identify && options_.ownership;
+                    if (owned) {
+                        if (const auto user = options_.identify(request); user && !user->empty()) {
+                            refused = ownership::before(request, *user, options_.ownership);
+                        }
+                    }
+                    if (refused) {
+                        response = std::move(*refused);
+                    } else {
+                        response = lookup.route->handler(request);
+                        if (owned) ownership::after(request, response, options_.ownership);
+                    }
                 }
             }
         }

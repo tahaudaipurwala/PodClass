@@ -27,4 +27,7 @@ void register_auth_routes(Router& router, std::shared_ptr<services::AuthService>
 using Guard = std::function<std::optional<ApiResponse>(const ApiRequest&)>;
 [[nodiscard]] Guard make_auth_guard(std::shared_ptr<services::AuthService> auth);
 
+// Who is signed in (their user id), read from the session cookie.
+[[nodiscard]] std::function<std::optional<std::string>(const ApiRequest&)> make_identify(std::shared_ptr<services::AuthService> auth);
+
 }  // namespace podclass::api

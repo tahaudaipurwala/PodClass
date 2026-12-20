@@ -100,4 +100,13 @@ Guard make_auth_guard(std::shared_ptr<services::AuthService> auth) {
     };
 }
 
+std::function<std::optional<std::string>(const ApiRequest&)> make_identify(std::shared_ptr<services::AuthService> auth) {
+    return [auth](const ApiRequest& request) -> std::optional<std::string> {
+        const auto token = cookie_value(request.header("cookie"), kCookie);
+        const auto found = auth->authenticate(token);
+        if (found && found->has_value()) return (*found)->id;
+        return std::nullopt;
+    };
+}
+
 }  // namespace podclass::api

@@ -84,6 +84,7 @@ add_library(podclass_core STATIC
     src/services/grounding.cpp
     src/services/auth_service.cpp
     src/api/auth_routes.cpp
+    src/api/ownership.cpp
     src/util/crypto.cpp
     src/services/agent_service.cpp
     src/app/agent_toolbox.cpp
@@ -248,6 +249,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/review_test.cpp
         tests/unit/grounding_test.cpp
         tests/unit/auth_test.cpp
+        tests/unit/ownership_test.cpp
         tests/unit/sha256_test.cpp
         tests/unit/ids_test.cpp
         tests/unit/audio_store_test.cpp

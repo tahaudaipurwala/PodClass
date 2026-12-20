@@ -14,6 +14,7 @@
 #include "api/api_types.hpp"
 #include "api/rate_limiter.hpp"
 #include "api/router.hpp"
+#include "storage/ownership_repository.hpp"
 
 namespace podclass::api {
 
@@ -27,6 +28,10 @@ struct GatewayOptions {
     // Checked after the route is found and before its handler runs. Return a response to stop the request
     // (for example 401), or nothing to let it through. Empty = no check.
     std::function<std::optional<ApiResponse>(const ApiRequest&)> guard;
+    // Sign-in on: who is asking (a user id), and where owners are kept. When both are set, each person sees only
+    // their own lessons, podcasts, sessions, conversations and images (see api/ownership.hpp).
+    std::function<std::optional<std::string>(const ApiRequest&)> identify;
+    std::shared_ptr<storage::IOwnershipRepository> ownership;
 };
 
 class ApiGateway {
