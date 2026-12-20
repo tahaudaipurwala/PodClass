@@ -149,7 +149,7 @@ std::vector<std::string> find_script_problems(const PodcastScript& s, int host_c
     // The language of the spoken words, judged by the script of the letters.
     std::string all;
     for (const auto& t : s.turns) all += t.text + "\n";
-    if (Languages::single_script_ok(s.language) && !spoken_text_fits_language(all, s.language)) {
+    if ((s.language == "en" || s.language == "hi") && !spoken_text_fits_language(all, s.language)) {
         const auto* info = Languages::find(s.language);
         add(s.language == "hi" ? "The script must be written in Hindi (Devanagari script); English technical terms are fine."
                                : "The script must be written in " + std::string(info->english_name) + ".");

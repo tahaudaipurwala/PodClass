@@ -2,7 +2,9 @@
 
 namespace podclass::jobs {
 
-JobPool::JobPool(std::size_t workers, std::size_t max_queued) : max_queued_(max_queued) {
+JobPool::JobPool(std::size_t workers, std::size_t max_queued, std::chrono::seconds job_limit)
+    : max_queued_(max_queued), job_limit_(job_limit) {
+    if (job_limit_.count() > 0) watchdog_ = std::thread([this] { watchdog_loop(); });
     if (workers == 0) {
         workers = 1;
     }
@@ -26,6 +28,7 @@ Result<void> JobPool::submit(const std::string& key, Work work) {
     if (queue_.size() >= max_queued_) {
         return Error{ErrorCode::RateLimited, "the server is busy; try again shortly"};
     }
+    expired_.erase(key);
     Item item{key, std::move(work), std::stop_source{}};
     live_.emplace(key, item.stop);
     queue_.push_back(std::move(item));
@@ -43,6 +46,28 @@ bool JobPool::cancel(const std::string& key) {
     return true;
 }
 
+bool JobPool::timed_out(const std::string& key) const {
+    const std::lock_guard lock(mutex_);
+    return expired_.count(key) != 0;
+}
+
+void JobPool::watchdog_loop() {
+    std::unique_lock lock(mutex_);
+    while (!closed_) {
+        watch_.wait_for(lock, std::chrono::seconds(1), [this] { return closed_; });
+        const auto now = std::chrono::steady_clock::now();
+        for (const auto& [key, since] : started_) {
+            if (now - since > job_limit_ && expired_.count(key) == 0) {
+                const auto live = live_.find(key);
+                if (live != live_.end()) {
+                    expired_.insert(key);
+                    live->second.request_stop();
+                }
+            }
+        }
+    }
+}
+
 void JobPool::shutdown() {
     std::vector<std::thread> to_join;
     {
@@ -52,8 +77,10 @@ void JobPool::shutdown() {
             stop.request_stop();
         }
         to_join.swap(threads_);
+        if (watchdog_.joinable()) to_join.push_back(std::move(watchdog_));
     }
     wake_.notify_all();
+    watch_.notify_all();
     for (auto& t : to_join) {
         if (t.joinable()) {
             t.join();
@@ -83,6 +110,7 @@ void JobPool::worker_loop() {
             item = std::move(queue_.front());
             queue_.pop_front();
             ++running_;
+            started_[item.key] = std::chrono::steady_clock::now();
         }
         try {
             item.work(item.stop.get_token());
@@ -92,6 +120,7 @@ void JobPool::worker_loop() {
         {
             const std::lock_guard lock(mutex_);
             --running_;
+            started_.erase(item.key);
             live_.erase(item.key);
         }
     }

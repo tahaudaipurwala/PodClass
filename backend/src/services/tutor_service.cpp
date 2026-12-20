@@ -27,7 +27,7 @@ TutorService::TutorService(std::shared_ptr<storage::ILessonRepository> lessons,
       llm_(std::move(llm)),
       tts_(std::move(tts)),
       options_(options),
-      pool_(options.workers, options.max_queued) {}
+      pool_(options.workers, options.max_queued, std::chrono::minutes(5)) {}
 
 TutorService::~TutorService() {
     pool_.shutdown();

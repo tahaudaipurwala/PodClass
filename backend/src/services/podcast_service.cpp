@@ -22,8 +22,8 @@ PodcastService::PodcastService(std::shared_ptr<storage::IPodcastRepository> repo
     : repository_(std::move(repository)),
       engine_(std::move(llm)),
       render_(std::move(render)),
-      pool_(options.workers, options.max_queued),
-      render_pool_(1, 4) {}
+      pool_(options.workers, options.max_queued, std::chrono::minutes(8)),
+      render_pool_(2, 8, std::chrono::minutes(20)) {}
 
 PodcastService::~PodcastService() { shutdown(); }
 
@@ -82,7 +82,10 @@ Result<HostVoices> PodcastService::change_voices(const std::string& id, const Ho
 
 Result<int> PodcastService::recover() { return repository_->fail_interrupted_podcasts(); }
 
-void PodcastService::finish_with(const std::string& id, const Error& error) {
+void PodcastService::finish_with(const std::string& id, Error error) {
+    if (error.code == ErrorCode::Cancelled && pool_.timed_out(id)) {
+        error = Error{ErrorCode::Timeout, "writing the script took longer than 8 minutes and was stopped; check Settings, Recent Google calls"};
+    }
     if (error.code == ErrorCode::Cancelled) {
         (void)repository_->finish_podcast(id, storage::PodcastStatus::Cancelled, std::nullopt);
     } else {
@@ -162,7 +165,10 @@ Result<void> PodcastService::cancel_render(const std::string& id) {
     return ok();
 }
 
-void PodcastService::finish_render_with(const std::string& id, const Error& error) {
+void PodcastService::finish_render_with(const std::string& id, Error error) {
+    if (error.code == ErrorCode::Cancelled && render_pool_.timed_out("render:" + id)) {
+        error = Error{ErrorCode::Timeout, "voicing took longer than 20 minutes and was stopped; check Settings, Recent Google calls"};
+    }
     if (error.code == ErrorCode::Cancelled) {
         if (repository_->finish_render(id, storage::RenderStatus::Cancelled, "", 0, std::nullopt)) {
             publish(id, "podcast.cancelled", podcast_cancelled_event_data(), true);

@@ -28,7 +28,7 @@ LessonService::LessonService(std::shared_ptr<storage::ILessonRepository> reposit
       engine_(std::move(llm)),
       tts_(std::move(tts)),
       events_(std::move(events)),
-      pool_(options.workers, options.max_queued) {}
+      pool_(options.workers, options.max_queued, std::chrono::minutes(12)) {}
 
 LessonService::~LessonService() {
     pool_.shutdown();
@@ -93,8 +93,11 @@ void LessonService::publish(const std::string& id, std::string type, std::string
 
 // The terminal event is published only if finish() won: a lesson that already
 // finished (say, completed just before a late cancel) must not announce twice.
-void LessonService::finish_with(const std::string& id, const Error& error) {
+void LessonService::finish_with(const std::string& id, Error error) {
     util::Progress::instance().clear(id);
+    if (error.code == ErrorCode::Cancelled && pool_.timed_out(id)) {
+        error = Error{ErrorCode::Timeout, "the lesson took longer than 12 minutes and was stopped; check Settings, Recent Google calls"};
+    }
     if (error.code == ErrorCode::Cancelled) {
         if (repository_->finish(id, storage::LessonStatus::Cancelled, std::nullopt)) {
             publish(id, "lesson.cancelled", cancelled_event_data(), true);

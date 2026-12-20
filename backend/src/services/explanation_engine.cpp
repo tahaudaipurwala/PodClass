@@ -1,5 +1,7 @@
 #include "services/explanation_engine.hpp"
 
+#include <optional>
+
 #include "domain/languages.hpp"
 #include "services/language_check.hpp"
 
@@ -80,12 +82,18 @@ Result<GeneratedLesson> ExplanationEngine::generate(std::string_view notes,
 
     auto lesson = parse_lesson(response->text);
     std::vector<std::string> language_problems;
+    std::optional<Lesson> first;  // a well-formed lesson whose only problem is the script/language heuristic
     if (lesson) {
         language_problems = find_language_problems(*lesson, options.language);
-        if (language_problems.empty()) {
+        // The script check is a heuristic, never a reason to throw a finished lesson away. Where the local voice
+        // depends on the script (English, Hindi, Hinglish) one repair is worth a second call; for every other
+        // language (read by a multilingual voice) the lesson is accepted at once, saving that whole call.
+        const bool script_sensitive = options.language == "en" || options.language == "hi" || options.language == "hinglish";
+        if (language_problems.empty() || !script_sensitive) {
             out.lesson = std::move(lesson).value();
             return out;
         }
+        first = *lesson;
     }
 
     // --- 3. One repair attempt with the list of problems -------------------------
@@ -110,15 +118,16 @@ Result<GeneratedLesson> ExplanationEngine::generate(std::string_view notes,
     out.output_tokens += repaired->output_tokens;
 
     lesson = parse_lesson(repaired->text);
+    if (!lesson && first) {  // the repair broke the format: the first answer was fine apart from the heuristic
+        out.lesson = std::move(*first);
+        return out;
+    }
     if (!lesson) {
         return Error{ErrorCode::ParseError,
                      "the model's lesson was still invalid after one repair attempt: " +
                          lesson.error().message};
     }
-    if (const auto still = find_language_problems(*lesson, options.language); !still.empty()) {
-        return Error{ErrorCode::ParseError,
-                     "the model's lesson was not in the requested language after one repair attempt: " + still.front()};
-    }
+    // Still flagged after one repair: keep it. A slightly mixed-script lesson is far better than no lesson.
     out.lesson = std::move(lesson).value();
     return out;
 }

@@ -7,12 +7,14 @@
 // cancelled whether it is waiting or running.
 #pragma once
 
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <deque>
 #include <functional>
 #include <map>
 #include <mutex>
+#include <set>
 #include <stop_token>
 #include <string>
 #include <thread>
@@ -26,7 +28,9 @@ class JobPool {
 public:
     using Work = std::function<void(std::stop_token)>;
 
-    JobPool(std::size_t workers, std::size_t max_queued);
+    // `job_limit` (0 = none): a running job still going after that long is asked to stop (its token fires), so one
+    // stuck call can never hold a worker, and everything queued behind it, forever.
+    JobPool(std::size_t workers, std::size_t max_queued, std::chrono::seconds job_limit = std::chrono::seconds(0));
     ~JobPool();  // shutdown()
 
     JobPool(const JobPool&) = delete;
@@ -40,6 +44,9 @@ public:
     // Requests stop for a queued or running job. False if the key is unknown
     // (never submitted, or already finished).
     bool cancel(const std::string& key);
+
+    // True if the job with this key was stopped because it ran past the limit (not by a person).
+    [[nodiscard]] bool timed_out(const std::string& key) const;
 
     // Stops accepting work, requests stop on everything, lets each queued job
     // run once (it sees its token already stopped and can record "cancelled"),
@@ -56,15 +63,21 @@ private:
         std::stop_source stop;
     };
     void worker_loop();
+    void watchdog_loop();
 
     mutable std::mutex mutex_;
     std::condition_variable wake_;
+    std::condition_variable watch_;  // the watchdog sleeps on its own variable so it never steals a worker's wake-up
     std::deque<Item> queue_;
     std::map<std::string, std::stop_source> live_;  // queued + running
     std::size_t running_ = 0;
     std::size_t max_queued_;
     bool closed_ = false;
     std::vector<std::thread> threads_;
+    std::chrono::seconds job_limit_;
+    std::map<std::string, std::chrono::steady_clock::time_point> started_;  // running jobs
+    std::set<std::string> expired_;
+    std::thread watchdog_;
 };
 
 }  // namespace podclass::jobs

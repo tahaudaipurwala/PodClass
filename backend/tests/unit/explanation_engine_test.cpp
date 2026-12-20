@@ -83,14 +83,21 @@ TEST_F(EngineFixture, AWrongLanguageAnswerIsRepairedOnceAndTheReasonIsSent) {
     EXPECT_NE(repair.find("\"language\" must be \"hi\""), std::string::npos);
 }
 
-TEST_F(EngineFixture, StillTheWrongLanguageAfterTheRepairFailsInsteadOfBeingSpokenWrongly) {
+TEST_F(EngineFixture, StillFlaggedAfterTheRepairIsKeptNotThrownAway) {
     options.language = "hinglish";
     llm->push_text(podclass::testing::valid_lesson_json("en"));
     llm->push_text(podclass::testing::valid_lesson_json("en"));
     const auto r = engine.generate("notes", options, {});
-    ASSERT_FALSE(r);
-    EXPECT_EQ(r.error().code, ErrorCode::ParseError);
-    EXPECT_NE(r.error().message.find("requested language"), std::string::npos);
+    ASSERT_TRUE(r) << r.error().message;  // the script check is a heuristic, not a reason to lose a finished lesson
+    EXPECT_EQ(r->attempts, 2);
+}
+
+TEST_F(EngineFixture, AnyOtherLanguageIsAcceptedWithoutASecondCall) {
+    options.language = "de";
+    llm->push_text(podclass::testing::valid_lesson_json("de"));
+    const auto r = engine.generate("notes", options, {});
+    ASSERT_TRUE(r) << r.error().message;
+    EXPECT_EQ(r->attempts, 1);
 }
 
 TEST_F(EngineFixture, HindiAndHinglishLessonsInTheRightScriptsNeedOneCall) {

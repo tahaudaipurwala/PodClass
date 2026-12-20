@@ -29,7 +29,7 @@ struct LessonRequest {
 };
 
 struct LessonServiceOptions {
-    std::size_t workers = 2;      // lessons generated at once
+    std::size_t workers = 3;      // lessons generated at once
     std::size_t max_queued = 16;  // waiting lessons before "busy"
 };
 
@@ -64,7 +64,7 @@ public:
 
 private:
     void run(const std::string& id, const LessonRequest& request, std::stop_token token);
-    void finish_with(const std::string& id, const Error& error);
+    void finish_with(const std::string& id, Error error);
     void publish(const std::string& id, std::string type, std::string data, bool terminal = false);
 
     std::shared_ptr<storage::ILessonRepository> repository_;

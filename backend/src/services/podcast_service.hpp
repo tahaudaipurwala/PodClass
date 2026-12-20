@@ -28,7 +28,7 @@ struct PodcastRequest {
 };
 
 struct PodcastServiceOptions {
-    std::size_t workers = 1;      // scripts are long; one at a time keeps a free model quota usable
+    std::size_t workers = 2;      // scripts at once; a stuck one must not block the next (each also has a time limit)
     std::size_t max_queued = 8;
 };
 
@@ -71,9 +71,9 @@ public:
 
 private:
     void run(const std::string& id, const PodcastRequest& request, std::stop_token token);
-    void finish_with(const std::string& id, const Error& error);
+    void finish_with(const std::string& id, Error error);
     void run_render(const std::string& id, std::stop_token token);
-    void finish_render_with(const std::string& id, const Error& error);
+    void finish_render_with(const std::string& id, Error error);
     void publish(const std::string& id, std::string type, std::string data, bool terminal = false);
 
     std::shared_ptr<storage::IPodcastRepository> repository_;

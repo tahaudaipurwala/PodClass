@@ -55,7 +55,7 @@ SessionService::SessionService(std::shared_ptr<storage::ISessionRepository> sess
       lesson_service_(std::move(lesson_service)),
       planner_(std::move(llm)),
       options_(options),
-      pool_(options.workers, options.max_queued) {}
+      pool_(options.workers, options.max_queued, std::chrono::minutes(40)) {}
 
 SessionService::~SessionService() { pool_.shutdown(); }
 

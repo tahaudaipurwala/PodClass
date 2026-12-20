@@ -157,3 +157,20 @@ TEST(JobPool, ShutdownLetsQueuedJobsSeeStopAndRefusesNewWork) {
     }
     EXPECT_EQ(saw_stop.load(), 4);
 }
+
+TEST(JobPoolLimit, AStuckJobIsStoppedSoTheNextOneCanRun) {
+    using namespace std::chrono_literals;
+    podclass::jobs::JobPool pool(1, 4, 1s);
+    std::atomic<bool> second_ran{false};
+    std::atomic<bool> first_saw_stop{false};
+    ASSERT_TRUE(pool.submit("stuck", [&](std::stop_token t) {
+        while (!t.stop_requested()) std::this_thread::sleep_for(20ms);  // "waiting on Google" forever
+        first_saw_stop = true;
+    }));
+    ASSERT_TRUE(pool.submit("next", [&](std::stop_token) { second_ran = true; }));
+    for (int i = 0; i < 100 && !second_ran; ++i) std::this_thread::sleep_for(50ms);
+    EXPECT_TRUE(first_saw_stop);
+    EXPECT_TRUE(second_ran);
+    EXPECT_TRUE(pool.timed_out("stuck"));
+    EXPECT_FALSE(pool.timed_out("next"));
+}

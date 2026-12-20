@@ -1,4 +1,5 @@
-import json, http.server, base64, struct, math, sys, re
+import json, http.server, base64, struct, math, sys, re, os, time, threading
+DELAY=float(os.environ.get('FAKE_TTS_DELAY','0')); EVERY=int(os.environ.get('FAKE_TTS_429_EVERY','0')); CNT=[0]; LOCK=threading.Lock()
 def wav(sec=1.0, f=330):
     n=int(24000*sec); pcm=b''.join(struct.pack('<h',int(8000*math.sin(2*math.pi*f*i/24000))) for i in range(n))
     return b'RIFF'+struct.pack('<I',36+len(pcm))+b'WAVEfmt '+struct.pack('<IHHIIHH',16,1,1,24000,48000,2,16)+b'data'+struct.pack('<I',len(pcm))+pcm
@@ -9,6 +10,9 @@ class H(http.server.BaseHTTPRequestHandler):
         key=self.headers.get('x-goog-api-key'); 
         if key!='AQ.fakekeyfakekeyfakekeyfakekeyfakekeyfakekey1': return self.out(401,{"error":{"code":401,"message":"bad key","status":"UNAUTHENTICATED"}})
         if self.path.endswith('/interactions'):
+            with LOCK: CNT[0]+=1; n=CNT[0]
+            if EVERY and n%EVERY==0: return self.out(429,{"error":{"code":429,"message":"Resource exhausted","status":"RESOURCE_EXHAUSTED"}})
+            time.sleep(DELAY)
             v=req['generation_config']['speech_config'][0]['voice']; VOICES[v]=VOICES.get(v,0)+1
             open(sys.argv[1],'a').write("tts "+v+" "+req['input'][0]['content'][0]['text'][:30].replace("\n"," ")+"\n")
             return self.out(200,{"steps":[{"type":"model_output","content":[{"type":"audio","mime_type":"audio/wav","data":base64.b64encode(wav(1.0+len(req['input'][0]['content'][0]['text'])/200)).decode()}]}]})
