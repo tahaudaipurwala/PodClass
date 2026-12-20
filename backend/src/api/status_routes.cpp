@@ -37,9 +37,27 @@ void register_status_routes(Router& router, StatusInfo info,
 
     router.add(Route{Method::Post, "/api/v1/status/test-llm", [llm](const ApiRequest& request) {
                          providers::LlmRequest ping;
-                         ping.system_instruction = "You are a connectivity check. Answer in at most five words.";
-                         ping.user_content = "Say hello.";
-                         ping.max_output_tokens = 64;
+                         const auto kind = request.query.find("kind");
+                         const bool longer = kind != request.query.end() && kind->second == "long";
+                         const bool structured = kind != request.query.end() && kind->second == "json";
+                         if (longer) {  // about as much output as a lesson: shows whether long answers are the slow part
+                             ping.system_instruction = "You are a teacher. Write plain prose, no lists.";
+                             ping.user_content = "Explain how a rainbow forms in about 350 words.";
+                             ping.max_output_tokens = 4096;
+                         } else if (structured) {  // the same kind of request a lesson makes, with a small schema
+                             ping.system_instruction = "Return only JSON.";
+                             ping.user_content = "Give a title and three short facts about the Moon.";
+                             ping.max_output_tokens = 1024;
+                             ping.response_schema = nlohmann::json{
+                                 {"type", "object"},
+                                 {"properties", {{"title", {{"type", "string"}}},
+                                                 {"facts", {{"type", "array"}, {"items", {{"type", "string"}}}}}}},
+                                 {"required", nlohmann::json::array({"title", "facts"})}};
+                         } else {
+                             ping.system_instruction = "You are a connectivity check. Answer in at most five words.";
+                             ping.user_content = "Say hello.";
+                             ping.max_output_tokens = 64;
+                         }
                          const auto started = std::chrono::steady_clock::now();
                          const auto result = llm->complete(ping, request.server_stop);
                          const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(

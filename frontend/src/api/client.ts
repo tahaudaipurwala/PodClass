@@ -687,7 +687,7 @@ export interface ApiClient {
   /** What this server can do right now (no secrets). */
   getStatus(signal?: AbortSignal): Promise<ServerStatus>;
   /** Sends one tiny prompt to the language model and reports whether it answered and how fast. */
-  testLlm(signal?: AbortSignal): Promise<LlmTestResult>;
+  testLlm(signal?: AbortSignal, kind?: "quick" | "long" | "json"): Promise<LlmTestResult>;
   getRecentCalls(signal?: AbortSignal): Promise<CallRecord[]>;
   createLesson(request: CreateLessonRequest, signal?: AbortSignal): Promise<CreatedLesson>;
   getLesson(id: string, signal?: AbortSignal): Promise<Lesson>;
@@ -942,8 +942,10 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         ms: typeof c["ms"] === "number" ? c["ms"] : 0,
       }));
     },
-    async testLlm(signal) {
-      return parseLlmTest(await request("/api/v1/status/test-llm", { method: "POST", ...(signal ? { signal } : {}) }));
+    async testLlm(signal, kind = "quick") {
+      return parseLlmTest(
+        await request(`/api/v1/status/test-llm${kind === "quick" ? "" : `?kind=${kind}`}`, { method: "POST", ...(signal ? { signal } : {}) }),
+      );
     },
     async getSpeechInput(signal) {
       return parseSpeechInput(await request("/api/v1/stt", signal ? { signal } : {}));

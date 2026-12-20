@@ -24,7 +24,7 @@ struct GeminiConfig {
     std::string base_url = "https://generativelanguage.googleapis.com/v1beta";
     // A full lesson (structured JSON from a thinking model) can take more than a minute.
     std::chrono::milliseconds timeout{75'000};
-    std::chrono::seconds total_budget{150};  // all models and retries together
+    std::chrono::seconds total_budget{200};  // all models and retries together
     // Ask for little "thinking": a lesson is writing, not a puzzle, and Gemini 3 models think a long time by default.
     // If a model rejects the setting it is dropped automatically (and remembered).
     bool low_thinking = true;
@@ -56,7 +56,8 @@ public:
 
 private:
     GeminiConfig config_;
-    std::atomic<bool> thinking_rejected_{false};
+    std::atomic<int> thinking_step_{0};   // 0 minimal, 1 low, 2 none (each step taken when a model rejects the one before)
+    std::atomic<bool> schema_slow_{false};
     std::shared_ptr<IHttpClient> http_;  // shared: one HTTPS client serves all providers
 };
 

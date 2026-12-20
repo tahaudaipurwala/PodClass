@@ -221,6 +221,7 @@ TEST(GeminiProvider, AlreadyCancelledTokenMeansNoNetworkCall) {
 TEST(GeminiProvider, TransportErrorsPassThrough) {
     auto http = std::make_shared<FakeHttpClient>();
     http->push_error(Error{ErrorCode::Timeout, "no response within 60 s"});
+    http->push_error(Error{ErrorCode::Timeout, "no response within 60 s"});  // the retry without the schema also times out
     GeminiProvider provider(test_config(), http);
 
     const auto r = provider.complete(lesson_request(), std::stop_token{});

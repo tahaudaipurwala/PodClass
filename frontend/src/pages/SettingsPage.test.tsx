@@ -24,7 +24,7 @@ describe("SettingsPage", () => {
         api={{ getStatus: async () => status, testLlm: async () => ({ ok: false, ms: 120000, model: null, error: "no response before the read timeout" }) }}
       />,
     );
-    await userEvent.click(await screen.findByRole("button", { name: /test the language model/i }));
+    await userEvent.click(await screen.findByRole("button", { name: /quick test/i }));
     expect(await screen.findByText(/no response before the read timeout/)).toBeInTheDocument();
   });
 

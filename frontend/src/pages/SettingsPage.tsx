@@ -48,10 +48,11 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
     void load();
   }, [load]);
 
-  async function runTest() {
+  async function runTest(kind: "quick" | "long" | "json" = "quick") {
     setTest("running");
     try {
-      setTest(await api.testLlm());
+      setTest(await api.testLlm(undefined, kind));
+      if (api.getRecentCalls) setCalls(await api.getRecentCalls().catch(() => []));
     } catch (e) {
       setTest({ ok: false, ms: 0, model: null, error: e instanceof Error ? e.message : "The test failed." });
     }
@@ -102,9 +103,18 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
                 <Row label="Groq fallback" ok={status.llm.groqKeySet} detail={status.llm.groqKeySet ? "key set" : "optional second provider (GROQ_API_KEY)"} />
               </ul>
               <p className="muted">Wait limit per call: {status.llm.timeoutSeconds} s (<code>PODCLASS_LLM_TIMEOUT_SECONDS</code>).</p>
-              <button type="button" onClick={() => void runTest()} disabled={test === "running"}>
-                {test === "running" ? "Testing…" : "Test the language model"}
-              </button>
+              <p className="muted">Three tests find where a slowdown is: quick (one word), long (a lesson-sized answer) and structured (the format lessons use).</p>
+              <div className="button-row">
+                <button type="button" onClick={() => void runTest("quick")} disabled={test === "running"}>
+                  {test === "running" ? "Testing…" : "Quick test"}
+                </button>{" "}
+                <button type="button" onClick={() => void runTest("long")} disabled={test === "running"}>
+                  Long answer test
+                </button>{" "}
+                <button type="button" onClick={() => void runTest("json")} disabled={test === "running"}>
+                  Structured test
+                </button>
+              </div>
               <div role="status" aria-live="polite">
                 {test !== null && test !== "running" && (test.ok ? (
                   <p className="ok">Answered in {test.ms} ms{test.model !== null ? ` (${test.model})` : ""}.</p>

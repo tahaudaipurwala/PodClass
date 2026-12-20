@@ -201,12 +201,17 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
                 if (model.rfind("gemini-2.5", 0) == 0) {
                     b["generationConfig"]["thinkingConfig"] = {{"thinkingBudget", 0}};
                 } else {
-                    b["generationConfig"]["thinkingConfig"] = {{"thinkingLevel", "low"}};
+                    // Step 0 asks for the least thinking ("minimal"), step 1 for "low"; a model that rejects a
+                    // step makes us fall back to the next, and finally to no setting at all.
+                    b["generationConfig"]["thinkingConfig"] = {{"thinkingLevel", thinking_step_.load() == 0 ? "minimal" : "low"}};
                 }
             }
+            // A big response schema can make constrained decoding very slow on some models. The prompt already
+            // spells out the format and our validator checks it, so after one timeout the schema is dropped.
+            if (schema_slow_.load()) b["generationConfig"].erase("responseJsonSchema");
             return b.dump();
         };
-        bool with_thinking = config_.low_thinking && !thinking_rejected_.load();
+        bool with_thinking = config_.low_thinking && thinking_step_.load() < 2;
         std::size_t attempt = 0;
         for (;;) {
             http_request.body = body_for(with_thinking);
@@ -218,8 +223,12 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
                                                      std::to_string(config_.total_budget.count()) +
                                                      " seconds in total (" + last.message + ")"};
             }
+            auto limit = config_.timeout;
+            if (base_body["generationConfig"].contains("responseJsonSchema") && !schema_slow_.load()) {
+                limit = std::min<std::chrono::milliseconds>(limit, std::chrono::seconds(50));  // fail over to no-schema sooner
+            }
             http_request.timeout = std::min<std::chrono::milliseconds>(
-                config_.timeout, std::chrono::duration_cast<std::chrono::milliseconds>(config_.total_budget - spent));
+                limit, std::chrono::duration_cast<std::chrono::milliseconds>(config_.total_budget - spent));
             util::CallTimer timer("language model", model);
             auto response = http_->send(http_request, token);
             timer.outcome(!response ? "failed: " + response.error().message.substr(0, 80)
@@ -229,13 +238,19 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
             }
             if (!response) {
                 last = std::move(response).error();
+                if (last.code == ErrorCode::Timeout && base_body["generationConfig"].contains("responseJsonSchema") && !schema_slow_.load()) {
+                    schema_slow_.store(true);  // retry this model once without the schema (and remember)
+                    util::CallLog::instance().record("language model", model, "no answer with a response schema: retrying without it", 0);
+                    http_request.body = body_for(with_thinking);
+                    continue;
+                }
                 break;  // slow or unreachable: do not wait again on the same model, try the next one
             }
             const int status = response->status;
             if (status == 400 && with_thinking && response->body.find("hink") != std::string::npos) {
-                thinking_rejected_.store(true);  // this API version does not take the setting: stop sending it
-                with_thinking = false;
-                http_request.body = body_for(false);
+                const int step = thinking_step_.fetch_add(1) + 1;  // minimal -> low -> none
+                with_thinking = step < 2;
+                http_request.body = body_for(with_thinking);
                 continue;
             }
             auto parsed = parse_response(status, response->body, model);

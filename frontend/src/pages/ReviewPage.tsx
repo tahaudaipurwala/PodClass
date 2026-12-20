@@ -170,7 +170,9 @@ export function ReviewPage({ api }: { api: ReviewApi }) {
       <h2>Make cards from a lesson</h2>
       {note !== null && <p role="status">{note}</p>}
       {lessons.length === 0 ? (
-        <p className="muted">Finish a lesson first.</p>
+        <p className="muted">
+          No finished lesson yet. Review cards are made from lessons that completed: <a href="#/">make a lesson</a>, wait until it says ready, then come back here.
+        </p>
       ) : (
         <ul className="status-list">
           {lessons.map((l) => (

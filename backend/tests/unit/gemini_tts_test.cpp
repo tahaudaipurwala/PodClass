@@ -54,6 +54,7 @@ public:
     Result<HttpResponse> send(const HttpRequest& request, std::stop_token) override {
         seen.push_back(request);
         const auto i = std::min(seen.size(), statuses.size()) - 1;
+        if (statuses[i] == -1) return Error{ErrorCode::Timeout, "no response before the read timeout (test)"};
         HttpResponse r;
         r.status = statuses[i];
         r.body = bodies[i];
@@ -410,17 +411,18 @@ TEST(GeminiLlm, FallsBackToAnotherModelWhenTheFirstStaysBusy) {
 
 TEST(GeminiLlm, AsksForLowThinkingAndDropsItWhenRejected) {
     auto http = std::make_shared<FakeHttp>();
-    http->statuses = {400, 200};
-    http->bodies = {R"({"error":{"message":"Unknown name thinkingLevel"}})", kOk};
+    http->statuses = {400, 400, 200};
+    http->bodies = {R"({"error":{"message":"Unknown name thinkingLevel"}})", R"({"error":{"message":"Unknown name thinkingLevel"}})", kOk};
     podclass::providers::gemini::GeminiProvider p(llm_config(), http);
     podclass::providers::LlmRequest r;
     r.user_content = "x";
     ASSERT_TRUE(p.complete(r, std::stop_token{}).has_value());
-    ASSERT_EQ(http->seen.size(), 2U);
-    EXPECT_NE(http->seen[0].body.find("thinkingLevel"), std::string::npos);
-    EXPECT_EQ(http->seen[1].body.find("thinking"), std::string::npos);
-    ASSERT_TRUE(p.complete(r, std::stop_token{}).has_value());  // remembered: not asked again
+    ASSERT_EQ(http->seen.size(), 3U);
+    EXPECT_NE(http->seen[0].body.find("\"minimal\""), std::string::npos);
+    EXPECT_NE(http->seen[1].body.find("\"low\""), std::string::npos);
     EXPECT_EQ(http->seen[2].body.find("thinking"), std::string::npos);
+    ASSERT_TRUE(p.complete(r, std::stop_token{}).has_value());  // remembered: not asked again
+    EXPECT_EQ(http->seen[3].body.find("thinking"), std::string::npos);
 }
 
 TEST(GeminiLlm, ABadKeyIsNotRetried) {
@@ -535,4 +537,19 @@ TEST(GeminiLlm, ACutOffAnswerIsAskedAgainWithMoreRoom) {
     ASSERT_EQ(http->seen.size(), 2U);
     EXPECT_NE(http->seen[0].body.find("\"maxOutputTokens\":1024"), std::string::npos);
     EXPECT_NE(http->seen[1].body.find("\"maxOutputTokens\":2048"), std::string::npos);
+}
+
+TEST(GeminiLlm, ATimeoutWithASchemaIsRetriedWithoutTheSchema) {
+    auto http = std::make_shared<FakeHttp>();
+    http->statuses = {-1, 200};
+    http->bodies = {"", kOk};
+    podclass::providers::gemini::GeminiProvider p(llm_config(), http);
+    podclass::providers::LlmRequest r;
+    r.user_content = "x";
+    r.response_schema = nlohmann::json{{"type", "object"}};
+    ASSERT_TRUE(p.complete(r, std::stop_token{}).has_value());
+    ASSERT_EQ(http->seen.size(), 2U);
+    EXPECT_NE(http->seen[0].body.find("responseJsonSchema"), std::string::npos);
+    EXPECT_EQ(http->seen[1].body.find("responseJsonSchema"), std::string::npos);
+    EXPECT_NE(http->seen[1].body.find("application/json"), std::string::npos);  // still asks for JSON
 }
