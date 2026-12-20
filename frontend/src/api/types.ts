@@ -385,6 +385,15 @@ export interface CallRecord {
   ms: number;
 }
 
+export interface UsageRow {
+  kind: string;
+  model: string;
+  used: number;
+  /** The daily limit Google named, when it has named one. */
+  limit: number | null;
+  exhausted: boolean;
+}
+
 export interface LlmTestResult {
   ok: boolean;
   ms: number;

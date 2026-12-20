@@ -250,6 +250,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/grounding_test.cpp
         tests/unit/auth_test.cpp
         tests/unit/ownership_test.cpp
+        tests/unit/call_log_usage_test.cpp
         tests/unit/sha256_test.cpp
         tests/unit/ids_test.cpp
         tests/unit/audio_store_test.cpp

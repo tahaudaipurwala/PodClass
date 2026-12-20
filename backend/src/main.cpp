@@ -19,6 +19,7 @@
 #include "api/agent_routes.hpp"
 #include "api/review_routes.hpp"
 #include "api/auth_routes.hpp"
+#include "util/call_log.hpp"
 #include "services/auth_service.hpp"
 #include "services/review_service.hpp"
 #include <ctime>
@@ -259,6 +260,7 @@ int main(int argc, char** argv) {
     if (chain.provider->supports_images()) ocr = std::make_shared<podclass::providers::LlmOcrEngine>(chain.provider);
     podclass::api::register_ocr_routes(router, image_store, ocr);
     podclass::api::register_stt_routes(router, listener);
+    podclass::util::CallLog::instance().persist_to(data_dir / "usage_today.json");
     podclass::api::GatewayOptions gateway_options;
     gateway_options.cors_origins = settings.cors_origins;
     if (settings.auth_required) {

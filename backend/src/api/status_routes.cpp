@@ -38,6 +38,20 @@ void register_status_routes(Router& router, StatusInfo info,
                          return response;
                      }});
 
+    router.add(Route{Method::Get, "/api/v1/status/usage", [](const ApiRequest&) {
+                         const auto [day, usage] = util::CallLog::instance().today();
+                         nlohmann::json list = nlohmann::json::array();
+                         for (const auto& [key, u] : usage) {
+                             const auto bar = key.find('|');
+                             list.push_back({{"kind", key.substr(0, bar)}, {"model", key.substr(bar + 1)}, {"used", u.used},
+                                             {"limit", u.limit > 0 ? nlohmann::json(u.limit) : nlohmann::json(nullptr)},
+                                             {"exhausted", u.exhausted}});
+                         }
+                         auto response = json_response(200, {{"day", day}, {"models", list}});
+                         response.headers.emplace_back("Cache-Control", "no-store");
+                         return response;
+                     }});
+
     router.add(Route{Method::Post, "/api/v1/status/test-llm", [llm](const ApiRequest& request) {
                          providers::LlmRequest ping;
                          const auto kind = request.query.find("kind");

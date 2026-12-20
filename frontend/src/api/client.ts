@@ -44,7 +44,7 @@ import type {
   SessionPartStatus,
   SessionStatus,
   ServerStatus,
-  CallRecord, DiagnoseStep, LlmTestResult,
+  CallRecord, UsageRow, DiagnoseStep, LlmTestResult,
   AgentSnapshot,
   ReviewCard,
   ReviewGrade,
@@ -689,6 +689,8 @@ export interface ApiClient {
   /** Sends one tiny prompt to the language model and reports whether it answered and how fast. */
   testLlm(signal?: AbortSignal, kind?: "quick" | "long" | "json"): Promise<LlmTestResult>;
   getRecentCalls(signal?: AbortSignal): Promise<CallRecord[]>;
+  /** Requests Google counted today, per model (the free daily allowance is small). */
+  getUsage(signal?: AbortSignal): Promise<UsageRow[]>;
   /** One real, timed call to Google (key, quick, long, json, lesson, podcast, voice, cloudvoice). */
   diagnose(step: string, signal?: AbortSignal): Promise<DiagnoseStep>;
   createLesson(request: CreateLessonRequest, signal?: AbortSignal): Promise<CreatedLesson>;
@@ -953,6 +955,17 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         target: typeof c["target"] === "string" ? c["target"] : "",
         outcome: typeof c["outcome"] === "string" ? c["outcome"] : "",
         ms: typeof c["ms"] === "number" ? c["ms"] : 0,
+      }));
+    },
+    async getUsage(signal) {
+      const raw = await request("/api/v1/status/usage", signal ? { signal } : {});
+      const list = isObject(raw) && Array.isArray(raw["models"]) ? raw["models"] : [];
+      return list.filter(isObject).map((m) => ({
+        kind: typeof m["kind"] === "string" ? m["kind"] : "",
+        model: typeof m["model"] === "string" ? m["model"] : "",
+        used: typeof m["used"] === "number" ? m["used"] : 0,
+        limit: typeof m["limit"] === "number" ? m["limit"] : null,
+        exhausted: m["exhausted"] === true,
       }));
     },
     async testLlm(signal, kind = "quick") {

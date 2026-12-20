@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ApiClient } from "../api/client";
-import type { CallRecord, DiagnoseStep, LlmTestResult, ServerStatus } from "../api/types";
+import type { CallRecord, UsageRow, DiagnoseStep, LlmTestResult, ServerStatus } from "../api/types";
 
 function Row({ label, ok, detail }: { label: string; ok: boolean; detail: string }) {
   return (
@@ -27,12 +27,13 @@ function languageDetail(codes: string[], hindi: boolean): string {
   return hindi ? "English and Hindi" : "English only";
 }
 
-export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "testLlm"> & Partial<Pick<ApiClient, "getRecentCalls" | "diagnose">> }) {
+export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "testLlm"> & Partial<Pick<ApiClient, "getRecentCalls" | "getUsage" | "diagnose">> }) {
   const [status, setStatus] = useState<ServerStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   type Check = { step: string; label: string; state: "wait" | "run" | "done"; result?: DiagnoseStep };
   const [checks, setChecks] = useState<Check[]>([]);
   const [calls, setCalls] = useState<CallRecord[]>([]);
+  const [usage, setUsage] = useState<UsageRow[]>([]);
   const [test, setTest] = useState<LlmTestResult | "running" | null>(null);
 
   const load = useCallback(async () => {
@@ -40,6 +41,7 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
     try {
       setStatus(await api.getStatus());
       if (api.getRecentCalls) setCalls(await api.getRecentCalls().catch(() => []));
+      if (api.getUsage) setUsage(await api.getUsage().catch(() => []));
     } catch (e) {
       setStatus(null);
       setError(e instanceof Error ? e.message : "Could not read the server status.");
@@ -214,6 +216,35 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
                       <td className={c.result ? (c.result.ok ? "ok" : "bad") : "muted"}>{c.state === "wait" ? "waiting" : c.state === "run" ? "checking…" : c.result?.ok ? "works" : "failed"}</td>
                       <td>{c.result ? `${(c.result.ms / 1000).toFixed(1)} s` : ""}</td>
                       <td>{c.result ? `${c.result.detail}${c.result.hint ? ` ${c.result.hint}` : ""}` : ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+
+          <section className="card">
+            <h2>Google requests used today</h2>
+            <p className="muted">
+              A free Google key allows only a small number of requests per day for each model (cloud voices: about 10). The
+              day ends at midnight Pacific time. Voices that run on this computer have no limit.
+            </p>
+            {usage.length === 0 ? (
+              <p className="muted">Nothing used yet today.</p>
+            ) : (
+              <table className="calls">
+                <thead>
+                  <tr><th>What</th><th>Model</th><th>Used today</th><th>Daily limit</th></tr>
+                </thead>
+                <tbody>
+                  {usage.map((u) => (
+                    <tr key={`${u.kind}-${u.model}`}>
+                      <td>{u.kind}</td>
+                      <td>{u.model}</td>
+                      <td>{u.used}</td>
+                      <td className={u.exhausted ? "bad" : undefined}>
+                        {u.exhausted ? "used up" : u.limit !== null ? `${u.limit - u.used} left of ${u.limit}` : "not stated by Google"}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

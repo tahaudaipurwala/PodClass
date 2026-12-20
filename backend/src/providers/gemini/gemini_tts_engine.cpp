@@ -312,6 +312,9 @@ Result<audio::AudioClip> GeminiTtsEngine::one_piece(std::string_view text, std::
             continue;
         }
         if (daily) {
+            int named = 0;  // "limit: 10 requests per day"
+            if (const auto at = lower.find("limit: "); at != std::string::npos) named = std::atoi(lower.c_str() + at + 7);
+            util::CallLog::instance().note_daily_limit("voice", model, named);
             {
                 const std::lock_guard lock(gate_mutex_);
                 exhausted_until_[model] = std::chrono::steady_clock::now() + std::chrono::hours(1);  // re-checked hourly
