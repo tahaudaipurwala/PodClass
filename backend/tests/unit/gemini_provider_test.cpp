@@ -4,7 +4,11 @@
 
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <atomic>
+#include <chrono>
 #include <stop_token>
+#include <thread>
+#include <vector>
 #include <string>
 
 #include "fakes/fake_http_client.hpp"
@@ -249,6 +253,74 @@ TEST(GeminiProvider, WorksThroughTheInterface) {
 
     EXPECT_EQ(llm->name(), "gemini");
     EXPECT_TRUE(llm->complete(lesson_request(), std::stop_token{}));
+}
+
+
+// Counts how many requests are in flight at once.
+class SlowHttp final : public podclass::providers::IHttpClient {
+public:
+    std::atomic<int> now{0}, long_now{0}, peak_long{0}, peak_all{0};
+    podclass::Result<podclass::providers::HttpResponse> send(const podclass::providers::HttpRequest& req, std::stop_token) override {
+        const bool is_long = req.body.find("responseJsonSchema") != std::string::npos;
+        const int n = ++now;
+        int p = peak_all.load();
+        while (n > p && !peak_all.compare_exchange_weak(p, n)) {}
+        if (is_long) {
+            const int m = ++long_now;
+            int q = peak_long.load();
+            while (m > q && !peak_long.compare_exchange_weak(q, m)) {}
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(120));
+        if (is_long) --long_now;
+        --now;
+        podclass::providers::HttpResponse r;
+        r.status = 200;
+        r.body = kOkBody;
+        return r;
+    }
+};
+
+TEST(GeminiProvider, LongCallsTakeTurnsAndQuickCallsAreNotBlocked) {
+    auto http = std::make_shared<SlowHttp>();
+    auto cfg = test_config();
+    cfg.max_long_calls = 2;
+    cfg.max_quick_calls = 3;
+    GeminiProvider llm(cfg, http);
+    LlmRequest long_req = lesson_request();
+    long_req.response_schema = json{{"type", "object"}};
+    LlmRequest quick_req = lesson_request();
+    quick_req.response_schema.reset();
+
+    std::vector<std::jthread> threads;
+    std::atomic<int> ok{0};
+    for (int i = 0; i < 6; ++i) threads.emplace_back([&] { if (llm.complete(long_req, std::stop_token{})) ++ok; });
+    std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    const auto t0 = std::chrono::steady_clock::now();
+    EXPECT_TRUE(llm.complete(quick_req, std::stop_token{}));
+    const auto quick_ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+    threads.clear();  // joins
+    EXPECT_EQ(ok.load(), 6);
+    EXPECT_LE(http->peak_long.load(), 2);   // never more than two long calls together
+    EXPECT_LT(quick_ms, 300);               // the quick call did not wait for the six long ones (~360 ms)
+}
+
+TEST(GeminiProvider, CancelledWhileWaitingForATurn) {
+    auto http = std::make_shared<SlowHttp>();
+    auto cfg = test_config();
+    cfg.max_long_calls = 1;
+    GeminiProvider llm(cfg, http);
+    LlmRequest long_req = lesson_request();
+    long_req.response_schema = json{{"type", "object"}};
+    std::jthread first([&] { (void)llm.complete(long_req, std::stop_token{}); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    std::stop_source src;
+    std::jthread second([&] {
+        auto r = llm.complete(long_req, src.get_token());
+        EXPECT_FALSE(r);
+        if (!r) { EXPECT_EQ(r.error().code, ErrorCode::Cancelled); }
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    src.request_stop();
 }
 
 }  // namespace

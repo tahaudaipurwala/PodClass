@@ -165,6 +165,34 @@ Result<LlmResponse> parse_response(int http_status, std::string_view body_text,
 GeminiProvider::GeminiProvider(GeminiConfig config, std::shared_ptr<IHttpClient> http)
     : config_(std::move(config)), http_(std::move(http)) {}
 
+bool GeminiProvider::acquire(bool long_lane, std::stop_token token) {
+    const int lane = long_lane ? 1 : 0;
+    const int limit = long_lane ? config_.max_long_calls : config_.max_quick_calls;
+    if (limit <= 0) return true;
+    std::unique_lock lock(gate_mutex_);
+    if (running_[lane] >= limit) {
+        ++waiting_[lane];
+        util::CallLog::instance().record("language model", long_lane ? "long" : "quick",
+                                         "waiting for a free turn (" + std::to_string(running_[lane]) + " running, " +
+                                             std::to_string(waiting_[lane]) + " waiting)", 0);
+        const bool ok = gate_cv_.wait_for(lock, token, config_.max_queue_wait, [&] { return running_[lane] < limit; });
+        --waiting_[lane];
+        if (!ok) return false;
+    }
+    ++running_[lane];
+    return true;
+}
+
+void GeminiProvider::release(bool long_lane) {
+    const int lane = long_lane ? 1 : 0;
+    if ((long_lane ? config_.max_long_calls : config_.max_quick_calls) <= 0) return;
+    {
+        std::lock_guard lock(gate_mutex_);
+        --running_[lane];
+    }
+    gate_cv_.notify_all();
+}
+
 Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::stop_token token) {
     if (token.stop_requested()) {
         return Error{ErrorCode::Cancelled, "cancelled before calling Gemini"};
@@ -172,6 +200,16 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
     if (config_.api_key.empty()) {
         return Error{ErrorCode::ProviderUnavailable, "GEMINI_API_KEY is not set"};
     }
+    const bool long_lane = request.response_schema.has_value();
+    if (!acquire(long_lane, token)) {
+        if (token.stop_requested()) return Error{ErrorCode::Cancelled, "cancelled while waiting for a free turn"};
+        return Error{ErrorCode::Timeout, "Gemini was busy with other requests for too long (waited " +
+                                             std::to_string(config_.max_queue_wait.count()) + " seconds for a turn)"};
+    }
+    struct Turn {
+        GeminiProvider* self; bool lane;
+        ~Turn() { self->release(lane); }
+    } turn{this, long_lane};
 
     HttpRequest http_request;
     http_request.method = "POST";

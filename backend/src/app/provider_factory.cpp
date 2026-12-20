@@ -41,6 +41,8 @@ LlmChain make_llm_chain(const config::Settings& settings,
         gemini.low_thinking = settings.gemini_low_thinking;
         gemini.fallback_models = settings.gemini_fallback_models;
         gemini.timeout = std::chrono::seconds(settings.llm_timeout_seconds);
+        gemini.max_long_calls = settings.llm_long_calls;
+        gemini.max_quick_calls = settings.llm_quick_calls;
         chain.push_back(std::make_shared<providers::gemini::GeminiProvider>(gemini, http));
         names += "gemini ";
     }

@@ -7,6 +7,8 @@
 #include <nlohmann/json.hpp>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -33,6 +35,13 @@ struct GeminiConfig {
     std::vector<std::string> fallback_models;
     // Wait before the 2nd and 3rd try of the SAME model on 503/429/500 (overload is usually brief).
     std::vector<std::chrono::milliseconds> retry_waits{std::chrono::milliseconds(4'000), std::chrono::milliseconds(10'000)};
+    // How many calls may be in flight at once. Several long structured calls started together (a lesson, a podcast
+    // script and a chat answer in three tabs) can all stall on a free-tier key, so they take turns: "long" calls
+    // (a response schema: lessons, podcast scripts) and "quick" calls (Agent, tutor, checks) have separate lanes,
+    // so a quick answer never waits behind a long one. 0 = no limit.
+    int max_long_calls = 2;
+    int max_quick_calls = 3;
+    std::chrono::seconds max_queue_wait{420};  // longest a call waits for its turn
 };
 
 // --- Pure functions: no network, unit-tested directly ------------------------
@@ -58,6 +67,13 @@ private:
     GeminiConfig config_;
     std::atomic<int> thinking_step_{0};   // 0 minimal, 1 low, 2 none (each step taken when a model rejects the one before)
     std::atomic<bool> schema_slow_{false};
+    // Turn-taking for calls (see GeminiConfig::max_long_calls). Waiting here is not counted against Google's time.
+    bool acquire(bool long_lane, std::stop_token token);
+    void release(bool long_lane);
+    std::mutex gate_mutex_;
+    std::condition_variable_any gate_cv_;
+    int running_[2]{0, 0};  // [quick, long]
+    int waiting_[2]{0, 0};
     std::shared_ptr<IHttpClient> http_;  // shared: one HTTPS client serves all providers
 };
 

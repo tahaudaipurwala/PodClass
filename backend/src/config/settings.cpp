@@ -193,6 +193,13 @@ Settings load_settings(const EnvLookup& env) {
             }
         }
     }
+    for (const auto& [name, field] : {std::pair<const char*, int*>{"PODCLASS_LLM_LONG_CALLS", &s.llm_long_calls},
+                                      std::pair<const char*, int*>{"PODCLASS_LLM_QUICK_CALLS", &s.llm_quick_calls}}) {
+        if (const auto v = non_empty(env, name)) {
+            const int n = std::atoi(v->c_str());
+            if (n >= 0 && n <= 8) *field = n;
+        }
+    }
     if (const auto t = non_empty(env, "PODCLASS_LLM_TIMEOUT_SECONDS")) {
         const int n = std::atoi(t->c_str());
         if (n >= 10 && n <= 600) {

@@ -43,6 +43,8 @@ struct Settings {
     std::vector<std::string> gemini_fallback_models;  // PODCLASS_GEMINI_FALLBACK_MODELS (comma list)
     std::string gemini_tts_model;   // PODCLASS_GEMINI_TTS_MODEL: cloud voice model
     bool cloud_voice = true;        // PODCLASS_CLOUD_VOICE=off turns Google cloud voices off (text then stays on this computer)
+    int llm_long_calls = 2;   // PODCLASS_LLM_LONG_CALLS (0..8, 0 = no limit): lessons/podcast scripts at once
+    int llm_quick_calls = 3;  // PODCLASS_LLM_QUICK_CALLS (0..8): Agent/tutor/test answers at once
     int llm_timeout_seconds = 75;  // PODCLASS_LLM_TIMEOUT_SECONDS (10..600)
     std::string groq_api_key;   // GROQ_API_KEY (optional fallback)
     std::string groq_model;     // PODCLASS_GROQ_MODEL
