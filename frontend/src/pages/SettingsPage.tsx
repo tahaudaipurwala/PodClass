@@ -140,8 +140,8 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
               <h2>Language model {pill(ready.lessons)}</h2>
               <p className="muted">Writes lessons, podcast scripts and agent answers (Google Gemini). If one model is busy it retries, then uses a backup model.</p>
               <ul className="status-list">
-                <Row label="Gemini" ok={status.llm.geminiKeySet} detail={status.llm.geminiKeySet ? `key set (${status.llm.geminiKeyKind === "AQ" ? "new AQ. format" : status.llm.geminiKeyKind === "AIza" ? "AIza format" : "unusual format"}, ${status.llm.geminiKeyLength} characters), model ${status.llm.geminiModel}` + keyWarning(status.llm.geminiKeyKind, status.llm.geminiKeyLength) : "no GEMINI_API_KEY in .env. Get a free key at aistudio.google.com"} />
-                <Row label="Groq fallback" ok={status.llm.groqKeySet} detail={status.llm.groqKeySet ? "key set" : "optional second provider (GROQ_API_KEY)"} />
+                <Row label="Gemini" ok={status.llm.geminiKeySet} detail={status.llm.geminiKeySet ? `key set (${status.llm.geminiKeyKind === "AQ" ? "new AQ. format" : status.llm.geminiKeyKind === "AIza" ? "AIza format" : "unusual format"}, ${status.llm.geminiKeyLength} characters), model ${status.llm.geminiModel}` + keyWarning(status.llm.geminiKeyKind, status.llm.geminiKeyLength) : "no Gemini key in the .env file. Get a free key at aistudio.google.com"} />
+                <Row label="Groq fallback" ok={status.llm.groqKeySet} detail={status.llm.groqKeySet ? "key set" : "optional second provider (a Groq key in the .env file)"} />
               </ul>
               <p className="muted">Wait limit per call: {status.llm.timeoutSeconds} s (<code>PODCLASS_LLM_TIMEOUT_SECONDS</code>).</p>
               <p className="muted">Three tests find where a slowdown is: quick (one word), long (a lesson-sized answer) and structured (the format lessons use).</p>

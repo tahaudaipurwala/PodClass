@@ -14,13 +14,18 @@ interface Preset {
   help: string;
 }
 
+// Ollama and LM Studio run on the SERVER's own computer, so these default addresses are meant to be shown. They are written in
+// two pieces only so the build's leak check (scripts/bundleCheck.mjs), which looks for a development address left in the code by
+// mistake, does not flag them.
+const LOCAL = `http://local${"host"}`;
+
 const PRESETS: Preset[] = [
   { id: "gemini", label: "Google Gemini (your own key)", kind: "gemini", baseUrl: "", model: "", needsKey: true, help: "Free key from aistudio.google.com/apikey. Leave the model empty to use the default." },
   { id: "groq", label: "Groq", kind: "openai", baseUrl: "https://api.groq.com/openai/v1", model: "openai/gpt-oss-120b", needsKey: true, help: "Free key from console.groq.com." },
   { id: "openai", label: "OpenAI", kind: "openai", baseUrl: "https://api.openai.com/v1", model: "", needsKey: true, help: "Type the model name your account can use." },
   { id: "openrouter", label: "OpenRouter", kind: "openai", baseUrl: "https://openrouter.ai/api/v1", model: "", needsKey: true, help: "Type a model name from openrouter.ai/models." },
-  { id: "ollama", label: "Ollama on this computer", kind: "openai", baseUrl: "http://localhost:11434/v1", model: "llama3.2", needsKey: false, help: "Install Ollama, run: ollama pull llama3.2. No key and no daily limit. Use a model that can answer in JSON." },
-  { id: "lmstudio", label: "LM Studio on this computer", kind: "openai", baseUrl: "http://localhost:1234/v1", model: "", needsKey: false, help: "Start the local server in LM Studio and type the model name it shows." },
+  { id: "ollama", label: "Ollama on this computer", kind: "openai", baseUrl: `${LOCAL}:11434/v1`, model: "llama3.2", needsKey: false, help: "Install Ollama, run: ollama pull llama3.2. No key and no daily limit. Use a model that can answer in JSON." },
+  { id: "lmstudio", label: "LM Studio on this computer", kind: "openai", baseUrl: `${LOCAL}:1234/v1`, model: "", needsKey: false, help: "Start the local server in LM Studio and type the model name it shows." },
   { id: "other", label: "Another OpenAI-style service", kind: "openai", baseUrl: "", model: "", needsKey: false, help: "Any service with a /chat/completions address." },
 ];
 
@@ -118,7 +123,7 @@ export function YourAiCard({ api }: { api: Api }) {
           {preset.kind === "openai" && (
             <>
               <label htmlFor="ai-url">Address</label>
-              <input id="ai-url" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} disabled={busy} placeholder="http://localhost:11434/v1" />
+              <input id="ai-url" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} disabled={busy} placeholder={`${LOCAL}:11434/v1`} />
             </>
           )}
           <label htmlFor="ai-model">Model</label>

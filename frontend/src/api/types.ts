@@ -561,3 +561,37 @@ export interface LiveReply {
   llmMs: number;
   ttsMs: number;
 }
+
+export interface ConceptNode {
+  id: string;
+  label: string;
+  summary: string;
+}
+
+export interface ConceptEdge {
+  from: string;
+  to: string;
+  label: string;
+}
+
+export interface ConceptMap {
+  lessonId: string;
+  title: string;
+  nodes: ConceptNode[];
+  edges: ConceptEdge[];
+}
+
+export type ClaimVerdict = "supported" | "contradicted" | "not_found" | "unchecked";
+
+export interface ClaimResult {
+  claim: string;
+  verdict: ClaimVerdict;
+  /** Word-for-word from the source and verified by the server; "" when none. */
+  quote: string;
+  note: string;
+}
+
+export interface ClaimCheck {
+  claims: ClaimResult[];
+  checkedAgainstSource: boolean;
+}

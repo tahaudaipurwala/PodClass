@@ -6,6 +6,7 @@ import { loadPreferences, savePreferences, type Preferences } from "../storage/p
 import { useVoicePreview } from "../tutor/useVoicePreview";
 import type { LessonStore } from "../storage/store";
 import { PhotoNotes } from "../photo/PhotoNotes";
+import { PdfNotes } from "../pdf/PdfNotes";
 import { RecentLessons } from "./RecentLessons";
 import { LanguageSelect, languageNote } from "../voice/LanguageSelect";
 import { speechLanguage, useLanguages } from "../voice/languages";
@@ -107,6 +108,14 @@ export function InputPage({ api, onCreated, store, createAudio, initialPreferenc
       <PhotoNotes
         api={api}
         language={language}
+        disabled={busy}
+        onText={(text) => {
+          setNotes((current) => (current.trim() === "" ? text : `${current.trimEnd()}\n\n${text}`));
+          document.getElementById(ids.notes)?.focus();
+        }}
+      />
+
+      <PdfNotes
         disabled={busy}
         onText={(text) => {
           setNotes((current) => (current.trim() === "" ? text : `${current.trimEnd()}\n\n${text}`));

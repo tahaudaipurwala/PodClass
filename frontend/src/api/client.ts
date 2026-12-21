@@ -44,7 +44,7 @@ import type {
   SessionPartStatus,
   SessionStatus,
   ServerStatus,
-  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, VivaExam, SocraticTurn, SocraticReply, LiveCharacter, LiveTurnInput, LiveReply, DiagnoseStep, LlmTestResult,
+  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, VivaExam, SocraticTurn, SocraticReply, LiveCharacter, LiveTurnInput, LiveReply, ConceptMap, ClaimCheck, ClaimVerdict, DiagnoseStep, LlmTestResult,
   AgentSnapshot,
   ReviewCard,
   ReviewGrade,
@@ -772,6 +772,10 @@ export interface ApiClient {
   /** The AI the person connected in Settings (never includes the key). */
   getConnection(signal?: AbortSignal): Promise<ConnectionInfo>;
   /** The signed-in person's own voices (consented recordings) and whether the add-on is running. */
+  /** The lesson drawn as ideas joined by labelled arrows (made by the AI; `refresh` asks again). */
+  /** Lists the factual claims in `text` and checks them against `source` (if given); quotes are verified by the server. */
+  checkClaims(text: string, source: string, language: string, signal?: AbortSignal): Promise<ClaimCheck>;
+  getConceptMap(lessonId: string, refresh?: boolean, signal?: AbortSignal): Promise<ConceptMap>;
   getLiveCharacters(signal?: AbortSignal): Promise<LiveCharacter[]>;
   /** One turn of the live call: the character answers in text and spoken audio. */
   liveTurn(input: LiveTurnInput, signal?: AbortSignal): Promise<LiveReply>;
@@ -1054,6 +1058,30 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         outcome: typeof c["outcome"] === "string" ? c["outcome"] : "",
         ms: typeof c["ms"] === "number" ? c["ms"] : 0,
       }));
+    },
+    async checkClaims(text, source, language, signal) {
+      const o = await request("/api/v1/claims/check", { ...json({ text, source, language }), ...(signal ? { signal } : {}) });
+      const r = isObject(o) ? o : {};
+      const verdicts: ClaimVerdict[] = ["supported", "contradicted", "not_found", "unchecked"];
+      return {
+        checkedAgainstSource: r["checked_against_source"] === true,
+        claims: (Array.isArray(r["claims"]) ? r["claims"] : []).flatMap((c) => {
+          if (!isObject(c) || typeof c["claim"] !== "string") return [];
+          const v = verdicts.find((x) => x === c["verdict"]) ?? "unchecked";
+          return [{ claim: c["claim"], verdict: v, quote: typeof c["quote"] === "string" ? c["quote"] : "", note: typeof c["note"] === "string" ? c["note"] : "" }];
+        }),
+      };
+    },
+    async getConceptMap(lessonId, refresh, signal) {
+      const o = await request(`/api/v1/lessons/${encodeURIComponent(lessonId)}/concept-map${refresh ? "?refresh=1" : ""}`, signal ? { signal } : {});
+      const r = isObject(o) ? o : {};
+      const str = (v: unknown) => (typeof v === "string" ? v : "");
+      return {
+        lessonId: str(r["lesson_id"]),
+        title: str(r["title"]),
+        nodes: (Array.isArray(r["nodes"]) ? r["nodes"] : []).flatMap((n) => (isObject(n) && str(n["id"]) !== "" ? [{ id: str(n["id"]), label: str(n["label"]), summary: str(n["summary"]) }] : [])),
+        edges: (Array.isArray(r["edges"]) ? r["edges"] : []).flatMap((e) => (isObject(e) && str(e["from"]) !== "" && str(e["to"]) !== "" ? [{ from: str(e["from"]), to: str(e["to"]), label: str(e["label"]) }] : [])),
+      };
     },
     async getLiveCharacters(signal) {
       const o = await request("/api/v1/live/characters", signal ? { signal } : {});

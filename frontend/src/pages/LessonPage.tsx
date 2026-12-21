@@ -10,7 +10,7 @@ import { usePlaybackMemory } from "../player/usePlaybackMemory";
 import { usePlayer, type AudioFactory } from "../player/usePlayer";
 import { RichText } from "../rich/RichText";
 import type { LessonStore } from "../storage/store";
-import { practiceHash } from "../router";
+import { mapHash, practiceHash } from "../router";
 import { TutorPanel } from "../tutor/TutorPanel";
 import type { RecorderDeps } from "../voice/useRecorder";
 import { useTutor } from "../tutor/useTutor";
@@ -267,6 +267,11 @@ export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSou
           {lesson.status === "completed" && (
             <a className="button" href={practiceHash(lessonId)}>
               Practise: viva and questions
+            </a>
+          )}
+          {lesson.status === "completed" && (
+            <a className="button" href={mapHash(lessonId)}>
+              Concept map
             </a>
           )}
           {lesson.status === "completed" && onOpenPodcast !== undefined && lesson.language !== "hinglish" && (
