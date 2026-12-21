@@ -17,6 +17,8 @@
 #include "api/core_routes.hpp"
 #include "api/status_routes.hpp"
 #include "api/agent_routes.hpp"
+#include "api/viva_routes.hpp"
+#include "services/viva_service.hpp"
 #include "api/review_routes.hpp"
 #include "api/auth_routes.hpp"
 #include "api/own_voice_routes.hpp"
@@ -255,6 +257,8 @@ int main(int argc, char** argv) {
     auto agent = std::make_shared<podclass::services::AgentService>(
         chain.provider, podclass::app::make_agent_toolbox(status, lessons, service, podcasts));
     podclass::api::register_agent_routes(router, agent);
+    auto viva = std::make_shared<podclass::services::VivaService>(lessons, chain.provider);
+    podclass::api::register_viva_routes(router, viva);
     std::shared_ptr<podclass::storage::ISessionRepository> session_store = sqlite;
     auto sessions = std::make_shared<podclass::services::SessionService>(session_store, lessons, service, chain.provider);
     if (const auto stale = sessions->recover(); stale && *stale > 0) {

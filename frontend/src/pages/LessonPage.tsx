@@ -10,6 +10,7 @@ import { usePlaybackMemory } from "../player/usePlaybackMemory";
 import { usePlayer, type AudioFactory } from "../player/usePlayer";
 import { RichText } from "../rich/RichText";
 import type { LessonStore } from "../storage/store";
+import { practiceHash } from "../router";
 import { TutorPanel } from "../tutor/TutorPanel";
 import type { RecorderDeps } from "../voice/useRecorder";
 import { useTutor } from "../tutor/useTutor";
@@ -262,6 +263,11 @@ export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSou
             <button className="primary" onClick={onNew}>
               Make another lesson
             </button>
+          )}
+          {lesson.status === "completed" && (
+            <a className="button" href={practiceHash(lessonId)}>
+              Practise: viva and questions
+            </a>
           )}
           {lesson.status === "completed" && onOpenPodcast !== undefined && lesson.language !== "hinglish" && (
             <button onClick={() => void makePodcast()} disabled={podcastBusy}>

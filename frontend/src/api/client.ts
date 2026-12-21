@@ -44,7 +44,7 @@ import type {
   SessionPartStatus,
   SessionStatus,
   ServerStatus,
-  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, DiagnoseStep, LlmTestResult,
+  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, VivaExam, SocraticTurn, SocraticReply, DiagnoseStep, LlmTestResult,
   AgentSnapshot,
   ReviewCard,
   ReviewGrade,
@@ -185,6 +185,38 @@ export function parseOcr(value: unknown): OcrResult {
 export const OUTDATED_SERVER_MESSAGE =
   "This page is newer than the PodClass server that is running: the server does not have this feature yet. " +
   "Stop the server, then start it with  .\\scripts\\run-dev.ps1  (it rebuilds the server first).";
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
+}
+
+export function parseViva(value: unknown): VivaExam {
+  const o = isObject(value) ? value : {};
+  const questions = Array.isArray(o["questions"]) ? o["questions"] : [];
+  return {
+    id: typeof o["id"] === "string" ? o["id"] : "",
+    lessonId: typeof o["lesson_id"] === "string" ? o["lesson_id"] : "",
+    title: typeof o["title"] === "string" ? o["title"] : "",
+    questions: questions.map((q, i) => {
+      const r = isObject(q) ? q : {};
+      return {
+        index: typeof r["index"] === "number" ? r["index"] : i,
+        question: typeof r["question"] === "string" ? r["question"] : "",
+        answered: r["answered"] === true,
+        score: typeof r["score"] === "number" ? r["score"] : null,
+        answer: typeof r["answer"] === "string" ? r["answer"] : "",
+        feedback: typeof r["feedback"] === "string" ? r["feedback"] : "",
+        covered: stringList(r["covered"]),
+        missed: stringList(r["missed"]),
+        keyPoints: stringList(r["key_points"]),
+      };
+    }),
+    total: typeof o["total"] === "number" ? o["total"] : 0,
+    maximum: typeof o["maximum"] === "number" ? o["maximum"] : 0,
+    answered: typeof o["answered"] === "number" ? o["answered"] : 0,
+    finished: o["finished"] === true,
+  };
+}
 
 async function blobToBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -740,6 +772,11 @@ export interface ApiClient {
   /** The AI the person connected in Settings (never includes the key). */
   getConnection(signal?: AbortSignal): Promise<ConnectionInfo>;
   /** The signed-in person's own voices (consented recordings) and whether the add-on is running. */
+  /** Starts an oral exam (viva) on a lesson: the AI writes the questions and keeps a hidden rubric. */
+  startViva(lessonId: string, count: number, signal?: AbortSignal): Promise<VivaExam>;
+  answerViva(examId: string, index: number, answer: string, signal?: AbortSignal): Promise<VivaExam>;
+  /** The next guiding question; the conversation is kept by the page and sent each time. */
+  socraticNext(lessonId: string, history: SocraticTurn[], signal?: AbortSignal): Promise<SocraticReply>;
   getOwnVoices(signal?: AbortSignal): Promise<OwnVoicesState>;
   /** The sentence this person must read aloud to give their consent. */
   getConsentStatement(name: string, signal?: AbortSignal): Promise<string>;
@@ -1014,6 +1051,22 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         outcome: typeof c["outcome"] === "string" ? c["outcome"] : "",
         ms: typeof c["ms"] === "number" ? c["ms"] : 0,
       }));
+    },
+    async startViva(lessonId, count, signal) {
+      return parseViva(await request(`/api/v1/lessons/${encodeURIComponent(lessonId)}/viva`, { ...json({ count }), ...(signal ? { signal } : {}) }));
+    },
+    async answerViva(examId, index, answer, signal) {
+      return parseViva(await request(`/api/v1/vivas/${encodeURIComponent(examId)}/answer`, { ...json({ index, answer }), ...(signal ? { signal } : {}) }));
+    },
+    async socraticNext(lessonId, history, signal) {
+      const o = await request(`/api/v1/lessons/${encodeURIComponent(lessonId)}/socratic`, { ...json({ history }), ...(signal ? { signal } : {}) });
+      const r = isObject(o) ? o : {};
+      return {
+        question: typeof r["question"] === "string" ? r["question"] : "",
+        hintLevel: typeof r["hint_level"] === "number" ? r["hint_level"] : 0,
+        understood: r["understood"] === true,
+        wrapUp: typeof r["wrap_up"] === "string" ? r["wrap_up"] : "",
+      };
     },
     async getOwnVoices(signal) {
       return parseOwnVoices(await request("/api/v1/own-voices", signal ? { signal } : {}));

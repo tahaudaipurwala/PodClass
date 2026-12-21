@@ -14,6 +14,7 @@ import { ServerPage } from "./pages/ServerPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { AgentPage } from "./pages/AgentPage";
 import { MyVoicePage } from "./pages/MyVoicePage";
+import { PracticePage } from "./pages/PracticePage";
 import { ReviewPage } from "./pages/ReviewPage";
 import { LoginPage } from "./pages/LoginPage";
 import type { AuthState } from "./api/types";
@@ -154,6 +155,8 @@ export function App() {
           <ReviewPage api={api} />
         ) : route.page === "agent" ? (
           <AgentPage api={api} />
+        ) : route.page === "practice" ? (
+          <PracticePage key={route.id} api={api} lessonId={route.id} />
         ) : route.page === "my-voice" ? (
           <MyVoicePage api={api} />
         ) : route.page === "settings" ? (

@@ -119,6 +119,8 @@ add_library(podclass_core STATIC
     src/services/own_voice_service.cpp
     src/providers/clone/clone_tts_engine.cpp
     src/api/own_voice_routes.cpp
+    src/services/viva_service.cpp
+    src/api/viva_routes.cpp
     src/services/lesson_service.cpp
     src/services/library_service.cpp
     src/services/longform_planner.cpp
@@ -255,6 +257,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/auth_test.cpp
         tests/unit/ownership_test.cpp
         tests/unit/own_voice_test.cpp
+        tests/unit/viva_test.cpp
         tests/unit/call_log_usage_test.cpp
         tests/unit/connection_store_test.cpp
         tests/unit/sha256_test.cpp

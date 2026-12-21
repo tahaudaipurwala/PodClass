@@ -488,3 +488,40 @@ export interface AuthState {
   /** The signed-in person, or null. */
   user: { id: string; username: string } | null;
 }
+
+export interface VivaQuestion {
+  index: number;
+  question: string;
+  answered: boolean;
+  /** 0-3, once answered. */
+  score: number | null;
+  answer: string;
+  feedback: string;
+  covered: string[];
+  missed: string[];
+  /** The rubric; the server only sends it once the question is answered. */
+  keyPoints: string[];
+}
+
+export interface VivaExam {
+  id: string;
+  lessonId: string;
+  title: string;
+  questions: VivaQuestion[];
+  total: number;
+  maximum: number;
+  answered: number;
+  finished: boolean;
+}
+
+export interface SocraticTurn {
+  role: "student" | "tutor";
+  text: string;
+}
+
+export interface SocraticReply {
+  question: string;
+  hintLevel: number;
+  understood: boolean;
+  wrapUp: string;
+}
