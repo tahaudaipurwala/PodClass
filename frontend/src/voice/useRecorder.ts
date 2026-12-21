@@ -14,6 +14,14 @@ export interface RecorderDeps {
 }
 
 export const MAX_RECORDING_SECONDS = 30;
+
+/** Hands-free listening: calls `onSilence` once the person has spoken and then been quiet for `silenceMs`. */
+export interface VoiceActivity {
+  silenceMs: number;
+  /** Loudness (0..1, root-mean-square) above which a block counts as speech. */
+  threshold: number;
+  onSilence: () => void;
+}
 const MIN_SECONDS = 0.4;
 const SILENCE_PEAK = 0.01;
 
@@ -61,7 +69,9 @@ export interface UseRecorder {
   cancel(): void;
 }
 
-export function useRecorder(deps: RecorderDeps = {}): UseRecorder {
+export function useRecorder(deps: RecorderDeps = {}, activity?: VoiceActivity): UseRecorder {
+  const activityRef = useRef(activity);
+  activityRef.current = activity;
   const [state, setState] = useState<RecorderState>({ status: "idle", error: null });
   const live = useRef<{ stream: MediaStream; context: RecorderContext; stopCapture: () => void; chunks: Float32Array[]; timer: number; startedAt: number } | null>(null);
 
@@ -85,9 +95,24 @@ export function useRecorder(deps: RecorderDeps = {}): UseRecorder {
       const stream = await getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
       const context = (deps.createContext ?? browserContext)();
       const chunks: Float32Array[] = [];
-      const stopCapture = context.capture(stream, (c) => chunks.push(c));
+      let lastVoice = 0;
+      let fired = false;
+      const stopCapture = context.capture(stream, (c) => {
+        chunks.push(c);
+        if (!activityRef.current || c.length === 0) return;
+        let sum = 0;
+        for (let i = 0; i < c.length; i++) sum += c[i]! * c[i]!;
+        if (Math.sqrt(sum / c.length) > activityRef.current.threshold) lastVoice = Date.now();
+      });
       const startedAt = Date.now();
-      const timer = window.setInterval(() => setState({ status: "recording", seconds: (Date.now() - startedAt) / 1000, error: null }), 250);
+      const timer = window.setInterval(() => {
+        setState({ status: "recording", seconds: (Date.now() - startedAt) / 1000, error: null });
+        const a = activityRef.current;
+        if (a && !fired && lastVoice > 0 && Date.now() - lastVoice >= a.silenceMs) {
+          fired = true;
+          a.onSilence();
+        }
+      }, 250);
       live.current = { stream, context, stopCapture, chunks, timer, startedAt };
       setState({ status: "recording", seconds: 0, error: null });
     } catch (e) {

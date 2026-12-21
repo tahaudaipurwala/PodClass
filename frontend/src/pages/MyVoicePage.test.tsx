@@ -48,7 +48,7 @@ describe("MyVoicePage", () => {
     await waitFor(() => expect(create).toBeEnabled());
     await userEvent.click(create);
     await waitFor(() => expect(api.createOwnVoice).toHaveBeenCalled());
-    expect(api.createOwnVoice.mock.calls[0]![0]).toMatchObject({ name: "Asha", language: "en", consentText: "I, Asha, agree." });
+    expect(api.createOwnVoice.mock.calls[0]![0]).toMatchObject({ name: "Asha", language: "en", consentText: "I, Asha, agree.", referenceText: expect.stringContaining("quick brown fox") });
     expect(await screen.findByText(/Saved\./)).toBeInTheDocument();
   });
 

@@ -525,3 +525,39 @@ export interface SocraticReply {
   understood: boolean;
   wrapUp: string;
 }
+
+export interface LiveCharacter {
+  id: string;
+  name: string;
+  tagline: string;
+}
+
+export interface LiveTurnRecord {
+  role: "student" | "character";
+  text: string;
+}
+
+export interface LiveTurnInput {
+  character: string;
+  /** What the character speaks. */
+  language: string;
+  /** Explanations are written in this language (learn-a-language mode). */
+  nativeLanguage: string;
+  mode: "chat" | "language";
+  level: "beginner" | "intermediate" | "advanced";
+  history: LiveTurnRecord[];
+  /** What the student just said; "" starts the call. */
+  text: string;
+}
+
+export interface LiveReply {
+  say: string;
+  explain: string;
+  correction: string;
+  /** null when this server could not speak the reply (text only). */
+  audioUrl: string | null;
+  durationMs: number;
+  note: string;
+  llmMs: number;
+  ttsMs: number;
+}

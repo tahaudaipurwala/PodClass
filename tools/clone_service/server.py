@@ -16,6 +16,7 @@ import argparse
 import base64
 import io
 import json
+import os
 import re
 import tempfile
 import threading
@@ -57,12 +58,14 @@ def speak(text, language, ref_wav_bytes):
     import numpy as np
 
     tts = MODEL["tts"]
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as ref:
-        ref.write(ref_wav_bytes)
-        ref.flush()
+    # A temporary FOLDER, not NamedTemporaryFile: on Windows an open temporary file cannot be opened by name again.
+    with tempfile.TemporaryDirectory() as folder:
+        ref_path = os.path.join(folder, "reference.wav")
+        with open(ref_path, "wb") as f:
+            f.write(ref_wav_bytes)
         pieces = []
         for part in chunks(text):
-            wav = tts.generate(part, language_id=language, audio_prompt_path=ref.name)
+            wav = tts.generate(part, language_id=language, audio_prompt_path=ref_path)
             pieces.append(wav.squeeze().detach().cpu().numpy())
             pieces.append(np.zeros(int(tts.sr * 0.15), dtype="float32"))
     audio = np.concatenate(pieces)

@@ -2,7 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cmath>
+#include <atomic>
 #include <filesystem>
 
 #include "audio/wav_reader.hpp"
@@ -38,7 +40,9 @@ public:
 struct Fixture {
     std::shared_ptr<storage::SqliteLessonRepository> db = std::move(storage::SqliteLessonRepository::open({})).value();
     std::shared_ptr<FakeStt> stt = std::make_shared<FakeStt>();
-    std::filesystem::path dir = std::filesystem::temp_directory_path() / ("ovtest-" + std::to_string(::getpid()));
+    static inline std::atomic<int> counter{0};
+    std::filesystem::path dir = std::filesystem::temp_directory_path() /
+                                ("ovtest-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-" + std::to_string(counter++));
     std::unique_ptr<OwnVoiceService> service;
     Fixture() {
         std::filesystem::remove_all(dir);
@@ -139,4 +143,13 @@ TEST(OwnVoice, DecodeWavAnyMixesStereoDownAndRejectsGarbage) {
     EXPECT_EQ(clip->sample_rate, 24000);
     EXPECT_NEAR(clip->duration_seconds(), 1.0, 0.01);
     EXPECT_FALSE(audio::decode_wav_any("not a wav file at all").has_value());
+}
+
+TEST(OwnVoice, ANameInAnotherScriptCountsLettersNotBytes) {
+    Fixture f;
+    const std::string hindi = "\xE0\xA4\x86\xE0\xA4\xB6\xE0\xA4\xBE\xE0\xA4\xB6\xE0\xA5\x80\xE0\xA4\xB7\xE0\xA4\x95\xE0\xA5\x81\xE0\xA4\xAE\xE0\xA4\xBE\xE0\xA4\xB0";  // 8 letters, 24 bytes
+    auto r = f.request(hindi);
+    auto made = f.service->create("a", r);
+    EXPECT_TRUE(made.has_value()) << (made ? "" : made.error().message);
+    EXPECT_FALSE(f.service->create("a", f.request(std::string(41, 'x'))).has_value());
 }

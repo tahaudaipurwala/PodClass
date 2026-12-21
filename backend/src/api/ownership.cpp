@@ -77,7 +77,7 @@ std::optional<ApiResponse> before(ApiRequest& request, const std::string& user_i
         return hidden();
     }
     if ((request.method == Method::Post || request.method == Method::Put) && !seg.empty() &&
-        (seg[0] == "lessons" || seg[0] == "podcasts" || seg[0] == "sessions")) {
+        (seg[0] == "lessons" || seg[0] == "podcasts" || seg[0] == "sessions" || seg[0] == "live")) {
         const json body = json::parse(request.body, nullptr, false);
         if (body.is_object()) {
             std::vector<std::string> ids;

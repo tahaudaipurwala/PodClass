@@ -44,7 +44,7 @@ import type {
   SessionPartStatus,
   SessionStatus,
   ServerStatus,
-  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, VivaExam, SocraticTurn, SocraticReply, DiagnoseStep, LlmTestResult,
+  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, VivaExam, SocraticTurn, SocraticReply, LiveCharacter, LiveTurnInput, LiveReply, DiagnoseStep, LlmTestResult,
   AgentSnapshot,
   ReviewCard,
   ReviewGrade,
@@ -772,6 +772,9 @@ export interface ApiClient {
   /** The AI the person connected in Settings (never includes the key). */
   getConnection(signal?: AbortSignal): Promise<ConnectionInfo>;
   /** The signed-in person's own voices (consented recordings) and whether the add-on is running. */
+  getLiveCharacters(signal?: AbortSignal): Promise<LiveCharacter[]>;
+  /** One turn of the live call: the character answers in text and spoken audio. */
+  liveTurn(input: LiveTurnInput, signal?: AbortSignal): Promise<LiveReply>;
   /** Starts an oral exam (viva) on a lesson: the AI writes the questions and keeps a hidden rubric. */
   startViva(lessonId: string, count: number, signal?: AbortSignal): Promise<VivaExam>;
   answerViva(examId: string, index: number, answer: string, signal?: AbortSignal): Promise<VivaExam>;
@@ -1051,6 +1054,34 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         outcome: typeof c["outcome"] === "string" ? c["outcome"] : "",
         ms: typeof c["ms"] === "number" ? c["ms"] : 0,
       }));
+    },
+    async getLiveCharacters(signal) {
+      const o = await request("/api/v1/live/characters", signal ? { signal } : {});
+      const list = isObject(o) && Array.isArray(o["characters"]) ? o["characters"] : [];
+      return list.flatMap((c) =>
+        isObject(c) && typeof c["id"] === "string" && typeof c["name"] === "string"
+          ? [{ id: c["id"], name: c["name"], tagline: typeof c["tagline"] === "string" ? c["tagline"] : "" }]
+          : [],
+      );
+    },
+    async liveTurn(input, signal) {
+      const body = {
+        character: input.character, language: input.language, native_language: input.nativeLanguage, mode: input.mode,
+        level: input.level, history: input.history, text: input.text,
+      };
+      const o = await request("/api/v1/live/turn", { ...json(body), ...(signal ? { signal } : {}) });
+      const r = isObject(o) ? o : {};
+      const timings = isObject(r["timings_ms"]) ? r["timings_ms"] : {};
+      return {
+        say: typeof r["say"] === "string" ? r["say"] : "",
+        explain: typeof r["explain"] === "string" ? r["explain"] : "",
+        correction: typeof r["correction"] === "string" ? r["correction"] : "",
+        audioUrl: typeof r["audio_url"] === "string" ? r["audio_url"] : null,
+        durationMs: typeof r["duration_ms"] === "number" ? r["duration_ms"] : 0,
+        note: typeof r["note"] === "string" ? r["note"] : "",
+        llmMs: typeof timings["llm"] === "number" ? timings["llm"] : 0,
+        ttsMs: typeof timings["tts"] === "number" ? timings["tts"] : 0,
+      };
     },
     async startViva(lessonId, count, signal) {
       return parseViva(await request(`/api/v1/lessons/${encodeURIComponent(lessonId)}/viva`, { ...json({ count }), ...(signal ? { signal } : {}) }));

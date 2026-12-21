@@ -4,6 +4,7 @@
 #include <nlohmann/json.hpp>
 
 #include "util/crypto.hpp"
+#include "util/atomic_file.hpp"
 #include "util/secret_box.hpp"
 
 namespace podclass::app {
@@ -18,10 +19,7 @@ ConnectionStore::ConnectionStore(std::filesystem::path folder, std::string passp
     }
     if (passphrase_.size() >= 32) return;
     passphrase_ = util::secure_random_hex(32);
-    std::ofstream(key_file, std::ios::trunc) << passphrase_ << '\n';
-    std::error_code ec;
-    std::filesystem::permissions(key_file, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
-                                 std::filesystem::perm_options::replace, ec);  // no effect on Windows; harmless
+    (void)util::write_file_atomically(key_file, passphrase_ + "\n", true);  // owner-only from the first byte (no effect on Windows)
 }
 
 std::optional<CustomConnection> ConnectionStore::load() const {
@@ -44,9 +42,7 @@ std::optional<CustomConnection> ConnectionStore::load() const {
 bool ConnectionStore::save(const CustomConnection& c) const {
     nlohmann::json j{{"kind", c.kind}, {"base_url", c.base_url}, {"model", c.model},
                      {"sealed_key", c.api_key.empty() ? "" : util::seal_secret(c.api_key, passphrase_)}};
-    std::ofstream out(file_, std::ios::trunc);
-    out << j.dump();
-    return static_cast<bool>(out);
+    return util::write_file_atomically(file_, j.dump(), true);
 }
 
 void ConnectionStore::clear() const {

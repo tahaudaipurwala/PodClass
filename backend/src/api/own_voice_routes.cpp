@@ -1,6 +1,7 @@
 #include "api/own_voice_routes.hpp"
 
 #include "domain/languages.hpp"
+#include "services/lesson_prompt.hpp"
 #include "util/base64.hpp"
 
 namespace podclass::api {
@@ -38,7 +39,7 @@ void register_own_voice_routes(Router& router, std::shared_ptr<services::OwnVoic
     router.add(Route{Method::Get, "/api/v1/own-voices/consent", [](const ApiRequest& request) {
                          const auto it = request.query.find("name");
                          const std::string name = it == request.query.end() ? "" : it->second;
-                         if (name.empty() || name.size() > 40) {
+                         if (name.empty() || services::count_characters(name) > 40) {
                              return error_response(400, "invalid_argument", "give a name of 1 to 40 characters", false, request.request_id);
                          }
                          return json_response(200, {{"statement", services::OwnVoiceService::consent_statement(name)}});

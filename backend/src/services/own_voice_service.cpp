@@ -1,5 +1,7 @@
 #include "services/own_voice_service.hpp"
 
+#include "services/lesson_prompt.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -91,7 +93,7 @@ Result<storage::OwnVoiceRecord> OwnVoiceService::create(const std::string& user_
     std::string name = in.name;
     while (!name.empty() && name.back() == ' ') name.pop_back();
     while (!name.empty() && name.front() == ' ') name.erase(name.begin());
-    if (name.empty() || name.size() > 40) return bad("Give the voice a name of 1 to 40 characters.");
+    if (name.empty() || count_characters(name) > 40) return bad("Give the voice a name of 1 to 40 characters.");
     for (const char ch : name) {
         if (static_cast<unsigned char>(ch) < 0x20) return bad("The name has an invalid character.");
     }

@@ -13,6 +13,14 @@ const LANGUAGE_NAMES: Record<string, string> = {
 const SAMPLE_TEXT =
   "The quick brown fox jumps over the lazy dog. Learning is easier when someone explains it clearly, one small step at a time, and then asks you a question to check that it made sense.";
 
+const SAMPLE_BY_LANGUAGE: Record<string, string> = {
+  en: SAMPLE_TEXT,
+  hi: "सीखना तब आसान होता है जब कोई चीज़ को साफ़ तरीके से, एक-एक कदम करके समझाए, और फिर एक सवाल पूछकर देखे कि बात समझ में आई या नहीं।",
+  es: "Aprender es más fácil cuando alguien lo explica con claridad, paso a paso, y luego hace una pregunta para comprobar que se entendió.",
+  fr: "Apprendre est plus facile quand quelqu'un explique clairement, pas à pas, puis pose une question pour vérifier que c'est compris.",
+  de: "Lernen fällt leichter, wenn jemand es klar erklärt, Schritt für Schritt, und dann eine Frage stellt, um zu prüfen, ob es verstanden wurde.",
+};
+
 function languageName(code: string): string {
   return LANGUAGE_NAMES[code] ?? code;
 }
@@ -119,7 +127,7 @@ export function MyVoicePage({ api, recorderDeps }: { api: Api; recorderDeps?: Re
     setBusy(true);
     setMessage(null);
     try {
-      const v = await api.createOwnVoice({ name: name.trim(), language, referenceText: "", consentText: statement, sample, consent });
+      const v = await api.createOwnVoice({ name: name.trim(), language, referenceText: readingText, consentText: statement, sample, consent });
       setMessage(`Saved. "${v.name}" now appears in the voice lists when the voice add-on is running.`);
       setName("");
       setSample(null);
@@ -149,6 +157,7 @@ export function MyVoicePage({ api, recorderDeps }: { api: Api; recorderDeps?: Re
   if (!state) return <p>Loading…</p>;
   const languages = state.addonLanguages.length > 0 ? state.addonLanguages : ["en"];
   const full = state.voices.length >= state.maxPerPerson;
+  const readingText = SAMPLE_BY_LANGUAGE[language] ?? "";
   const ready = !!sample && !!consent && agreed && name.trim() !== "" && statement !== "" && !busy;
 
   return (
@@ -198,7 +207,11 @@ export function MyVoicePage({ api, recorderDeps }: { api: Api; recorderDeps?: Re
             </select>
 
             <h3>1. Read this aloud (10 to 30 seconds)</h3>
-            <blockquote>{SAMPLE_TEXT}</blockquote>
+            {readingText !== "" ? (
+              <blockquote lang={language}>{readingText}</blockquote>
+            ) : (
+              <p>Read anything you like in {languageName(language)}: a few sentences from a book or a news article, for 10 to 30 seconds.</p>
+            )}
             <Take label="sample" blob={sample} recording={recording && which === "sample"} seconds={seconds} disabled={busy || recording}
               onRecord={() => void toggle("sample")} onRedo={() => setSample(null)} />
 

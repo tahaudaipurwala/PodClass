@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient } from "../api/client";
 import type { SocraticTurn, SpeechInput, VivaExam } from "../api/types";
 import { lessonHash } from "../router";
-import { useRecorder, type RecorderDeps } from "../voice/useRecorder";
+import { MAX_RECORDING_SECONDS, useRecorder, type RecorderDeps } from "../voice/useRecorder";
 
 type Api = Pick<ApiClient, "startViva" | "answerViva" | "socraticNext" | "getSpeechInput" | "transcribe">;
 
@@ -26,6 +26,11 @@ function AnswerBox({ api, label, value, onChange, disabled, recorderDeps }: {
   const [hearing, setHearing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const recording = recorder.state.status === "recording";
+  const seconds = recorder.state.status === "recording" ? recorder.state.seconds : 0;
+  useEffect(() => {
+    if (recording && seconds >= MAX_RECORDING_SECONDS) void toggle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording, seconds]);
   useEffect(() => {
     api.getSpeechInput().then(setSpeech).catch(() => setSpeech(null));
   }, [api]);

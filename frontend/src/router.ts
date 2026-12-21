@@ -10,6 +10,7 @@ export type Route =
   | { page: "settings" }
   | { page: "agent" }
   | { page: "my-voice" }
+  | { page: "live" }
   | { page: "review" }
   | { page: "practice"; id: string }
   | { page: "sessions" }
@@ -25,6 +26,7 @@ export function parseHash(hash: string): Route {
   if (hash === "#/settings") return { page: "settings" };
   if (hash === "#/agent") return { page: "agent" };
   if (hash === "#/my-voice") return { page: "my-voice" };
+  if (hash === "#/live") return { page: "live" };
   if (hash === "#/review") return { page: "review" };
   const practice = /^#\/practice\/([^/?#]+)$/.exec(hash)?.[1];
   if (practice !== undefined && LESSON_ID.test(practice)) return { page: "practice", id: practice };

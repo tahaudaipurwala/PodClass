@@ -101,6 +101,7 @@ bool VivaService::is_viva_id(const std::string& id) {
 Result<std::pair<storage::LessonRecord, std::string>> VivaService::load(const std::string& lesson_id) {
     auto lesson = lessons_->get(lesson_id);
     if (!lesson) return lesson.error();
+    if (lesson->status != storage::LessonStatus::Completed) return Error{ErrorCode::Conflict, "Finish the lesson first: it is still being made, or it did not finish."};
     std::string text;
     for (const auto& s : lesson->segments) {
         if (!text.empty()) text += "\n\n";

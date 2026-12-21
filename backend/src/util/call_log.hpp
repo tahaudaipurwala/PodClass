@@ -2,6 +2,8 @@
 // Shown on the Settings page so a slow lesson can be traced to the exact call. Never holds keys, prompts or text.
 #pragma once
 
+#include "util/atomic_file.hpp"
+
 #include <chrono>
 #include <cstdint>
 #include <ctime>
@@ -118,7 +120,7 @@ private:
         try {
             nlohmann::json j{{"day", day_}, {"usage", nlohmann::json::object()}};
             for (const auto& [k, u] : usage_) j["usage"][k] = {{"used", u.used}, {"limit", u.limit}, {"exhausted", u.exhausted}};
-            std::ofstream(file_, std::ios::trunc) << j.dump();
+            (void)write_file_atomically(file_, j.dump());
         } catch (...) {
         }
     }

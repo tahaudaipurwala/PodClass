@@ -15,6 +15,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { AgentPage } from "./pages/AgentPage";
 import { MyVoicePage } from "./pages/MyVoicePage";
 import { PracticePage } from "./pages/PracticePage";
+import { LivePage } from "./pages/LivePage";
 import { ReviewPage } from "./pages/ReviewPage";
 import { LoginPage } from "./pages/LoginPage";
 import type { AuthState } from "./api/types";
@@ -25,7 +26,7 @@ import "./styles.css";
 type Page = ReturnType<typeof useRoute>["page"];
 
 // Which navigation link stands for the page being shown (so it can say aria-current="page").
-function isCurrent(link: "lesson" | "podcasts" | "sessions" | "library" | "server" | "settings" | "agent" | "review" | "my-voice", page: Page): boolean {
+function isCurrent(link: "lesson" | "podcasts" | "sessions" | "library" | "server" | "settings" | "agent" | "review" | "my-voice" | "live", page: Page): boolean {
   switch (link) {
     case "lesson":
       return page === "new" || page === "lesson";
@@ -129,6 +130,7 @@ export function App() {
           <a href={libraryHash} {...current("library")}>Library</a>
           <a href="#/review" {...current("review")}>Review</a>
           <a href="#/agent" {...current("agent")}>Agent</a>
+          <a href="#/live" {...current("live")}>Live call</a>
           <a href="#/my-voice" {...current("my-voice")}>My voice</a>
           <a href="#/settings" {...current("settings")}>Settings</a>
           {auth.user !== null && (
@@ -157,6 +159,8 @@ export function App() {
           <AgentPage api={api} />
         ) : route.page === "practice" ? (
           <PracticePage key={route.id} api={api} lessonId={route.id} />
+        ) : route.page === "live" ? (
+          <LivePage api={api} />
         ) : route.page === "my-voice" ? (
           <MyVoicePage api={api} />
         ) : route.page === "settings" ? (
