@@ -9,11 +9,25 @@ namespace podclass::api {
 
 void register_voice_routes(Router& router, std::function<bool(const std::string&)> speaks,
                            std::shared_ptr<services::VoicePreviewService> previews,
-                           std::function<bool(const std::string&)> has_engine) {
+                           std::function<bool(const std::string&)> has_engine,
+                           std::shared_ptr<services::OwnVoiceService> own_voices,
+                           std::shared_ptr<providers::clone::CloneTtsEngine> clone) {
     const auto voice_ready = [speaks, has_engine](const Voice& v) {
         return speaks(std::string(v.language)) && (!has_engine || has_engine(std::string(v.engine)));
     };
-    router.add(Route{Method::Get, "/api/v1/languages", [voice_ready](const ApiRequest&) {
+    // The signed-in person's own voices, shaped like the library's voices.
+    const auto own_for = [own_voices, clone](const ApiRequest& request) {
+        std::vector<nlohmann::json> out;
+        if (!own_voices) return out;
+        const bool ready = clone && clone->ready();
+        for (const auto& r : own_voices->list(request.user_id)) {
+            out.push_back({{"id", r.id}, {"name", r.name}, {"language", r.language}, {"description", "Your own voice"},
+                           {"default_speed", 1.0}, {"engine", "clone"}, {"available", ready}, {"own", true}});
+        }
+        return out;
+    };
+    router.add(Route{Method::Get, "/api/v1/languages", [voice_ready, own_for](const ApiRequest& request) {
+                         const auto own = own_for(request);
                          nlohmann::json languages = nlohmann::json::array();
                          for (const auto& l : Languages::all()) {
                              nlohmann::json voices = nlohmann::json::array();
@@ -24,6 +38,11 @@ void register_voice_routes(Router& router, std::function<bool(const std::string&
                                  const bool ready = voice_ready(v);
                                  speech = speech || ready;
                                  voices.push_back({{"id", v.id}, {"name", v.name}, {"description", v.description}, {"available", ready}});
+                             }
+                             for (const auto& o : own) {
+                                 if (o["language"] != speech_code) continue;
+                                 speech = speech || o["available"].get<bool>();
+                                 voices.push_back({{"id", o["id"]}, {"name", o["name"]}, {"description", o["description"]}, {"available", o["available"]}});
                              }
                              languages.push_back({{"code", l.code},
                                                   {"name", l.english_name},
@@ -62,7 +81,7 @@ void register_voice_routes(Router& router, std::function<bool(const std::string&
                          return response;
                      }});
 
-    router.add(Route{Method::Get, "/api/v1/voices", [voice_ready](const ApiRequest&) {
+    router.add(Route{Method::Get, "/api/v1/voices", [voice_ready, own_for](const ApiRequest& request) {
                          nlohmann::json voices = nlohmann::json::array();
                          for (const auto& v : VoiceLibrary::all()) {
                              voices.push_back({{"id", v.id},
@@ -73,6 +92,7 @@ void register_voice_routes(Router& router, std::function<bool(const std::string&
                                                {"engine", v.engine},
                                                {"available", voice_ready(v)}});
                          }
+                         for (const auto& o : own_for(request)) voices.push_back(o);
                          nlohmann::json defaults = nlohmann::json::object();
                          for (const auto& l : Languages::all()) {
                              if (const auto* d = VoiceLibrary::default_for(l.code)) defaults[std::string(l.code)] = d->id;

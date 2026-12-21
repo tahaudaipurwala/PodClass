@@ -44,7 +44,7 @@ import type {
   SessionPartStatus,
   SessionStatus,
   ServerStatus,
-  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, DiagnoseStep, LlmTestResult,
+  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, DiagnoseStep, LlmTestResult,
   AgentSnapshot,
   ReviewCard,
   ReviewGrade,
@@ -185,6 +185,34 @@ export function parseOcr(value: unknown): OcrResult {
 export const OUTDATED_SERVER_MESSAGE =
   "This page is newer than the PodClass server that is running: the server does not have this feature yet. " +
   "Stop the server, then start it with  .\\scripts\\run-dev.ps1  (it rebuilds the server first).";
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+export function parseOwnVoice(value: unknown): OwnVoice {
+  const o = isObject(value) ? value : {};
+  return {
+    id: typeof o["id"] === "string" ? o["id"] : "",
+    name: typeof o["name"] === "string" ? o["name"] : "",
+    language: typeof o["language"] === "string" ? o["language"] : "en",
+    createdAt: typeof o["created_at"] === "number" ? o["created_at"] : 0,
+    sampleMs: typeof o["sample_ms"] === "number" ? o["sample_ms"] : 0,
+  };
+}
+
+export function parseOwnVoices(value: unknown): OwnVoicesState {
+  const o = isObject(value) ? value : {};
+  return {
+    addonReady: o["addon_ready"] === true,
+    addonLanguages: Array.isArray(o["addon_languages"]) ? o["addon_languages"].filter((x): x is string => typeof x === "string") : [],
+    voices: Array.isArray(o["voices"]) ? o["voices"].map(parseOwnVoice) : [],
+    maxPerPerson: typeof o["max_per_person"] === "number" ? o["max_per_person"] : 5,
+  };
+}
 
 function connectionBody(input: ConnectionInput) {
   return { kind: input.kind, base_url: input.baseUrl, model: input.model, api_key: input.apiKey };
@@ -711,6 +739,13 @@ export interface ApiClient {
   getUsage(signal?: AbortSignal): Promise<UsageRow[]>;
   /** The AI the person connected in Settings (never includes the key). */
   getConnection(signal?: AbortSignal): Promise<ConnectionInfo>;
+  /** The signed-in person's own voices (consented recordings) and whether the add-on is running. */
+  getOwnVoices(signal?: AbortSignal): Promise<OwnVoicesState>;
+  /** The sentence this person must read aloud to give their consent. */
+  getConsentStatement(name: string, signal?: AbortSignal): Promise<string>;
+  createOwnVoice(input: OwnVoiceInput, signal?: AbortSignal): Promise<OwnVoice>;
+  deleteOwnVoice(id: string, signal?: AbortSignal): Promise<void>;
+  ownVoiceSampleUrl(id: string): string;
   saveConnection(input: ConnectionInput, signal?: AbortSignal): Promise<ConnectionInfo>;
   removeConnection(signal?: AbortSignal): Promise<ConnectionInfo>;
   testConnection(input: ConnectionInput, signal?: AbortSignal): Promise<LlmTestResult>;
@@ -979,6 +1014,30 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         outcome: typeof c["outcome"] === "string" ? c["outcome"] : "",
         ms: typeof c["ms"] === "number" ? c["ms"] : 0,
       }));
+    },
+    async getOwnVoices(signal) {
+      return parseOwnVoices(await request("/api/v1/own-voices", signal ? { signal } : {}));
+    },
+    async getConsentStatement(name, signal) {
+      const raw = await request(`/api/v1/own-voices/consent?name=${encodeURIComponent(name)}`, signal ? { signal } : {});
+      return isObject(raw) && typeof raw["statement"] === "string" ? raw["statement"] : "";
+    },
+    async createOwnVoice(input, signal) {
+      const body = {
+        name: input.name,
+        language: input.language,
+        reference_text: input.referenceText,
+        consent_text: input.consentText,
+        sample_wav: await blobToBase64(input.sample),
+        consent_wav: await blobToBase64(input.consent),
+      };
+      return parseOwnVoice(await request("/api/v1/own-voices", { ...json(body), ...(signal ? { signal } : {}) }));
+    },
+    async deleteOwnVoice(id, signal) {
+      await request(`/api/v1/own-voices/${encodeURIComponent(id)}`, { method: "DELETE", ...(signal ? { signal } : {}) });
+    },
+    ownVoiceSampleUrl(id) {
+      return `${base}/api/v1/own-voices/${encodeURIComponent(id)}/sample`;
     },
     async getConnection(signal) {
       return parseConnection(await request("/api/v1/connection", signal ? { signal } : {}));

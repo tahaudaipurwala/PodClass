@@ -385,6 +385,34 @@ export interface CallRecord {
   ms: number;
 }
 
+export interface OwnVoice {
+  id: string;
+  name: string;
+  /** The voice language it speaks, e.g. "en" or "hi". */
+  language: string;
+  createdAt: number;
+  sampleMs: number;
+}
+
+export interface OwnVoicesState {
+  /** Is the optional own-voice add-on running on the server? */
+  addonReady: boolean;
+  /** Language codes the add-on can speak. */
+  addonLanguages: string[];
+  voices: OwnVoice[];
+  maxPerPerson: number;
+}
+
+export interface OwnVoiceInput {
+  name: string;
+  language: string;
+  referenceText: string;
+  consentText: string;
+  /** 16 kHz mono WAV recordings. */
+  sample: Blob;
+  consent: Blob;
+}
+
 export interface ConnectionInfo {
   configured: boolean;
   kind: "gemini" | "openai";

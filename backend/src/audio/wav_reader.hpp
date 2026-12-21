@@ -16,6 +16,9 @@ namespace podclass::audio {
 inline constexpr int kSpeechSampleRate = 16000;
 inline constexpr double kMaxSpeechSeconds = 60.0;
 
+// Any 16-bit PCM WAV (mono or stereo, 8 kHz and up), mixed down to mono. For audio that came from a model, not a person.
+[[nodiscard]] Result<AudioClip> decode_wav_any(std::string_view bytes, double max_seconds = 600.0);
+
 [[nodiscard]] Result<AudioClip> decode_speech_wav(std::string_view bytes, double max_seconds = kMaxSpeechSeconds);
 
 }  // namespace podclass::audio

@@ -1,0 +1,226 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ApiClient } from "../api/client";
+import type { OwnVoicesState } from "../api/types";
+import { useRecorder, MAX_RECORDING_SECONDS, type RecorderDeps } from "../voice/useRecorder";
+
+type Api = Pick<ApiClient, "getOwnVoices" | "getConsentStatement" | "createOwnVoice" | "deleteOwnVoice" | "ownVoiceSampleUrl">;
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  ar: "Arabic", da: "Danish", de: "German", el: "Greek", en: "English", es: "Spanish", fi: "Finnish", fr: "French",
+  he: "Hebrew", hi: "Hindi", it: "Italian", ja: "Japanese", ko: "Korean", ms: "Malay", nl: "Dutch", no: "Norwegian",
+  pl: "Polish", pt: "Portuguese", ru: "Russian", sv: "Swedish", sw: "Swahili", tr: "Turkish", zh: "Chinese",
+};
+const SAMPLE_TEXT =
+  "The quick brown fox jumps over the lazy dog. Learning is easier when someone explains it clearly, one small step at a time, and then asks you a question to check that it made sense.";
+
+function languageName(code: string): string {
+  return LANGUAGE_NAMES[code] ?? code;
+}
+
+function Take({ label, blob, onRedo, onRecord, recording, seconds, disabled }: {
+  label: string;
+  blob: Blob | null;
+  onRecord: () => void;
+  onRedo: () => void;
+  recording: boolean;
+  seconds: number;
+  disabled: boolean;
+}) {
+  const url = useRef<string | null>(null);
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (url.current) URL.revokeObjectURL(url.current);
+    url.current = blob && typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : null;
+    setSrc(url.current);
+    return () => {
+      if (url.current) URL.revokeObjectURL(url.current);
+    };
+  }, [blob]);
+  return (
+    <div className="row">
+      <button type="button" onClick={onRecord} disabled={disabled && !recording}>
+        {recording ? `Stop (${seconds.toFixed(0)} s)` : blob ? `Record ${label} again` : `Record ${label}`}
+      </button>
+      {blob && !recording && (
+        <>
+          {src && <audio controls src={src} aria-label={`Your ${label}`} />}
+          <button type="button" onClick={onRedo}>Discard</button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** "My voice": record yourself, say the consent sentence, and PodClass can speak lessons in a synthetic copy of your voice. */
+export function MyVoicePage({ api, recorderDeps }: { api: Api; recorderDeps?: RecorderDeps }) {
+  const [state, setState] = useState<OwnVoicesState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [language, setLanguage] = useState("en");
+  const [statement, setStatement] = useState("");
+  const [sample, setSample] = useState<Blob | null>(null);
+  const [consent, setConsent] = useState<Blob | null>(null);
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [which, setWhich] = useState<"sample" | "consent" | null>(null);
+  const recorder = useRecorder(recorderDeps);
+  const recording = recorder.state.status === "recording";
+  const seconds = recorder.state.status === "recording" ? recorder.state.seconds : 0;
+
+  const load = useCallback(async () => {
+    try {
+      setState(await api.getOwnVoices());
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load your voices.");
+    }
+  }, [api]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    const n = name.trim();
+    if (!n) {
+      setStatement("");
+      return;
+    }
+    let live = true;
+    const t = window.setTimeout(() => {
+      api.getConsentStatement(n).then((s) => live && setStatement(s)).catch(() => live && setStatement(""));
+    }, 300);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [api, name]);
+
+  // Stop automatically at the recorder's limit.
+  useEffect(() => {
+    if (recording && seconds >= MAX_RECORDING_SECONDS - 0.5 && which) void toggle(which);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording, seconds]);
+
+  async function toggle(target: "sample" | "consent") {
+    if (recording) {
+      const blob = await recorder.stop();
+      if (blob) (which === "consent" ? setConsent : setSample)(blob);
+      setWhich(null);
+      return;
+    }
+    setWhich(target);
+    setMessage(null);
+    await recorder.start();
+  }
+
+  async function create() {
+    if (!sample || !consent) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const v = await api.createOwnVoice({ name: name.trim(), language, referenceText: "", consentText: statement, sample, consent });
+      setMessage(`Saved. "${v.name}" now appears in the voice lists when the voice add-on is running.`);
+      setName("");
+      setSample(null);
+      setConsent(null);
+      setAgreed(false);
+      await load();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "That did not work.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id: string) {
+    setBusy(true);
+    try {
+      await api.deleteOwnVoice(id);
+      await load();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "That did not work.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error) return <p role="alert">{error}</p>;
+  if (!state) return <p>Loading…</p>;
+  const languages = state.addonLanguages.length > 0 ? state.addonLanguages : ["en"];
+  const full = state.voices.length >= state.maxPerPerson;
+  const ready = !!sample && !!consent && agreed && name.trim() !== "" && statement !== "" && !busy;
+
+  return (
+    <main className="page">
+      <h1>My voice</h1>
+      <p className="muted">
+        Record yourself and PodClass can speak lessons and podcasts in a synthetic copy of <em>your own</em> voice. Only
+        record your own voice. You can delete it at any time.
+      </p>
+      {!state.addonReady && (
+        <p role="status" className="card">
+          The voice add-on is not running on this server, so a new voice can be saved but not spoken yet. Setup steps are in
+          docs/OWN_VOICE.md (start <code>tools/clone_service/server.py</code> and set <code>PODCLASS_CLONE_URL</code>).
+        </p>
+      )}
+
+      <section className="card" aria-labelledby="my-voices-heading">
+        <h2 id="my-voices-heading">Your voices</h2>
+        {state.voices.length === 0 ? (
+          <p className="muted">None yet.</p>
+        ) : (
+          <ul>
+            {state.voices.map((v) => (
+              <li key={v.id}>
+                <strong>{v.name}</strong> · {languageName(v.language)} · {(v.sampleMs / 1000).toFixed(0)} s sample{" "}
+                <audio controls preload="none" src={api.ownVoiceSampleUrl(v.id)} aria-label={`Sample of ${v.name}`} />{" "}
+                <button type="button" onClick={() => void remove(v.id)} disabled={busy} aria-label={`Delete ${v.name}`}>Delete</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="new-voice-heading">
+        <h2 id="new-voice-heading">Add a voice</h2>
+        {full ? (
+          <p>You have {state.maxPerPerson} voices, the most allowed. Delete one to add another.</p>
+        ) : (
+          <>
+            <label htmlFor="ov-name">Your name</label>
+            <input id="ov-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} disabled={busy} />
+            <label htmlFor="ov-lang">Language you will record in</label>
+            <select id="ov-lang" value={language} onChange={(e) => setLanguage(e.target.value)} disabled={busy}>
+              {languages.map((c) => (
+                <option key={c} value={c}>{languageName(c)}</option>
+              ))}
+            </select>
+
+            <h3>1. Read this aloud (10 to 30 seconds)</h3>
+            <blockquote>{SAMPLE_TEXT}</blockquote>
+            <Take label="sample" blob={sample} recording={recording && which === "sample"} seconds={seconds} disabled={busy || recording}
+              onRecord={() => void toggle("sample")} onRedo={() => setSample(null)} />
+
+            <h3>2. Say the consent sentence</h3>
+            {statement ? <blockquote>{statement}</blockquote> : <p className="muted">Type your name above to see the sentence.</p>}
+            <Take label="consent" blob={consent} recording={recording && which === "consent"} seconds={seconds} disabled={busy || recording || statement === ""}
+              onRecord={() => void toggle("consent")} onRedo={() => setConsent(null)} />
+            {recorder.state.error && <p role="alert">{recorder.state.error}</p>}
+
+            <label className="row">
+              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} disabled={busy} />
+              <span>I am the person speaking, and I agree to the sentence above.</span>
+            </label>
+            <button type="button" onClick={() => void create()} disabled={!ready}>{busy ? "Saving…" : "Create my voice"}</button>
+          </>
+        )}
+        {message && <p role="status">{message}</p>}
+        <p className="muted">
+          The server checks that you spoke the consent sentence. It cannot prove the voice belongs to you, so only use your
+          own voice.
+        </p>
+      </section>
+    </main>
+  );
+}

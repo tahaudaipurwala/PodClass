@@ -209,6 +209,7 @@ Settings load_settings(const EnvLookup& env) {
     if (const auto a = non_empty(env, "PODCLASS_AUTH")) s.auth_required = (*a == "required");
     if (const auto c = non_empty(env, "PODCLASS_INVITE_CODE")) s.invite_code = *c;
     if (const auto c = non_empty(env, "PODCLASS_ADMIN_USER")) s.admin_user = *c;
+    if (const auto c = non_empty(env, "PODCLASS_CLONE_URL")) s.clone_url = *c;
     if (const auto c = non_empty(env, "PODCLASS_SECRET_KEY")) s.secret_key = *c;
     if (const auto c = non_empty(env, "PODCLASS_COOKIE_SECURE")) s.cookie_secure = (*c == "1" || *c == "true");
     s.groq_api_key = non_empty(env, "GROQ_API_KEY").value_or("");

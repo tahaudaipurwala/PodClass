@@ -11,6 +11,8 @@
 #include <string>
 
 #include "api/router.hpp"
+#include "providers/clone/clone_tts_engine.hpp"
+#include "services/own_voice_service.hpp"
 #include "services/voice_preview.hpp"
 
 namespace podclass::api {
@@ -28,6 +30,8 @@ namespace podclass::api {
 // it aloud on this server ("speech": true/false) and which voices exist for it.
 void register_voice_routes(Router& router, std::function<bool(const std::string&)> speaks,
                            std::shared_ptr<services::VoicePreviewService> previews = nullptr,
-                           std::function<bool(const std::string&)> has_engine = nullptr);
+                           std::function<bool(const std::string&)> has_engine = nullptr,
+                           std::shared_ptr<services::OwnVoiceService> own_voices = nullptr,
+                           std::shared_ptr<providers::clone::CloneTtsEngine> clone = nullptr);
 
 }  // namespace podclass::api

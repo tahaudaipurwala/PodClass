@@ -14,7 +14,7 @@ namespace {
 
 // Migrations: index i upgrades the database from version i to version i+1.
 // NEVER edit a migration that has shipped; append a new one.
-constexpr std::array<const char*, 11> kMigrations = {
+constexpr std::array<const char*, 12> kMigrations = {
     // v1: lessons and their segments
     R"SQL(
     CREATE TABLE lessons (
@@ -231,6 +231,20 @@ constexpr std::array<const char*, 11> kMigrations = {
         PRIMARY KEY (kind, id)
     );
     CREATE INDEX ownership_user ON ownership (user_id);
+    )SQL",
+    // 12: own voices (consented recordings). Deleting a row is the person's "delete my voice".
+    R"SQL(
+    CREATE TABLE own_voices (
+        id             TEXT PRIMARY KEY,
+        user_id        TEXT NOT NULL,
+        name           TEXT NOT NULL,
+        language       TEXT NOT NULL,
+        created_at     INTEGER NOT NULL,
+        consent_text   TEXT NOT NULL,
+        heard_text     TEXT NOT NULL,
+        reference_text TEXT NOT NULL,
+        sample_ms      INTEGER NOT NULL
+    );
     )SQL"
 };
 
@@ -1954,6 +1968,79 @@ Result<std::optional<User>> SqliteLessonRepository::find_user_by_id(const std::s
         q.bind(1, id);
         if (!q.executeStep()) return std::optional<User>{};
         return std::optional<User>{read_user(q)};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+namespace {
+storage::OwnVoiceRecord own_voice_from(SQLite::Statement& q) {
+    storage::OwnVoiceRecord r;
+    r.id = q.getColumn(0).getString();
+    r.user_id = q.getColumn(1).getString();
+    r.name = q.getColumn(2).getString();
+    r.language = q.getColumn(3).getString();
+    r.created_at = q.getColumn(4).getInt64();
+    r.consent_text = q.getColumn(5).getString();
+    r.heard_text = q.getColumn(6).getString();
+    r.reference_text = q.getColumn(7).getString();
+    r.sample_ms = q.getColumn(8).getInt64();
+    return r;
+}
+constexpr const char* kOwnVoiceColumns = "id, user_id, name, language, created_at, consent_text, heard_text, reference_text, sample_ms";
+}  // namespace
+
+Result<void> SqliteLessonRepository::put_own_voice(const OwnVoiceRecord& r) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, std::string("INSERT OR REPLACE INTO own_voices (") + kOwnVoiceColumns + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        q.bind(1, r.id);
+        q.bind(2, r.user_id);
+        q.bind(3, r.name);
+        q.bind(4, r.language);
+        q.bind(5, r.created_at);
+        q.bind(6, r.consent_text);
+        q.bind(7, r.heard_text);
+        q.bind(8, r.reference_text);
+        q.bind(9, r.sample_ms);
+        q.exec();
+        return {};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::vector<OwnVoiceRecord>> SqliteLessonRepository::list_own_voices() {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, std::string("SELECT ") + kOwnVoiceColumns + " FROM own_voices ORDER BY created_at");
+        std::vector<OwnVoiceRecord> out;
+        while (q.executeStep()) out.push_back(own_voice_from(q));
+        return out;
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::optional<OwnVoiceRecord>> SqliteLessonRepository::get_own_voice(const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, std::string("SELECT ") + kOwnVoiceColumns + " FROM own_voices WHERE id = ?");
+        q.bind(1, id);
+        if (!q.executeStep()) return std::optional<OwnVoiceRecord>{};
+        return std::optional<OwnVoiceRecord>{own_voice_from(q)};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::delete_own_voice(const std::string& id) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "DELETE FROM own_voices WHERE id = ?");
+        q.bind(1, id);
+        q.exec();
+        return {};
     } catch (const std::exception& e) {
         return db_error(e);
     }

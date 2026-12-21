@@ -64,6 +64,7 @@ struct Settings {
     std::vector<std::string> cors_origins;
     // PODCLASS_AUTH=required: every request except /health and /auth/* needs a signed-in session. Default off.
     bool auth_required = false;
+    std::string clone_url;          // PODCLASS_CLONE_URL: the own-voice add-on (tools/clone_service), e.g. http://127.0.0.1:8200
     std::string admin_user;         // PODCLASS_ADMIN_USER: with sign-in on, the only account that may change the AI connection
     std::string secret_key;         // PODCLASS_SECRET_KEY: passphrase that encrypts saved keys (default: a random file in the data folder)
     std::string invite_code;        // PODCLASS_INVITE_CODE: needed to register. Empty = only the very first account may register.

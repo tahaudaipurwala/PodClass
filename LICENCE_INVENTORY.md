@@ -258,3 +258,8 @@ Every catalogue language also gets the same eight Google voices, generated as `<
 | `ml-puck` | `Puck` | `gemini-tts-cloud` |
 | `ca-kore` | `Kore` | `gemini-tts-cloud` |
 | `ca-puck` | `Puck` | `gemini-tts-cloud` |
+
+## Optional add-on: own voices
+| Component | Licence | Note |
+| --- | --- | --- |
+| Chatterbox TTS (Resemble AI), run by `tools/clone_service/server.py` | MIT | Not bundled; installed by the person with pip. Output carries the PerTh watermark. Weights are downloaded from Hugging Face by the add-on; check their card before commercial use. |

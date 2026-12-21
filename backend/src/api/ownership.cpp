@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <nlohmann/json.hpp>
 
+#include "domain/voice.hpp"
+
 namespace podclass::api::ownership {
 namespace {
 
@@ -29,6 +31,7 @@ std::string kind_of(const std::string& collection) {
     if (collection == "podcasts") return "podcast";
     if (collection == "sessions") return "session";
     if (collection == "images") return "image";
+    if (collection == "own-voices") return "own_voice";
     return {};
 }
 
@@ -65,6 +68,29 @@ std::optional<ApiResponse> before(ApiRequest& request, const std::string& user_i
             if (!visible(repo, user_id, "conversation", seg[2])) return hidden();
         } else if (seg[0] == "progress" && seg.size() >= 3) {
             if (!visible(repo, user_id, seg[1], seg[2])) return hidden();
+        }
+    }
+    // Somebody else's own voice must not be usable by guessing its id.
+    if (seg.size() == 3 && seg[0] == "voices" && seg[2] == "preview" && VoiceLibrary::is_own(seg[1]) &&
+        !visible(repo, user_id, "own_voice", seg[1])) {
+        return hidden();
+    }
+    if ((request.method == Method::Post || request.method == Method::Put) && !seg.empty() &&
+        (seg[0] == "lessons" || seg[0] == "podcasts" || seg[0] == "sessions")) {
+        const json body = json::parse(request.body, nullptr, false);
+        if (body.is_object()) {
+            std::vector<std::string> ids;
+            if (body.contains("voice") && body["voice"].is_string()) ids.push_back(body["voice"].get<std::string>());
+            if (body.contains("voices") && body["voices"].is_object()) {
+                for (const auto& [role, v] : body["voices"].items()) {
+                    if (v.is_string()) ids.push_back(v.get<std::string>());
+                }
+            }
+            for (const auto& id : ids) {
+                if (VoiceLibrary::is_own(id) && !visible(repo, user_id, "own_voice", id)) {
+                    return error_response(400, "invalid_argument", "that voice is not available to you", false, request.request_id);
+                }
+            }
         }
     }
     if (seg.size() == 1 && seg[0] == "bookmarks") {

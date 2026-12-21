@@ -3,7 +3,10 @@
 //
 // Only ORIGINAL synthetic voices and consented voice datasets are allowed
 // (SECURITY_AND_PRIVACY.md). There is deliberately no "clone a voice from this
-// audio" parameter on this interface.
+// audio" parameter on this interface. The one exception is a person's OWN voice
+// (own_voice_service): the clone engine reads the reference recording from the
+// server's own consented store by voice id, never from a request, and only that
+// person can pick it. See docs/adr/0010-own-voice-consent.md.
 #pragma once
 
 #include <stop_token>

@@ -2,6 +2,8 @@
 
 #include <array>
 #include <deque>
+#include <mutex>
+#include <list>
 #include <string>
 #include <vector>
 
@@ -226,9 +228,46 @@ const std::vector<Voice>& merged_voices() {
 
 std::span<const Voice> VoiceLibrary::all() noexcept { return merged_voices(); }
 
+namespace {
+struct OwnEntry {
+    std::string id, name, language, description, sample_text;
+    Voice voice;
+    bool active = true;
+};
+std::mutex& own_mutex() { static std::mutex m; return m; }
+std::list<OwnEntry>& own_entries() { static std::list<OwnEntry> l; return l; }  // list: nodes never move
+}  // namespace
+
+void VoiceLibrary::add_own(std::string id, std::string name, std::string language, std::string description, std::string sample_text) {
+    const std::lock_guard lock(own_mutex());
+    for (auto& e : own_entries()) {
+        if (e.id == id) { e.active = true; return; }
+    }
+    auto& e = own_entries().emplace_back();
+    e.id = std::move(id);
+    e.name = std::move(name);
+    e.language = std::move(language);
+    e.description = std::move(description);
+    e.sample_text = std::move(sample_text);
+    e.voice = Voice{e.id, e.name, e.language, e.description, kOwnVoiceEngine, 0, e.name, 1.0F, "own-consented", e.sample_text};
+}
+
+void VoiceLibrary::remove_own(std::string_view id) {
+    const std::lock_guard lock(own_mutex());
+    for (auto& e : own_entries()) {
+        if (e.id == id) e.active = false;
+    }
+}
+
 const Voice* VoiceLibrary::find(std::string_view id) noexcept {
     for (const auto& v : merged_voices()) {
         if (v.id == id) return &v;
+    }
+    if (is_own(id)) {
+        const std::lock_guard lock(own_mutex());
+        for (const auto& e : own_entries()) {
+            if (e.active && e.id == id) return &e.voice;
+        }
     }
     return nullptr;
 }

@@ -19,6 +19,10 @@
 #include "api/agent_routes.hpp"
 #include "api/review_routes.hpp"
 #include "api/auth_routes.hpp"
+#include "api/own_voice_routes.hpp"
+#include "providers/clone/clone_tts_engine.hpp"
+#include "providers/routed_tts_engine.hpp"
+#include "services/own_voice_service.hpp"
 #include "app/connection_routes.hpp"
 #include "app/connection_store.hpp"
 #include "providers/switchable_llm_provider.hpp"
@@ -162,6 +166,22 @@ int main(int argc, char** argv) {
             std::cout << "Listening: speech-to-text on (" << listener->name() << ", " << heard << " language(s)).\n";
         }
     }
+    // Own voices (Settings -> My voice). The add-on is optional; saved voices are listed either way.
+    std::shared_ptr<podclass::providers::clone::CloneTtsEngine> clone;
+    auto own_voices = std::make_shared<podclass::services::OwnVoiceService>(
+        sqlite, data_dir / "own_voices", listener,
+        [&clone](const std::string& language) { return clone != nullptr && clone->can_clone(std::string(podclass::VoiceLibrary::speech_language(language))); },
+        [] { return static_cast<std::int64_t>(std::time(nullptr)); });
+    if (!settings.clone_url.empty()) {
+        clone = std::make_shared<podclass::providers::clone::CloneTtsEngine>(
+            podclass::providers::clone::CloneConfig{settings.clone_url, std::chrono::seconds(600)}, podclass::app::make_http_client(settings),
+            [own_voices](const std::string& id) { return own_voices->reference(id); });
+        std::vector<std::shared_ptr<podclass::providers::ITTSEngine>> engines{clone};
+        if (voice) engines.push_back(voice);
+        voice = std::make_shared<podclass::providers::RoutedTtsEngine>(std::move(engines));
+        std::cout << "Own voices: add-on at " << settings.clone_url << " (starts when the add-on is running)\n";
+    }
+    own_voices->restore();
     auto hub = std::make_shared<podclass::services::EventHub>();
     auto service = std::make_shared<podclass::services::LessonService>(
         lessons, audio_store, chain.provider, voice, podclass::services::LessonServiceOptions{},
@@ -253,7 +273,8 @@ int main(int argc, char** argv) {
     podclass::api::register_voice_routes(
         router,
         [voice](const std::string& language) { return voice != nullptr && voice->can_speak(language); }, previews,
-        [voice](const std::string& engine) { return voice != nullptr && voice->has_engine(engine); });
+        [voice](const std::string& engine) { return voice != nullptr && voice->has_engine(engine); }, own_voices, clone);
+    podclass::api::register_own_voice_routes(router, own_voices, clone);
     if (voice != nullptr) {
         std::string spoken;
         int count = 0;

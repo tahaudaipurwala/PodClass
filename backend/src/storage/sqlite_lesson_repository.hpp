@@ -12,6 +12,7 @@
 #include "storage/review_repository.hpp"
 #include "storage/auth_repository.hpp"
 #include "storage/ownership_repository.hpp"
+#include "storage/own_voice_repository.hpp"
 #include "storage/podcast_repository.hpp"
 #include "storage/session_repository.hpp"
 #include "storage/tutor_repository.hpp"
@@ -25,7 +26,7 @@ struct SqliteOptions {
     std::function<std::int64_t()> now;  // default: system clock
 };
 
-class SqliteLessonRepository final : public ILessonRepository, public ITutorRepository, public IPodcastRepository, public ISessionRepository, public IListeningRepository, public IReviewRepository, public IAuthRepository, public IOwnershipRepository, public IAudioUsage {
+class SqliteLessonRepository final : public ILessonRepository, public ITutorRepository, public IPodcastRepository, public ISessionRepository, public IListeningRepository, public IReviewRepository, public IAuthRepository, public IOwnershipRepository, public IOwnVoiceRepository, public IAudioUsage {
 public:
     // Opens (creating if needed) the database and applies pending migrations.
     // Fails if the file is not a database, or was written by a NEWER PodClass.
@@ -42,6 +43,12 @@ public:
     Result<std::vector<LessonSummary>> list(int limit, int offset) override;
     Result<void> remove(const std::string& id) override;
     Result<int> fail_interrupted() override;
+
+    // IOwnVoiceRepository
+    Result<void> put_own_voice(const OwnVoiceRecord& record) override;
+    Result<std::vector<OwnVoiceRecord>> list_own_voices() override;
+    Result<std::optional<OwnVoiceRecord>> get_own_voice(const std::string& id) override;
+    Result<void> delete_own_voice(const std::string& id) override;
 
     // IOwnershipRepository
     Result<void> claim(const std::string& kind, const std::string& id, const std::string& user_id) override;
