@@ -241,3 +241,4 @@ table.calls th, table.calls td { text-align: left; padding: 4px 8px; border-bott
   .study-pack h2, .study-pack h3 { break-after: avoid; }
   .study-pack li, .study-pack section { break-inside: avoid; }
 }
+input[type=date]:focus-within, input[type=time]:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }

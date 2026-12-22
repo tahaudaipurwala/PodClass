@@ -12,6 +12,7 @@ export type Route =
   | { page: "my-voice" }
   | { page: "live" }
   | { page: "claims" }
+  | { page: "plan" }
   | { page: "review" }
   | { page: "practice"; id: string }
   | { page: "map"; id: string }
@@ -30,6 +31,7 @@ export function parseHash(hash: string): Route {
   if (hash === "#/agent") return { page: "agent" };
   if (hash === "#/my-voice") return { page: "my-voice" };
   if (hash === "#/live") return { page: "live" };
+  if (hash === "#/plan") return { page: "plan" };
   if (hash === "#/claims") return { page: "claims" };
   if (hash === "#/review") return { page: "review" };
   const map = /^#\/map\/([^/?#]+)$/.exec(hash)?.[1];

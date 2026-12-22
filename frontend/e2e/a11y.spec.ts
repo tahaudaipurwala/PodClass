@@ -10,6 +10,7 @@ const ROUTES: Array<{ name: string; hash: string; heading: RegExp }> = [
   { name: "long session", hash: "#/sessions", heading: /session|listen/i },
   { name: "library", hash: "#/library", heading: /library/i },
   { name: "live call", hash: "#/live", heading: /live call/i },
+  { name: "planner", hash: "#/plan", heading: /planner/i },
   { name: "check claims", hash: "#/claims", heading: /check claims/i },
   { name: "my voice", hash: "#/my-voice", heading: /my voice/i },
 ];
