@@ -230,6 +230,7 @@ table.calls th, table.calls td { text-align: left; padding: 4px 8px; border-bott
 }
 .live-captions { text-align: left; min-height: 5rem; }
 .live-correction { border-left: 4px solid var(--accent); padding-left: 8px; }
-.character-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 12px; }
+.character-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; }
 .character-picker button { text-align: center; }
+.character-picker button { min-width: 0; overflow-wrap: anywhere; }
 .character-picker button[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); }

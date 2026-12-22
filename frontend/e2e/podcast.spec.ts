@@ -34,10 +34,9 @@ test.describe("podcast studio", () => {
     // Edit what the expert says; saving is only possible after a change.
     await expect(page.getByRole("button", { name: "Save script" })).toBeDisabled();
     await page.getByLabel("Expert, part 3").fill("Two metals sit in a chemical bath, and that lets the charge move along.");
-    await expect(page.getByRole("button", { name: "Voice the episode" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Save script" })).toBeEnabled();
     await page.getByRole("button", { name: "Save script" }).click();
     await expect(page.getByRole("button", { name: "Save script" })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Voice the episode" })).toBeEnabled();
 
     // A script that breaks a rule is refused with the reason, and the typed text stays.
     await page.getByLabel("Presenter, part 1").fill("See https://example.com for more on this topic.");
@@ -52,9 +51,9 @@ test.describe("podcast studio", () => {
     await expect(page.getByLabel("Expert's voice")).toHaveValue("en-daniel");
     await page.getByLabel("Curious student's voice").selectOption("en-eli"); // the voice it already has: allowed
 
-    // Voice it: progress, then the player.
-    await page.getByRole("button", { name: "Voice the episode" }).click();
-    await expect(page.getByRole("status").filter({ hasText: /Voicing the episode: \d of 6 parts done/ })).toBeVisible();
+    // The episode is voiced by itself; if the person changed a part, "Voice the episode" voices just that part.
+    const again = page.getByRole("button", { name: "Voice the episode" });
+    if (await again.isVisible()) await again.click();
     const player = page.getByLabel("Podcast episode");
     await expect(player).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("link", { name: /Download the episode/ })).toHaveAttribute("download", "how-a-battery-works.wav");

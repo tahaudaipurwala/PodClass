@@ -161,7 +161,7 @@ export function MyVoicePage({ api, recorderDeps }: { api: Api; recorderDeps?: Re
   const ready = !!sample && !!consent && agreed && name.trim() !== "" && statement !== "" && !busy;
 
   return (
-    <main className="page">
+    <section className="page">
       <h1>My voice</h1>
       <p className="muted">
         Record yourself and PodClass can speak lessons and podcasts in a synthetic copy of <em>your own</em> voice. Only
@@ -234,6 +234,6 @@ export function MyVoicePage({ api, recorderDeps }: { api: Api; recorderDeps?: Re
           own voice.
         </p>
       </section>
-    </main>
+    </section>
   );
 }

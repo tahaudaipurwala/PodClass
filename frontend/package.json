@@ -17,6 +17,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@breezystack/lamejs": "1.2.7",
     "katex": "0.19.1",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",

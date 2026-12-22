@@ -9,6 +9,9 @@ const ROUTES: Array<{ name: string; hash: string; heading: RegExp }> = [
   { name: "podcast studio", hash: "#/podcasts", heading: /podcast/i },
   { name: "long session", hash: "#/sessions", heading: /session|listen/i },
   { name: "library", hash: "#/library", heading: /library/i },
+  { name: "live call", hash: "#/live", heading: /live call/i },
+  { name: "check claims", hash: "#/claims", heading: /check claims/i },
+  { name: "my voice", hash: "#/my-voice", heading: /my voice/i },
 ];
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];

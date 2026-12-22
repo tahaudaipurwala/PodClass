@@ -51,19 +51,19 @@ function isCurrent(link: "lesson" | "podcasts" | "sessions" | "library" | "serve
 function usePageChrome(routeKey: string) {
   const first = useRef(true);
   useEffect(() => {
-    const main = document.getElementById("main");
-    if (main === null) return;
+    // The <main> element is replaced when the app moves from "Loading…" to the real page, so it is looked up
+    // again on every change instead of being held on to.
     const updateTitle = () => {
-      const heading = main.querySelector("h1")?.textContent?.trim();
+      const heading = document.getElementById("main")?.querySelector("h1")?.textContent?.trim();
       document.title = heading ? `${heading} – PodClass` : "PodClass";
     };
     updateTitle();
     const observer = new MutationObserver(updateTitle);
-    observer.observe(main, { childList: true, subtree: true, characterData: true });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     if (first.current) {
       first.current = false;
     } else {
-      main.focus({ preventScroll: false });
+      document.getElementById("main")?.focus({ preventScroll: false });
     }
     return () => observer.disconnect();
   }, [routeKey]);

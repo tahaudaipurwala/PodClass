@@ -689,6 +689,22 @@ const server = createServer((req, res) => {
   }
 
   if (req.method === "GET" && path === "/api/v1/health") return send(res, 200, { status: "ok", service: "podclass-mock" });
+  if (req.method === "GET" && path === "/api/v1/auth/me") return send(res, 200, { required: false, user: null });
+  if (req.method === "GET" && path === "/api/v1/languages") {
+    return send(res, 200, { languages: [
+      { code: "en", name: "English", native_name: "English", region: "Global", speech: true },
+      { code: "hi", name: "Hindi", native_name: "हिन्दी", region: "India", speech: true },
+    ] });
+  }
+  if (req.method === "GET" && path === "/api/v1/live/characters") {
+    return send(res, 200, { characters: [{ id: "mira", name: "Mira", tagline: "Patient and curious" }, { id: "arjun", name: "Arjun", tagline: "Quick and playful" }] });
+  }
+  if (req.method === "GET" && path === "/api/v1/own-voices") {
+    return send(res, 200, { addon_ready: false, addon_languages: [], voices: [], max_per_person: 5 });
+  }
+  if (req.method === "GET" && path === "/api/v1/own-voices/consent") {
+    return send(res, 200, { statement: "I, Test, agree that this voice may be used only by me." });
+  }
   if (handlePodcasts(req, res, url, path)) return;
   if (handleLongForm(req, res, url, path)) return;
 

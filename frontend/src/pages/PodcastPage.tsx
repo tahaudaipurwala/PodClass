@@ -1,3 +1,4 @@
+import { PodcastExport } from "../export/PodcastExport";
 import { useEffect, useId, useRef, useState } from "react";
 import { type ApiClient } from "../api/client";
 import type { HostRole, Podcast, VoiceList } from "../api/types";
@@ -186,6 +187,7 @@ export function PodcastPage({ api, podcastId, onGone, pollMs }: PodcastPageProps
                     Download the episode (WAV)
                   </a>
                 </p>
+                <PodcastExport podcast={podcast} episodeUrl={episodeUrl} resolve={(u) => api.audioUrl(u)} />
               </>
             )}
             {!rendering && podcast.audio.status !== "done" && (
