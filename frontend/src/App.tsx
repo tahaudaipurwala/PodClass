@@ -19,6 +19,8 @@ import { LivePage } from "./pages/LivePage";
 import { ClaimsPage } from "./pages/ClaimsPage";
 import { clearPlan } from "./plan/storage";
 import { clearHistory } from "./quiz/history";
+import { AppNav } from "./ui/AppNav";
+import { MORE } from "./ui/nav";
 import { QuizPage } from "./pages/QuizPage";
 import { SharedLessonPage } from "./pages/SharedLessonPage";
 import { PlanPage } from "./pages/PlanPage";
@@ -30,6 +32,8 @@ import type { AuthState } from "./api/types";
 import { PwaBar } from "./pwa/PwaBar";
 import { usePwa } from "./pwa/usePwa";
 import "./styles.css";
+import "./ui/ui.css";
+import { FeatureTiles, Hero } from "./ui/Hero";
 
 type Page = ReturnType<typeof useRoute>["page"];
 
@@ -130,43 +134,18 @@ export function App() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header className="site-header">
-        <a href="#" className="brand" aria-label="PodClass home">
-          PodClass
-        </a>
-        <nav aria-label="Main">
-          <a href="#" {...current("lesson")}>Lesson</a>
-          <a href={studioHash} {...current("podcasts")}>Podcast studio</a>
-          <a href={sessionsHash} {...current("sessions")}>Long session</a>
-          <a href={libraryHash} {...current("library")}>Library</a>
-          <a href="#/review" {...current("review")}>Review</a>
-          <a href="#/agent" {...current("agent")}>Agent</a>
-          <a href="#/plan" {...current("plan")}>Planner</a>
-          <a href="#/live" {...current("live")}>Live call</a>
-          <a href="#/claims" {...current("claims")}>Check claims</a>
-          <a href="#/my-voice" {...current("my-voice")}>My voice</a>
-          <a href="#/settings" {...current("settings")}>Settings</a>
-          {auth.user !== null && (
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                // What this browser remembers about studying belongs to the person who signed out.
-                clearPlan();
-                clearHistory();
-                void api.authLogout().finally(() => setAuth({ required: auth.required, user: null }));
-              }}
-            >
-              Sign out ({auth.user.username})
-            </button>
-          )}
-          {native && (
-            <a href="#/server" {...current("server")}>
-              Server
-            </a>
-          )}
-        </nav>
-      </header>
+      <AppNav
+        current={(k) => (isCurrent(k as Parameters<typeof isCurrent>[0], route.page) ? { "aria-current": "page" } : {})}
+        moreIsCurrent={MORE.some((m) => isCurrent(m.key as Parameters<typeof isCurrent>[0], route.page))}
+        native={native}
+        signedInAs={auth.user !== null ? auth.user.username : null}
+        onSignOut={() => {
+          // What this browser remembers about studying belongs to the person who signed out.
+          clearPlan();
+          clearHistory();
+          void api.authLogout().finally(() => setAuth({ required: auth.required, user: null }));
+        }}
+      />
       <PwaBar pwa={pwa} />
       <main id="main" tabIndex={-1}>
         {route.page === "review" ? (
@@ -215,13 +194,19 @@ export function App() {
           // key: a different lesson id starts from a clean state
           <LessonPage key={route.id} api={api} store={store} offline={offline} lessonId={route.id} onNew={goNew} onOpenPodcast={(id) => (window.location.hash = podcastHash(id))} />
         ) : (
-          <InputPage
-            api={api}
-            store={store}
-            onCreated={(id) => {
-              window.location.hash = lessonHash(id);
-            }}
-          />
+          <>
+            <Hero onStart={() => document.getElementById("lesson-form")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+            <div id="lesson-form">
+              <InputPage
+                api={api}
+                store={store}
+                onCreated={(id) => {
+                  window.location.hash = lessonHash(id);
+                }}
+              />
+            </div>
+            <FeatureTiles />
+          </>
         )}
       </main>
     </>

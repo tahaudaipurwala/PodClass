@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -52,6 +53,8 @@ describe("App routing", () => {
       vi.fn(() => Promise.resolve(jsonResponse(200, { auth_required: true, user: { id: "usr_0123456789abcdef", username: "alice" } }))),
     );
     render(<App />);
+    // Sign-out lives in the "More" panel.
+    await userEvent.click(await screen.findByRole("button", { name: "More" }));
     expect(await screen.findByRole("button", { name: "Sign out (alice)" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Library" })).toBeInTheDocument();
   });

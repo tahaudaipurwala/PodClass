@@ -1,30 +1,66 @@
 /* Mobile first: the base rules are for a 360 px phone; wider screens only add space. */
+/* Design tokens. The hex colours are checked for contrast by styles.test.ts (light and dark). */
 :root {
-  --bg: #f6f7f9;
+  --bg: #f4f3ff;
   --card: #ffffff;
-  --text: #1b1f24;
-  --muted: #5b6573;
-  --line: #d8dde4;
-  --control-border: #6f7a89; /* 4.1:1 on the page and 4.4:1 on cards: a control's edge must reach 3:1 (WCAG 1.4.11) */
-  --accent: #2457d6;
+  --text: #151a2d;
+  --muted: #565f78;
+  --line: #dcdcf0;
+  --control-border: #69718f; /* a control's edge must reach 3:1 on the page and on cards (WCAG 1.4.11) */
+  --accent: #4f3fe0;
   --accent-text: #ffffff;
+  --accent-2: #1d6fe8;
   --error: #b3261e;
   --warn: #9a4a06;
-  color-scheme: light dark;
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-line: rgba(79, 63, 224, 0.14);
+  --shadow: 0 1px 2px rgba(30, 24, 90, 0.06), 0 12px 32px -12px rgba(60, 45, 160, 0.28);
+  --blob-a: rgba(124, 92, 255, 0.32);
+  --blob-b: rgba(31, 182, 255, 0.26);
+  --blob-c: rgba(34, 211, 170, 0.2);
+  color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12151a;
-    --card: #1b2028;
-    --text: #e8ebf0;
-    --muted: #a3adbb;
-    --line: #2f3742;
-    --control-border: #8d98a8;
-    --accent: #7aa2ff;
-    --accent-text: #0b1020;
+  :root:not([data-theme="light"]) {
+    --bg: #0c0e1c;
+    --card: #151832;
+    --text: #eceefb;
+    --muted: #a6acc8;
+    --line: #2a2f55;
+    --control-border: #8a93bd;
+    --accent: #9d8cff;
+    --accent-text: #0c0e1c;
+    --accent-2: #62b1ff;
     --error: #ff8a80;
     --warn: #f0a24b;
+    --glass: rgba(24, 28, 62, 0.66);
+    --glass-line: rgba(157, 140, 255, 0.2);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px -14px rgba(0, 0, 0, 0.7);
+    --blob-a: rgba(124, 92, 255, 0.28);
+    --blob-b: rgba(31, 182, 255, 0.18);
+    --blob-c: rgba(34, 211, 170, 0.12);
+    color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0e1c;
+  --card: #151832;
+  --text: #eceefb;
+  --muted: #a6acc8;
+  --line: #2a2f55;
+  --control-border: #8a93bd;
+  --accent: #9d8cff;
+  --accent-text: #0c0e1c;
+  --accent-2: #62b1ff;
+  --error: #ff8a80;
+  --warn: #f0a24b;
+  --glass: rgba(24, 28, 62, 0.66);
+  --glass-line: rgba(157, 140, 255, 0.2);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px -14px rgba(0, 0, 0, 0.7);
+  --blob-a: rgba(124, 92, 255, 0.28);
+  --blob-b: rgba(31, 182, 255, 0.18);
+  --blob-c: rgba(34, 211, 170, 0.12);
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body {

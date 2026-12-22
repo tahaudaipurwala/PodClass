@@ -9,6 +9,7 @@ async function noHorizontalScroll(page: Page) {
 
 async function startSession(page: Page) {
   await page.goto("/");
+  await page.getByRole("button", { name: "More" }).click(); // "Long session" lives in the More panel
   await page.getByRole("link", { name: "Long session" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "A long listening session" })).toBeVisible();
   await page.getByLabel("Notes for the session").fill(NOTES);
