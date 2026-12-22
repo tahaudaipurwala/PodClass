@@ -48,7 +48,9 @@ export function StudyPackPage({
       } catch {
         missing.push("the review questions");
       }
-      setPack(buildPack(lesson, map, cards));
+      const made = buildPack(lesson, map, cards);
+      if (made.cards.length === 0 && !missing.includes("the review questions")) missing.push("this lesson's review questions (only questions that are due today can be listed)");
+      setPack(made);
       if (missing.length > 0) setNote(`This pack is missing ${missing.join(" and ")}: it could not be made just now.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not make the study pack.");

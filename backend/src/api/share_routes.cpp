@@ -44,7 +44,9 @@ void register_share_routes(Router& router, std::shared_ptr<services::ShareStore>
     router.add(Route{Method::Delete, "/api/v1/lessons/{id}/share", [shares](const ApiRequest& request) {
                          const auto& id = request.path_params.at("id");
                          if (!util::is_lesson_id(id)) return error_response(404, "not_found", "no such lesson", false, request.request_id);
-                         (void)shares->revoke(id);
+                         if (shares->revoke(id) == services::ShareStore::Revoke::SaveFailed) {
+                             return error_response(503, "unavailable", "sharing could not be turned off just now; the link still works. Try again.", true, request.request_id);
+                         }
                          return json_response(200, {{"shared", false}});
                      }});
 
@@ -78,7 +80,14 @@ void register_share_routes(Router& router, std::shared_ptr<services::ShareStore>
                          if (n.empty() || n.size() > 4 || n.find_first_not_of("0123456789") != std::string::npos) return not_found(request);
                          const int index = std::stoi(n);
                          for (const auto& s : record->segments) {
-                             if (s.index == index && !s.audio_hash.empty()) return serve_wav(audio, s.audio_hash, request);
+                             if (s.index == index && !s.audio_hash.empty()) {
+                                 // The address holds the token, so it must not be kept by caches after sharing stops.
+                                 auto response = serve_wav(audio, s.audio_hash, request);
+                                 for (auto& h : response.headers) {
+                                     if (h.first == "Cache-Control") h.second = "private, no-store";
+                                 }
+                                 return response;
+                             }
                          }
                          return not_found(request);
                      }});

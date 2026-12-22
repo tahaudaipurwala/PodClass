@@ -70,25 +70,25 @@ export function QuizPage({ api, lessonId, now = () => Date.now(), saveResult = a
     }
   }
 
-  // The clock for the question on screen; at zero the question counts as wrong and the answer is shown.
-  const sendRef = useRef(send);
-  sendRef.current = send;
+  // The clock for the question on screen: it only counts down here; running out is handled below, once.
   useEffect(() => {
     if (!quiz || !current || limit === 0) return;
     setLeft(limit);
-    const timer = window.setInterval(() => {
-      setLeft((l) => {
-        if (l <= 1) {
-          window.clearInterval(timer);
-          void sendRef.current(-1);
-          return 0;
-        }
-        return l - 1;
-      });
-    }, 1000);
+    const timer = window.setInterval(() => setLeft((l) => Math.max(0, l - 1)), 1000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quiz?.id, current?.index, limit]);
+  // Out of time counts as skipped. If sending fails, the person can press Skip or Check; the clock stays at 0.
+  const outOfTime = quiz !== null && current !== null && limit > 0 && left === 0;
+  const timedOutFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!outOfTime || !quiz || !current) return;
+    const key = `${quiz.id}:${current.index}`;
+    if (timedOutFor.current === key) return;
+    timedOutFor.current = key;
+    void send(-1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outOfTime, quiz?.id, current?.index]);
 
   const weak = weakTopics(past);
   const lessonPast = past.filter((r) => r.lessonId === lessonId).slice(-5).reverse();

@@ -25,8 +25,10 @@ public:
     [[nodiscard]] std::string share(const std::string& lesson_id);
     [[nodiscard]] std::optional<std::string> token_for(const std::string& lesson_id) const;
     [[nodiscard]] std::optional<std::string> lesson_for(const std::string& token) const;
-    // True if a link existed.
-    bool revoke(const std::string& lesson_id);
+    enum class Revoke { NotShared, Revoked, SaveFailed };
+    // SaveFailed: the link is KEPT (and still works) because turning it off could not be written down, so the
+    // caller must say so instead of claiming it is off.
+    [[nodiscard]] Revoke revoke(const std::string& lesson_id);
 
     [[nodiscard]] static bool is_token(const std::string& text) noexcept;
 

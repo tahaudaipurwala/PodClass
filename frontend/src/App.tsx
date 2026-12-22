@@ -17,6 +17,8 @@ import { MyVoicePage } from "./pages/MyVoicePage";
 import { PracticePage } from "./pages/PracticePage";
 import { LivePage } from "./pages/LivePage";
 import { ClaimsPage } from "./pages/ClaimsPage";
+import { clearPlan } from "./plan/storage";
+import { clearHistory } from "./quiz/history";
 import { QuizPage } from "./pages/QuizPage";
 import { SharedLessonPage } from "./pages/SharedLessonPage";
 import { PlanPage } from "./pages/PlanPage";
@@ -149,6 +151,9 @@ export function App() {
               type="button"
               className="link-button"
               onClick={() => {
+                // What this browser remembers about studying belongs to the person who signed out.
+                clearPlan();
+                clearHistory();
                 void api.authLogout().finally(() => setAuth({ required: auth.required, user: null }));
               }}
             >

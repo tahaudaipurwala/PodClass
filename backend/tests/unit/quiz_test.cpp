@@ -142,3 +142,24 @@ TEST(Quiz, RefusesBadCountsUnfinishedLessonsAndUnusableReplies) {
     EXPECT_FALSE(QuizService::is_quiz_id("qiz_XYZ"));
     EXPECT_FALSE(f.service.get("qiz_0000000000000000").has_value());
 }
+
+TEST(Quiz, ATopicThatIsNullDoesNotSpoilTheWholeQuiz) {
+    json q = item("Q"); q["topic"] = nullptr; q["explanation"] = nullptr;
+    const auto items = QuizService::clean(json{{"questions", json::array({q})}}, 5);
+    ASSERT_EQ(items.size(), 1U);
+    EXPECT_EQ(items[0].topic, "General");
+}
+
+TEST(Quiz, WhenFullTheFinishedQuizIsForgottenBeforeOneInProgress) {
+    Fixture f;
+    f.llm->answers = {quiz(3)};
+    auto mine = f.service.start(f.lesson, 3, {});
+    ASSERT_TRUE(mine.has_value());
+    for (std::size_t i = 0; i < QuizService::kMaxQuizzes; ++i) {
+        f.llm->answers = {quiz(3)};
+        auto other = f.service.start(f.lesson, 3, {});
+        ASSERT_TRUE(other.has_value());
+        for (int k = 0; k < 3; ++k) ASSERT_TRUE(f.service.answer(other->id, k, 0).has_value());
+    }
+    EXPECT_TRUE(f.service.get(mine->id).has_value());  // oldest, but still in progress, so it stays
+}

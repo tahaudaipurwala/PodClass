@@ -32,9 +32,9 @@ TEST(Share, MakesAnUnguessableTokenAndReturnsTheSameOneAgain) {
 TEST(Share, RevokingStopsTheLinkAtOnceAndANewLinkIsDifferent) {
     ShareStore store;
     const auto first = store.share(kLesson);
-    EXPECT_TRUE(store.revoke(kLesson));
+    EXPECT_EQ(store.revoke(kLesson), ShareStore::Revoke::Revoked);
     EXPECT_FALSE(store.lesson_for(first).has_value());
-    EXPECT_FALSE(store.revoke(kLesson));
+    EXPECT_EQ(store.revoke(kLesson), ShareStore::Revoke::NotShared);
     EXPECT_NE(store.share(kLesson), first);
 }
 
@@ -59,7 +59,7 @@ TEST(Share, SurvivesARestartAndIgnoresDamagedEntries) {
     {
         ShareStore store(file);
         EXPECT_EQ(store.lesson_for(token), kLesson);
-        EXPECT_TRUE(store.revoke(kLesson));
+        EXPECT_EQ(store.revoke(kLesson), ShareStore::Revoke::Revoked);
     }
     {
         ShareStore store(file);
@@ -82,4 +82,16 @@ TEST(Share, RefusesToShareWhenTheFileCannotBeWritten) {
     ShareStore store(std::filesystem::path("/nonexistent_dir_for_podclass/shares.json"));
     EXPECT_TRUE(store.share(kLesson).empty());
     EXPECT_FALSE(store.token_for(kLesson).has_value());
+}
+
+TEST(Share, ARevokeThatCannotBeSavedKeepsTheLinkAndSaysSo) {
+    const auto file = temp_file("revoke_fail");
+    ShareStore store(file);
+    const auto token = store.share(kLesson);
+    ASSERT_FALSE(token.empty());
+    // Make the file impossible to replace: put a directory where the temporary file would go.
+    std::filesystem::remove(file);
+    std::filesystem::create_directories(file);
+    EXPECT_EQ(store.revoke(kLesson), ShareStore::Revoke::SaveFailed);
+    EXPECT_EQ(store.lesson_for(token), kLesson);  // still shared, and the caller was told
 }

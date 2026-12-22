@@ -79,8 +79,8 @@ std::vector<QuizService::Item> QuizService::clean(const json& raw, std::size_t w
         }
         Item item;
         item.question = cap(q["question"].get<std::string>(), 400);
-        item.topic = cap(q.value("topic", std::string()), 40);
-        item.explanation = cap(q.value("explanation", std::string()), 500);
+        item.topic = q.contains("topic") && q["topic"].is_string() ? cap(q["topic"].get<std::string>(), 40) : std::string();
+        item.explanation = q.contains("explanation") && q["explanation"].is_string() ? cap(q["explanation"].get<std::string>(), 500) : std::string();
         if (item.topic.empty()) item.topic = "General";
         std::vector<std::string> options;
         bool usable = !item.question.empty() && q["options"].size() == 4;
@@ -174,7 +174,14 @@ Result<QuizView> QuizService::start(const std::string& lesson_id, int count, std
     quiz.id = "qiz_" + util::secure_random_hex(8);
     quiz.serial = ++counter_;
     if (quizzes_.size() >= kMaxQuizzes) {
-        auto oldest = std::min_element(quizzes_.begin(), quizzes_.end(), [](const auto& a, const auto& b) { return a.second.serial < b.second.serial; });
+        // Finished quizzes go first, so somebody's quiz in progress is the last to be forgotten.
+        const auto finished = [](const Quiz& z) {
+            return std::all_of(z.items.begin(), z.items.end(), [](const Item& i) { return i.answered; });
+        };
+        auto oldest = std::min_element(quizzes_.begin(), quizzes_.end(), [&](const auto& a, const auto& b) {
+            const bool fa = finished(a.second), fb = finished(b.second);
+            return fa != fb ? fa : a.second.serial < b.second.serial;
+        });
         quizzes_.erase(oldest);
     }
     auto view = view_of(quiz);

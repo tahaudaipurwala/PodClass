@@ -75,15 +75,19 @@ std::optional<std::string> ShareStore::lesson_for(const std::string& token) cons
     return it->second;
 }
 
-bool ShareStore::revoke(const std::string& lesson_id) {
+ShareStore::Revoke ShareStore::revoke(const std::string& lesson_id) {
     const std::lock_guard lock(mutex_);
     const auto it = token_by_lesson_.find(lesson_id);
-    if (it == token_by_lesson_.end()) return false;
+    if (it == token_by_lesson_.end()) return Revoke::NotShared;
     const auto token = it->second;
     token_by_lesson_.erase(it);
     lesson_by_token_.erase(token);
-    (void)save_locked();
-    return true;
+    if (!save_locked()) {
+        token_by_lesson_[lesson_id] = token;
+        lesson_by_token_[token] = lesson_id;
+        return Revoke::SaveFailed;
+    }
+    return Revoke::Revoked;
 }
 
 }  // namespace podclass::services

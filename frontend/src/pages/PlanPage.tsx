@@ -42,7 +42,9 @@ export function PlanPage({ api, today = localToday(), initial = loadPlan(), save
   const planResult = useMemo(() => {
     if (!saved) return null;
     try {
-      return { plan: makePlan(saved.lessons, saved.examDate, saved.minutesPerDay, today), problem: null };
+      if (today >= saved.examDate) return { plan: null, problem: "The exam date has passed." };
+      // Counted from the day the plan was made, so a review stays on its day instead of sliding forward every morning.
+      return { plan: makePlan(saved.lessons, saved.examDate, saved.minutesPerDay, saved.createdOn), problem: null };
     } catch (e) {
       return { plan: null, problem: e instanceof Error ? e.message : "The plan could not be made." };
     }
@@ -51,7 +53,7 @@ export function PlanPage({ api, today = localToday(), initial = loadPlan(), save
   function make() {
     setFormError(null);
     const picked = (lessons ?? []).filter((l) => chosen.has(l.id)).map((l) => ({ id: l.id, title: l.title, minutes: minutesFor(l) }));
-    const next: SavedPlan = { examDate, minutesPerDay: Number(minutes), lessons: picked, done: [] };
+    const next: SavedPlan = { examDate, minutesPerDay: Number(minutes), lessons: picked, createdOn: today, done: [] };
     try {
       makePlan(next.lessons, next.examDate, next.minutesPerDay, today);
     } catch (e) {
@@ -78,6 +80,7 @@ export function PlanPage({ api, today = localToday(), initial = loadPlan(), save
   const plan = planResult?.plan ?? null;
   const doneSet = new Set(saved?.done ?? []);
   const todayDay = plan?.days.find((d) => d.date === today) ?? null;
+  const overdue = plan ? plan.days.filter((d) => d.date < today).flatMap((d) => d.tasks).filter((t) => !doneSet.has(t.id)) : [];
   const total = plan ? plan.days.reduce((n, d) => n + d.tasks.length, 0) : 0;
   const finished = plan ? plan.days.reduce((n, d) => n + d.tasks.filter((t) => doneSet.has(t.id)).length, 0) : 0;
 
@@ -120,6 +123,12 @@ export function PlanPage({ api, today = localToday(), initial = loadPlan(), save
           <h2>Today</h2>
           <p role="status">{finished} of {total} tasks done. Exam on {plan.examDate}.</p>
           {todayDay === null || todayDay.tasks.length === 0 ? <p>Nothing planned for today.</p> : <TaskList tasks={todayDay.tasks} done={doneSet} onTick={tick} />}
+          {overdue.length > 0 && (
+            <>
+              <h3>Not done yet from earlier days</h3>
+              <TaskList tasks={overdue} done={doneSet} onTick={tick} />
+            </>
+          )}
           {plan.unplaced.length > 0 && (
             <div role="alert" className="card">
               <p><strong>Not everything fits.</strong> {plan.unplaced.length} task{plan.unplaced.length === 1 ? "" : "s"} did not fit before the exam

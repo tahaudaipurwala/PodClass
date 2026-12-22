@@ -72,6 +72,12 @@ std::optional<ApiResponse> before(ApiRequest& request, const std::string& user_i
             if (!visible(repo, user_id, seg[1], seg[2])) return hidden();
         }
     }
+    // A public link is a one-way door: only the recorded owner may open or close it (lessons made before accounts
+    // existed have no owner, and are not shared by whoever happens to be signed in).
+    if (seg.size() == 3 && seg[0] == "lessons" && seg[2] == "share" && request.method != Method::Get) {
+        auto owner = repo->owner("lesson", seg[1]);
+        if (!owner || !owner->has_value() || **owner != user_id) return hidden();
+    }
     // Somebody else's own voice must not be usable by guessing its id.
     if (seg.size() == 3 && seg[0] == "voices" && seg[2] == "preview" && VoiceLibrary::is_own(seg[1]) &&
         !visible(repo, user_id, "own_voice", seg[1])) {

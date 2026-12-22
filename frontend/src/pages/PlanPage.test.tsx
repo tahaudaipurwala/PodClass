@@ -30,11 +30,16 @@ describe("PlanPage", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/valid exam date/);
   });
   it("an exam date that has passed asks for a new one", async () => {
-    render(<PlanPage api={api()} today="2027-02-01" initial={{ examDate: "2027-01-01", minutesPerDay: 30, lessons: [{ id: a.id, title: "Ohm", minutes: 20 }], done: [] }} save={vi.fn()} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/after today/);
+    render(<PlanPage api={api()} today="2027-02-01" initial={{ examDate: "2027-01-01", minutesPerDay: 30, lessons: [{ id: a.id, title: "Ohm", minutes: 20 }], createdOn: "2026-12-01", done: [] }} save={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/has passed/);
+  });
+  it("a plan made earlier keeps its days: yesterday's undone study is listed as not done yet", async () => {
+    render(<PlanPage api={api()} today="2026-12-23" initial={{ examDate: "2026-12-30", minutesPerDay: 60, lessons: [{ id: a.id, title: "Ohm", minutes: 20 }], createdOn: "2026-12-22", done: [] }} save={vi.fn()} />);
+    expect(await screen.findByText("Not done yet from earlier days")).toBeInTheDocument();
+    expect(screen.getAllByText(/Study:/).length).toBeGreaterThan(0);
   });
   it("says so when nothing fits", async () => {
-    render(<PlanPage api={api()} today="2026-12-22" initial={{ examDate: "2026-12-24", minutesPerDay: 20, lessons: [{ id: a.id, title: "Ohm", minutes: 20 }, { id: b.id, title: "Newton", minutes: 20 }, { id: "lsn_dddddddddddddddd", title: "Third", minutes: 20 }], done: [] }} save={vi.fn()} />);
+    render(<PlanPage api={api()} today="2026-12-22" initial={{ examDate: "2026-12-24", minutesPerDay: 20, lessons: [{ id: a.id, title: "Ohm", minutes: 20 }, { id: b.id, title: "Newton", minutes: 20 }, { id: "lsn_dddddddddddddddd", title: "Third", minutes: 20 }], createdOn: "2026-12-22", done: [] }} save={vi.fn()} />);
     expect(await screen.findByText(/Not everything fits/)).toBeInTheDocument();
   });
 });

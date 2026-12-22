@@ -32,6 +32,7 @@ const REVIEW_GAPS = [1, 3, 7];
 const REVIEW_MINUTES = 8;
 const PRACTISE_MINUTES = 15;
 const DAY_MS = 86_400_000;
+export const MAX_DAYS = 366;
 
 const parseDay = (s: string): number => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)));
 export const formatDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
@@ -50,6 +51,7 @@ export function makePlan(lessons: PlanLesson[], examDate: string, minutesPerDay:
   if (!isDay(examDate) || !isDay(today)) throw new Error("Choose a valid exam date.");
   const dayCount = Math.round((parseDay(examDate) - parseDay(today)) / DAY_MS);
   if (dayCount < 1) throw new Error("The exam date must be after today.");
+  if (dayCount > MAX_DAYS) throw new Error(`Plan at most ${MAX_DAYS} days ahead.`);
   if (!Number.isFinite(minutesPerDay) || minutesPerDay < 10 || minutesPerDay > 600) throw new Error("Choose between 10 and 600 minutes a day.");
   if (lessons.length === 0) throw new Error("Choose at least one lesson.");
 

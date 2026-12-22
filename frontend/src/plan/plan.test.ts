@@ -50,6 +50,16 @@ describe("makePlan", () => {
     expect(() => makePlan([L(1)], "2027-01-01", 5, "2026-12-22")).toThrow(/10 and 600/);
     expect(() => makePlan([], "2027-01-01", 30, "2026-12-22")).toThrow(/at least one lesson/);
   });
+  it("refuses a plan more than a year ahead", () => {
+    expect(() => makePlan([L(1)], "9999-12-31", 30, "2026-12-22")).toThrow(/at most/);
+    expect(() => makePlan([L(1)], "2027-12-22", 30, "2026-12-22")).not.toThrow();
+  });
+  it("counted from the day it was made, the review stays on its day", () => {
+    const a = makePlan([L(1)], "2027-01-10", 60, "2026-12-22");
+    const reviewDay = (p: typeof a) => p.days.find((d) => d.tasks.some((t) => t.id === `review:${L(1).id}:1`))!.date;
+    expect(reviewDay(a)).toBe("2026-12-23"); // same answer whenever the page is opened again, because the start day is saved
+    expect(reviewDay(makePlan([L(1)], "2027-01-10", 60, "2026-12-22"))).toBe("2026-12-23");
+  });
   it("date helpers", () => {
     expect(isDay("2028-02-29")).toBe(true);
     expect(isDay("2027-02-29")).toBe(false);
@@ -61,7 +71,7 @@ describe("plan storage", () => {
   const fake = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
   it("round-trips, and ignores damaged or foreign data", () => {
     const s = fake();
-    const plan = { examDate: "2027-01-01", minutesPerDay: 30, lessons: [L(1)], done: ["study:x"] };
+    const plan = { examDate: "2027-01-01", minutesPerDay: 30, lessons: [L(1)], createdOn: "2026-12-22", done: ["study:x"] };
     savePlan(plan, s);
     expect(loadPlan(s)).toEqual(plan);
     s.setItem("podclass.plan.v1", "{nope");
@@ -74,6 +84,6 @@ describe("plan storage", () => {
   it("a blocked store does not throw", () => {
     const bad = { getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); }, removeItem: () => { throw new Error("no"); } };
     expect(loadPlan(bad)).toBeNull();
-    expect(() => savePlan({ examDate: "2027-01-01", minutesPerDay: 30, lessons: [L(1)], done: [] }, bad)).not.toThrow();
+    expect(() => savePlan({ examDate: "2027-01-01", minutesPerDay: 30, lessons: [L(1)], createdOn: "2026-12-22", done: [] }, bad)).not.toThrow();
   });
 });

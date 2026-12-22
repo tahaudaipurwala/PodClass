@@ -67,7 +67,7 @@ export class ApiError extends Error {
   }
 }
 
-const AUDIO_PATH = /^\/api\/v1\/audio\/[0-9a-f]{64}\.wav$/;
+const AUDIO_PATH = /^\/api\/v1\/(?:audio\/[0-9a-f]{64}\.wav|shared\/shr_[0-9a-f]{32}\/audio\/\d{1,4})$/;
 const STATUSES: readonly string[] = ["generating", "completed", "failed", "cancelled"];
 const PODCAST_ID = /^pod_[0-9a-f]{16}$/;
 const SESSION_ID = /^ses_[0-9a-f]{16}$/;

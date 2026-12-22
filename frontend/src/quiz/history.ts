@@ -56,6 +56,14 @@ export function loadHistory(storage: Pick<Storage, "getItem"> | null = box()): Q
   }
 }
 
+export function clearHistory(storage: Pick<Storage, "removeItem"> | null = box()): void {
+  try {
+    storage?.removeItem(KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
 export function addResult(result: QuizResult, storage: (Pick<Storage, "getItem" | "setItem">) | null = box()): QuizResult[] {
   const next = [...loadHistory(storage), result].slice(-MAX_RESULTS);
   try {

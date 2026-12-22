@@ -4,6 +4,8 @@ export interface SavedPlan {
   examDate: string;
   minutesPerDay: number;
   lessons: PlanLesson[];
+  /** The day the plan was made: the schedule is always counted from it, so tomorrow it does not slide forward. */
+  createdOn: string;
   /** Ids of tasks the person ticked. */
   done: string[];
 }
@@ -35,9 +37,18 @@ export function loadPlan(storage: Pick<Storage, "getItem"> | null = box()): Save
         : [];
     });
     const done = Array.isArray(o["done"]) ? o["done"].filter((x): x is string => typeof x === "string").slice(0, 2000) : [];
-    return lessons.length > 0 ? { examDate: o["examDate"], minutesPerDay: o["minutesPerDay"], lessons, done } : null;
+    const createdOn = typeof o["createdOn"] === "string" && isDay(o["createdOn"]) ? o["createdOn"] : null;
+    return lessons.length > 0 && createdOn !== null ? { examDate: o["examDate"], minutesPerDay: o["minutesPerDay"], lessons, createdOn, done } : null;
   } catch {
     return null;
+  }
+}
+
+export function clearPlan(storage: Pick<Storage, "removeItem"> | null = box()): void {
+  try {
+    storage?.removeItem(KEY);
+  } catch {
+    /* nothing to clear */
   }
 }
 
