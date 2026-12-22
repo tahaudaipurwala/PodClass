@@ -17,6 +17,7 @@ import { MyVoicePage } from "./pages/MyVoicePage";
 import { PracticePage } from "./pages/PracticePage";
 import { LivePage } from "./pages/LivePage";
 import { ClaimsPage } from "./pages/ClaimsPage";
+import { StudyPackPage } from "./pages/StudyPackPage";
 import { ConceptMapPage } from "./pages/ConceptMapPage";
 import { ReviewPage } from "./pages/ReviewPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -162,6 +163,8 @@ export function App() {
           <AgentPage api={api} />
         ) : route.page === "practice" ? (
           <PracticePage key={route.id} api={api} lessonId={route.id} />
+        ) : route.page === "pack" ? (
+          <StudyPackPage key={route.id} api={api} lessonId={route.id} />
         ) : route.page === "map" ? (
           <ConceptMapPage key={route.id} api={api} lessonId={route.id} />
         ) : route.page === "claims" ? (

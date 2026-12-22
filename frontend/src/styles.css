@@ -234,3 +234,10 @@ table.calls th, table.calls td { text-align: left; padding: 4px 8px; border-bott
 .character-picker button { text-align: center; }
 .character-picker button { min-width: 0; overflow-wrap: anywhere; }
 .character-picker button[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); }
+
+@media print {
+  .site-header, .skip-link, .no-print, .pwa-bar, nav { display: none !important; }
+  body { background: #fff; color: #000; }
+  .study-pack h2, .study-pack h3 { break-after: avoid; }
+  .study-pack li, .study-pack section { break-inside: avoid; }
+}

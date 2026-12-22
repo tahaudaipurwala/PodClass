@@ -10,7 +10,7 @@ import { usePlaybackMemory } from "../player/usePlaybackMemory";
 import { usePlayer, type AudioFactory } from "../player/usePlayer";
 import { RichText } from "../rich/RichText";
 import type { LessonStore } from "../storage/store";
-import { mapHash, practiceHash } from "../router";
+import { mapHash, packHash, practiceHash } from "../router";
 import { TutorPanel } from "../tutor/TutorPanel";
 import type { RecorderDeps } from "../voice/useRecorder";
 import { useTutor } from "../tutor/useTutor";
@@ -272,6 +272,11 @@ export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSou
           {lesson.status === "completed" && (
             <a className="button" href={mapHash(lessonId)}>
               Concept map
+            </a>
+          )}
+          {lesson.status === "completed" && (
+            <a className="button" href={packHash(lessonId)}>
+              Study pack (PDF, PowerPoint)
             </a>
           )}
           {lesson.status === "completed" && onOpenPodcast !== undefined && lesson.language !== "hinglish" && (

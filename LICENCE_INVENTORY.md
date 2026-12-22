@@ -269,3 +269,4 @@ Every catalogue language also gets the same eight Google voices, generated as `<
 | --- | --- | --- |
 | `pdfjs-dist` 6.5.438 | Apache-2.0 | Reads PDF text in the browser; loaded only when a PDF is chosen. |
 | `@breezystack/lamejs` 1.2.7 | LGPL-3.0 | MP3 encoder used by "Download MP3"; loaded only when the button is pressed, unmodified, as a separate npm package. Anyone redistributing the built app must keep the LGPL notice and let users replace this library; check this with a lawyer before a commercial release. |
+| `pptxgenjs` 4.0.1 | MIT | Makes the study pack .pptx in the browser; loaded only when the button is pressed. Brings in `jszip` (MIT or GPL-3.0, used under MIT), also a direct dev/runtime dependency now. |

@@ -29,3 +29,10 @@ describe("library and session routes", () => {
     expect(parseHash("#/session/ses_0123456789abcdef/../x")).toEqual({ page: "new" });
   });
 });
+
+describe("study pack route", () => {
+  it("accepts a lesson id and rejects anything else", () => {
+    expect(parseHash("#/pack/lsn_0123456789abcdef")).toEqual({ page: "pack", id: "lsn_0123456789abcdef" });
+    expect(parseHash("#/pack/nope")).toEqual({ page: "new" });
+  });
+});
