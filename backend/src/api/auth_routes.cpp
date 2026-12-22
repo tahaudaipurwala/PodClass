@@ -31,7 +31,7 @@ std::string set_cookie(const std::string& value, int max_age, bool secure) {
 json user_json(const std::string& id, const std::string& username) { return {{"id", id}, {"username", username}}; }
 
 bool open_path(const std::string& path) {
-    return path == "/api/v1/health" || path.starts_with("/api/v1/auth/");
+    return path == "/api/v1/health" || path.starts_with("/api/v1/auth/") || path.starts_with("/api/v1/shared/");
 }
 
 }  // namespace

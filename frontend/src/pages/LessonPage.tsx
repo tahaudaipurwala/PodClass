@@ -8,6 +8,7 @@ import { useLesson, type EventSourceFactory } from "../lesson/useLesson";
 import { PlayerBar, formatTime } from "../player/PlayerBar";
 import { usePlaybackMemory } from "../player/usePlaybackMemory";
 import { usePlayer, type AudioFactory } from "../player/usePlayer";
+import { ShareControl } from "./ShareControl";
 import { RichText } from "../rich/RichText";
 import type { LessonStore } from "../storage/store";
 import { mapHash, packHash, practiceHash } from "../router";
@@ -285,6 +286,7 @@ export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSou
             </button>
           )}
         </div>
+        {lesson.status === "completed" && !fromDevice && <ShareControl api={api} lessonId={lessonId} />}
         {stopError !== null && (
           <p role="alert" className="error">
             {stopError}

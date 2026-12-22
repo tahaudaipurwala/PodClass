@@ -14,6 +14,8 @@
 
 #include "api/api_gateway.hpp"
 #include "api/audio_routes.hpp"
+#include "api/share_routes.hpp"
+#include "services/share_store.hpp"
 #include "api/core_routes.hpp"
 #include "api/status_routes.hpp"
 #include "api/agent_routes.hpp"
@@ -269,6 +271,7 @@ int main(int argc, char** argv) {
     podclass::api::register_live_routes(router, live);
     auto concept_maps = std::make_shared<podclass::services::ConceptMapService>(lessons, chain.provider);
     podclass::api::register_concept_map_routes(router, concept_maps);
+    podclass::api::register_share_routes(router, std::make_shared<podclass::services::ShareStore>(data_dir / "shares.json"), lessons, audio_store);
     podclass::api::register_claim_routes(router, std::make_shared<podclass::services::ClaimService>(chain.provider));
     std::shared_ptr<podclass::storage::ISessionRepository> session_store = sqlite;
     auto sessions = std::make_shared<podclass::services::SessionService>(session_store, lessons, service, chain.provider);

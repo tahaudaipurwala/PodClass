@@ -17,6 +17,7 @@ import { MyVoicePage } from "./pages/MyVoicePage";
 import { PracticePage } from "./pages/PracticePage";
 import { LivePage } from "./pages/LivePage";
 import { ClaimsPage } from "./pages/ClaimsPage";
+import { SharedLessonPage } from "./pages/SharedLessonPage";
 import { PlanPage } from "./pages/PlanPage";
 import { StudyPackPage } from "./pages/StudyPackPage";
 import { ConceptMapPage } from "./pages/ConceptMapPage";
@@ -106,6 +107,9 @@ export function App() {
       </main>
     );
   }
+
+  // A shared link opens without sign-in and without the app's menu.
+  if (route.page === "shared") return <SharedLessonPage api={api} token={route.token} />;
 
   if (auth === null) {
     return (

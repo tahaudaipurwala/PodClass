@@ -595,3 +595,11 @@ export interface ClaimCheck {
   claims: ClaimResult[];
   checkedAgainstSource: boolean;
 }
+
+/** What a read-only link shows: no ids, no voices, no account details. */
+export interface SharedLesson {
+  title: string;
+  language: string;
+  level: string;
+  parts: { index: number; text: string; audioUrl: string | null }[];
+}

@@ -125,6 +125,8 @@ add_library(podclass_core STATIC
     src/services/claim_service.cpp
     src/api/claim_routes.cpp
     src/api/concept_map_routes.cpp
+    src/services/share_store.cpp
+    src/api/share_routes.cpp
     src/api/live_routes.cpp
     src/api/viva_routes.cpp
     src/services/lesson_service.cpp
@@ -267,6 +269,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/live_test.cpp
         tests/unit/concept_map_test.cpp
         tests/unit/claim_test.cpp
+        tests/unit/share_test.cpp
         tests/unit/call_log_usage_test.cpp
         tests/unit/connection_store_test.cpp
         tests/unit/sha256_test.cpp

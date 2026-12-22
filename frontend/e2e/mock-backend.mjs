@@ -696,6 +696,10 @@ const server = createServer((req, res) => {
       { code: "hi", name: "Hindi", native_name: "हिन्दी", region: "India", speech: true },
     ] });
   }
+  if (req.method === "GET" && path === "/api/v1/shared/shr_0123456789abcdef0123456789abcdef") {
+    return send(res, 200, { title: "Ohm's law", language: "en", level: "school", parts: [{ index: 0, display_text: "Voltage pushes current.", audio_url: null, duration_ms: 0 }] });
+  }
+  if (req.method === "GET" && /^\/api\/v1\/lessons\/lsn_[0-9a-f]{16}\/share$/.test(path)) return send(res, 200, { shared: false });
   if (req.method === "GET" && path === "/api/v1/live/characters") {
     return send(res, 200, { characters: [{ id: "mira", name: "Mira", tagline: "Patient and curious" }, { id: "arjun", name: "Arjun", tagline: "Quick and playful" }] });
   }

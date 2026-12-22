@@ -44,7 +44,7 @@ import type {
   SessionPartStatus,
   SessionStatus,
   ServerStatus,
-  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, VivaExam, SocraticTurn, SocraticReply, LiveCharacter, LiveTurnInput, LiveReply, ConceptMap, ClaimCheck, ClaimVerdict, DiagnoseStep, LlmTestResult,
+  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, VivaExam, SocraticTurn, SocraticReply, LiveCharacter, LiveTurnInput, LiveReply, SharedLesson, ConceptMap, ClaimCheck, ClaimVerdict, DiagnoseStep, LlmTestResult,
   AgentSnapshot,
   ReviewCard,
   ReviewGrade,
@@ -776,6 +776,14 @@ export interface ApiClient {
   /** Lists the factual claims in `text` and checks them against `source` (if given); quotes are verified by the server. */
   checkClaims(text: string, source: string, language: string, signal?: AbortSignal): Promise<ClaimCheck>;
   getConceptMap(lessonId: string, refresh?: boolean, signal?: AbortSignal): Promise<ConceptMap>;
+  /** The lesson's read-only link token, or null when it is not shared. */
+  getShare(lessonId: string, signal?: AbortSignal): Promise<string | null>;
+  /** Makes (or returns) the lesson's link token. */
+  shareLesson(lessonId: string, signal?: AbortSignal): Promise<string>;
+  /** Turns the link off; it stops working at once. */
+  unshareLesson(lessonId: string, signal?: AbortSignal): Promise<void>;
+  /** What a link shows. No sign-in needed. */
+  getShared(token: string, signal?: AbortSignal): Promise<SharedLesson>;
   getLiveCharacters(signal?: AbortSignal): Promise<LiveCharacter[]>;
   /** One turn of the live call: the character answers in text and spoken audio. */
   liveTurn(input: LiveTurnInput, signal?: AbortSignal): Promise<LiveReply>;
@@ -1070,6 +1078,33 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
           const v = verdicts.find((x) => x === c["verdict"]) ?? "unchecked";
           return [{ claim: c["claim"], verdict: v, quote: typeof c["quote"] === "string" ? c["quote"] : "", note: typeof c["note"] === "string" ? c["note"] : "" }];
         }),
+      };
+    },
+    async getShare(lessonId, signal) {
+      const o = await request(`/api/v1/lessons/${encodeURIComponent(lessonId)}/share`, signal ? { signal } : {});
+      return isObject(o) && o["shared"] === true && typeof o["token"] === "string" ? o["token"] : null;
+    },
+    async shareLesson(lessonId, signal) {
+      const o = await request(`/api/v1/lessons/${encodeURIComponent(lessonId)}/share`, { method: "POST", ...(signal ? { signal } : {}) });
+      if (!isObject(o) || typeof o["token"] !== "string") bad("share");
+      return o["token"];
+    },
+    async unshareLesson(lessonId, signal) {
+      await request(`/api/v1/lessons/${encodeURIComponent(lessonId)}/share`, { method: "DELETE", ...(signal ? { signal } : {}) });
+    },
+    async getShared(token, signal) {
+      const str = (v: unknown) => (typeof v === "string" ? v : "");
+      const o = await request(`/api/v1/shared/${encodeURIComponent(token)}`, signal ? { signal } : {});
+      if (!isObject(o) || !Array.isArray(o["parts"])) bad("shared lesson");
+      return {
+        title: str(o["title"]),
+        language: str(o["language"]),
+        level: str(o["level"]),
+        parts: o["parts"].flatMap((p) =>
+          isObject(p) && typeof p["index"] === "number"
+            ? [{ index: p["index"], text: str(p["display_text"]), audioUrl: typeof p["audio_url"] === "string" ? p["audio_url"] : null }]
+            : [],
+        ),
       };
     },
     async getConceptMap(lessonId, refresh, signal) {

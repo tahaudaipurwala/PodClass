@@ -14,6 +14,10 @@
 
 namespace podclass::api {
 
+// Whole file, a byte range, or 304/416/404 for the audio with this content hash (shared by the token-protected route).
+[[nodiscard]] ApiResponse serve_wav(const std::shared_ptr<storage::AudioStore>& store, const std::string& hash,
+                                    const ApiRequest& request);
+
 void register_audio_routes(Router& router, std::shared_ptr<storage::AudioStore> store);
 
 }  // namespace podclass::api
