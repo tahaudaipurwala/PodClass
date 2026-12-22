@@ -33,6 +33,7 @@ std::string kind_of(const std::string& collection) {
     if (collection == "images") return "image";
     if (collection == "own-voices") return "own_voice";
     if (collection == "vivas") return "viva";
+    if (collection == "quizzes") return "quiz";
     return {};
 }
 
@@ -133,6 +134,7 @@ void after(const ApiRequest& request, ApiResponse& response, const std::shared_p
             key = "lesson_id";
         }
         if (seg.size() == 3 && seg[0] == "lessons" && seg[2] == "viva") kind = "viva";
+        if (seg.size() == 3 && seg[0] == "lessons" && seg[2] == "quiz") kind = "quiz";
         if (seg.size() == 3 && seg[0] == "agent" && seg[1] == "conversations") return;
         if (kind.empty()) return;
         const json body = json::parse(response.body, nullptr, false);

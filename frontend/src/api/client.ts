@@ -44,7 +44,7 @@ import type {
   SessionPartStatus,
   SessionStatus,
   ServerStatus,
-  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, VivaExam, SocraticTurn, SocraticReply, LiveCharacter, LiveTurnInput, LiveReply, SharedLesson, ConceptMap, ClaimCheck, ClaimVerdict, DiagnoseStep, LlmTestResult,
+  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, VivaExam, SocraticTurn, SocraticReply, LiveCharacter, LiveTurnInput, LiveReply, Quiz, SharedLesson, ConceptMap, ClaimCheck, ClaimVerdict, DiagnoseStep, LlmTestResult,
   AgentSnapshot,
   ReviewCard,
   ReviewGrade,
@@ -188,6 +188,33 @@ export const OUTDATED_SERVER_MESSAGE =
 
 function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
+}
+
+export function parseQuiz(value: unknown): Quiz {
+  const o = isObject(value) ? value : {};
+  const questions = Array.isArray(o["questions"]) ? o["questions"] : [];
+  return {
+    id: typeof o["id"] === "string" ? o["id"] : "",
+    lessonId: typeof o["lesson_id"] === "string" ? o["lesson_id"] : "",
+    title: typeof o["title"] === "string" ? o["title"] : "",
+    questions: questions.map((q, i) => {
+      const r = isObject(q) ? q : {};
+      return {
+        index: typeof r["index"] === "number" ? r["index"] : i,
+        question: typeof r["question"] === "string" ? r["question"] : "",
+        topic: typeof r["topic"] === "string" ? r["topic"] : "",
+        options: stringList(r["options"]),
+        answered: r["answered"] === true,
+        choice: typeof r["choice"] === "number" ? r["choice"] : -1,
+        correct: typeof r["correct"] === "number" ? r["correct"] : -1,
+        right: r["right"] === true,
+        explanation: typeof r["explanation"] === "string" ? r["explanation"] : "",
+      };
+    }),
+    score: typeof o["score"] === "number" ? o["score"] : 0,
+    answered: typeof o["answered"] === "number" ? o["answered"] : 0,
+    finished: o["finished"] === true,
+  };
 }
 
 export function parseViva(value: unknown): VivaExam {
@@ -776,6 +803,9 @@ export interface ApiClient {
   /** Lists the factual claims in `text` and checks them against `source` (if given); quotes are verified by the server. */
   checkClaims(text: string, source: string, language: string, signal?: AbortSignal): Promise<ClaimCheck>;
   getConceptMap(lessonId: string, refresh?: boolean, signal?: AbortSignal): Promise<ConceptMap>;
+  startQuiz(lessonId: string, count: number, signal?: AbortSignal): Promise<Quiz>;
+  /** choice: 0-3, or -1 when skipped / out of time. */
+  answerQuiz(quizId: string, index: number, choice: number, signal?: AbortSignal): Promise<Quiz>;
   /** The lesson's read-only link token, or null when it is not shared. */
   getShare(lessonId: string, signal?: AbortSignal): Promise<string | null>;
   /** Makes (or returns) the lesson's link token. */
@@ -1145,6 +1175,12 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
         llmMs: typeof timings["llm"] === "number" ? timings["llm"] : 0,
         ttsMs: typeof timings["tts"] === "number" ? timings["tts"] : 0,
       };
+    },
+    async startQuiz(lessonId, count, signal) {
+      return parseQuiz(await request(`/api/v1/lessons/${encodeURIComponent(lessonId)}/quiz`, { ...json({ count }), ...(signal ? { signal } : {}) }));
+    },
+    async answerQuiz(quizId, index, choice, signal) {
+      return parseQuiz(await request(`/api/v1/quizzes/${encodeURIComponent(quizId)}/answer`, { ...json({ index, choice }), ...(signal ? { signal } : {}) }));
     },
     async startViva(lessonId, count, signal) {
       return parseViva(await request(`/api/v1/lessons/${encodeURIComponent(lessonId)}/viva`, { ...json({ count }), ...(signal ? { signal } : {}) }));

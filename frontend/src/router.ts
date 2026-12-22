@@ -13,6 +13,7 @@ export type Route =
   | { page: "live" }
   | { page: "claims" }
   | { page: "plan" }
+  | { page: "quiz"; id: string }
   | { page: "shared"; token: string }
   | { page: "review" }
   | { page: "practice"; id: string }
@@ -37,6 +38,8 @@ export function parseHash(hash: string): Route {
   if (hash === "#/review") return { page: "review" };
   const map = /^#\/map\/([^/?#]+)$/.exec(hash)?.[1];
   if (map !== undefined && LESSON_ID.test(map)) return { page: "map", id: map };
+  const quiz = /^#\/quiz\/([^/?#]+)$/.exec(hash)?.[1];
+  if (quiz !== undefined && LESSON_ID.test(quiz)) return { page: "quiz", id: quiz };
   const shared = /^#\/shared\/(shr_[0-9a-f]{32})$/.exec(hash)?.[1];
   if (shared !== undefined) return { page: "shared", token: shared };
   const pack = /^#\/pack\/([^/?#]+)$/.exec(hash)?.[1];
@@ -63,6 +66,7 @@ export const sessionHash = (id: string): string => `#/session/${id}`;
 
 export const mapHash = (id: string): string => `#/map/${id}`;
 export const packHash = (id: string): string => `#/pack/${id}`;
+export const quizHash = (id: string): string => `#/quiz/${id}`;
 export const practiceHash = (id: string): string => `#/practice/${id}`;
 
 export const lessonHash = (id: string): string => `#/lesson/${id}`;

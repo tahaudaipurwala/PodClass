@@ -15,6 +15,8 @@
 #include "api/api_gateway.hpp"
 #include "api/audio_routes.hpp"
 #include "api/share_routes.hpp"
+#include "api/quiz_routes.hpp"
+#include "services/quiz_service.hpp"
 #include "services/share_store.hpp"
 #include "api/core_routes.hpp"
 #include "api/status_routes.hpp"
@@ -267,6 +269,7 @@ int main(int argc, char** argv) {
     podclass::api::register_agent_routes(router, agent);
     auto viva = std::make_shared<podclass::services::VivaService>(lessons, chain.provider);
     podclass::api::register_viva_routes(router, viva);
+    podclass::api::register_quiz_routes(router, std::make_shared<podclass::services::QuizService>(lessons, chain.provider));
     auto live = std::make_shared<podclass::services::LiveService>(chain.provider, voice, audio_store);
     podclass::api::register_live_routes(router, live);
     auto concept_maps = std::make_shared<podclass::services::ConceptMapService>(lessons, chain.provider);

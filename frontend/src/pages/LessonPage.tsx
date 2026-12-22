@@ -11,7 +11,7 @@ import { usePlayer, type AudioFactory } from "../player/usePlayer";
 import { ShareControl } from "./ShareControl";
 import { RichText } from "../rich/RichText";
 import type { LessonStore } from "../storage/store";
-import { mapHash, packHash, practiceHash } from "../router";
+import { mapHash, packHash, practiceHash, quizHash } from "../router";
 import { TutorPanel } from "../tutor/TutorPanel";
 import type { RecorderDeps } from "../voice/useRecorder";
 import { useTutor } from "../tutor/useTutor";
@@ -268,6 +268,11 @@ export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSou
           {lesson.status === "completed" && (
             <a className="button" href={practiceHash(lessonId)}>
               Practise: viva and questions
+            </a>
+          )}
+          {lesson.status === "completed" && (
+            <a className="button" href={quizHash(lessonId)}>
+              Quiz (multiple choice)
             </a>
           )}
           {lesson.status === "completed" && (

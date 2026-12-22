@@ -603,3 +603,27 @@ export interface SharedLesson {
   level: string;
   parts: { index: number; text: string; audioUrl: string | null }[];
 }
+
+export interface QuizQuestion {
+  index: number;
+  question: string;
+  topic: string;
+  options: string[];
+  answered: boolean;
+  /** -1 = skipped or out of time. Only once answered. */
+  choice: number;
+  /** The right option's position; -1 until answered. */
+  correct: number;
+  right: boolean;
+  explanation: string;
+}
+
+export interface Quiz {
+  id: string;
+  lessonId: string;
+  title: string;
+  questions: QuizQuestion[];
+  score: number;
+  answered: number;
+  finished: boolean;
+}
