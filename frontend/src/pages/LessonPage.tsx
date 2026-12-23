@@ -348,6 +348,7 @@ export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSou
 
 /** How much of a part comes from the student's own notes. Word overlap only: it says where to look, not what is true. */
 export function GroundingBadge({ value }: { value: number }) {
+  if (!Number.isFinite(value)) return null; // never show "NaN%"
   const percent = Math.round(value * 100);
   const text =
     value >= 0.75

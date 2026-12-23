@@ -218,3 +218,8 @@ legend { font-weight: 700; padding: 0 6px; }
 .player-main .play { border-radius: 999px; min-height: 52px; font-size: 1.05rem; box-shadow: 0 10px 22px -10px var(--accent); }
 .player-seek input[type=range], .player-seek progress { border-radius: 999px; }
 .link-button { font-weight: 600; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.lesson-header > * + * { margin-top: 12px; }
+.lesson-header .row { gap: 10px; }
+.lesson-header .card { box-shadow: none; background: color-mix(in srgb, var(--card) 80%, transparent); }
+:root { accent-color: var(--accent); } /* checkboxes, radios, sliders, progress: no browser-default blue */
+::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
