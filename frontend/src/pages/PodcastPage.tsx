@@ -1,3 +1,4 @@
+import { Loading } from "../ui/Skeleton";
 import { PodcastExport } from "../export/PodcastExport";
 import { useEffect, useId, useRef, useState } from "react";
 import { type ApiClient } from "../api/client";
@@ -76,7 +77,7 @@ export function PodcastPage({ api, podcastId, onGone, pollMs }: PodcastPageProps
             {state.loadError}
           </p>
         ) : (
-          <p role="status">Loading the podcast…</p>
+          <Loading label="Loading the podcast…" />
         )}
       </section>
     );

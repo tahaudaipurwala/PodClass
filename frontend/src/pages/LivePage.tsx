@@ -1,3 +1,4 @@
+import { Loading } from "../ui/Skeleton";
 import { useEffect, useMemo, useState } from "react";
 import type { ApiClient } from "../api/client";
 import type { LiveCharacter, SpeechInput } from "../api/types";
@@ -52,7 +53,7 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
   const chosen = characters?.find((c) => c.id === character);
 
   if (loadError) return <p role="alert">{loadError}</p>;
-  if (!characters) return <p>Loading…</p>;
+  if (!characters) return <Loading />;
 
   if (!inCall) {
     return (

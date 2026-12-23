@@ -1,3 +1,4 @@
+import { Loading } from "../ui/Skeleton";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, type ApiClient } from "../api/client";
 import type { LessonStatus, Segment } from "../api/types";
@@ -227,7 +228,7 @@ export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSou
   if (lesson === null) {
     return (
       <section className="card" aria-busy="true">
-        <p>Loading…</p>
+        <Loading />
       </section>
     );
   }

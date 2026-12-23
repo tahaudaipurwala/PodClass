@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Icon, LogoMark } from "./Icon";
 import { MORE, PRIMARY, type NavItem } from "./nav";
 import { ThemeToggle } from "./ThemeToggle";
@@ -41,6 +41,31 @@ export function AppNav({ current, moreIsCurrent, native, signedInAs, onSignOut }
     };
   }, [open]);
 
+  // On a phone the panel is a bottom sheet: drag the handle down to close it.
+  const startDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const el = panel.current;
+    if (!el) return;
+    const y0 = e.clientY;
+    const handle = e.currentTarget;
+    handle.setPointerCapture?.(e.pointerId);
+    const move = (m: PointerEvent) => {
+      el.style.transition = "none";
+      el.style.transform = `translateY(${Math.max(0, m.clientY - y0)}px)`;
+    };
+    const up = (u: PointerEvent) => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      const dy = u.clientY - y0;
+      el.style.transition = "";
+      el.style.transform = "";
+      if (dy > 80) setOpen(false);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  };
+
   const link = (item: NavItem, extra = "") => (
     <a key={item.key} href={item.href} className={`nav-link ${extra}`.trim()} aria-label={item.label === item.short ? undefined : item.label} {...current(item.key)} onClick={() => setOpen(false)}>
       <Icon name={item.icon} />
@@ -71,7 +96,9 @@ export function AppNav({ current, moreIsCurrent, native, signedInAs, onSignOut }
           <span className="nav-text">More</span>
         </button>
       </nav>
+      <div className="sheet-backdrop" hidden={!open} onClick={() => setOpen(false)} aria-hidden="true" />
       <div ref={panel} id="more-panel" className="more-panel" hidden={!open} role="group" aria-label="More places">
+        <div className="sheet-handle" aria-hidden="true" onPointerDown={startDrag} />
         <div className="more-grid">{MORE.map((i) => link(i, "more-link"))}</div>
         <div className="more-foot">
           <ThemeToggle />

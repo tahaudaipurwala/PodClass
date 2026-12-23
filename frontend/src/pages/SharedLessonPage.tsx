@@ -1,3 +1,4 @@
+import { Loading } from "../ui/Skeleton";
 import { useEffect, useState } from "react";
 import { ApiError, type ApiClient } from "../api/client";
 import type { SharedLesson } from "../api/types";
@@ -25,7 +26,7 @@ export function SharedLessonPage({ api, token }: { api: Api; token: string }) {
     <main id="main" tabIndex={-1}>
       <h1>{lesson ? lesson.title || "Shared lesson" : "Shared lesson"}</h1>
       {problem && <p role="alert">{problem}</p>}
-      {!lesson && !problem && <p role="status">Loading…</p>}
+      {!lesson && !problem && <Loading />}
       {lesson && (
         <>
           <p className="muted">A read-only copy shared with you. It was written by an AI from someone’s notes, so check important facts.</p>

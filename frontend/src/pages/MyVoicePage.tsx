@@ -1,3 +1,4 @@
+import { Loading } from "../ui/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient } from "../api/client";
 import type { OwnVoicesState } from "../api/types";
@@ -154,7 +155,7 @@ export function MyVoicePage({ api, recorderDeps }: { api: Api; recorderDeps?: Re
   }
 
   if (error) return <p role="alert">{error}</p>;
-  if (!state) return <p>Loading…</p>;
+  if (!state) return <Loading />;
   const languages = state.addonLanguages.length > 0 ? state.addonLanguages : ["en"];
   const full = state.voices.length >= state.maxPerPerson;
   const readingText = SAMPLE_BY_LANGUAGE[language] ?? "";

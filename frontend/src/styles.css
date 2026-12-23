@@ -1,6 +1,8 @@
 /* Mobile first: the base rules are for a 360 px phone; wider screens only add space. */
 /* Design tokens. The hex colours are checked for contrast by styles.test.ts (light and dark). */
 :root {
+  --z-nav: 40; --z-dropdown: 50; --z-backdrop: 90; --z-modal: 100; --z-toast: 110; /* one stacking scale for the whole app */
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
   --bg: #fff8f1;
   --card: #ffffff;
   --text: #231a15;
@@ -14,7 +16,7 @@
   --warn: #9a4a06;
   --glass: rgba(255, 250, 245, 0.74);
   --glass-line: rgba(194, 65, 12, 0.16);
-  --shadow: 0 1px 2px rgba(90, 40, 10, 0.07), 0 12px 32px -12px rgba(194, 65, 12, 0.3);
+  --shadow: 0 1px 2px rgba(60, 25, 5, 0.1), 0 8px 24px -8px rgba(60, 25, 5, 0.16), 0 24px 48px -24px rgba(194, 65, 12, 0.32);
   --blob-a: rgba(255, 138, 76, 0.3);
   --blob-b: rgba(255, 99, 132, 0.2);
   --blob-c: rgba(34, 197, 160, 0.2);
@@ -35,7 +37,7 @@
     --warn: #f0a24b;
     --glass: rgba(38, 28, 24, 0.68);
     --glass-line: rgba(255, 154, 98, 0.22);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px -14px rgba(0, 0, 0, 0.7);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px -8px rgba(0, 0, 0, 0.6), 0 24px 48px -24px rgba(255, 138, 76, 0.22);
     --blob-a: rgba(255, 138, 76, 0.22);
     --blob-b: rgba(255, 99, 132, 0.14);
     --blob-c: rgba(34, 197, 160, 0.1);
@@ -56,7 +58,7 @@
   --warn: #f0a24b;
   --glass: rgba(38, 28, 24, 0.68);
   --glass-line: rgba(255, 154, 98, 0.22);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px -14px rgba(0, 0, 0, 0.7);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px -8px rgba(0, 0, 0, 0.6), 0 24px 48px -24px rgba(255, 138, 76, 0.22);
   --blob-a: rgba(255, 138, 76, 0.22);
   --blob-b: rgba(255, 99, 132, 0.14);
   --blob-c: rgba(34, 197, 160, 0.1);

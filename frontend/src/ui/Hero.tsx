@@ -1,5 +1,4 @@
-import { trackPointer } from "./motion";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./Icon";
 import { libraryHash, sessionsHash, studioHash } from "../router";
 
@@ -36,6 +35,10 @@ function Scene() {
           <div className="opt good">B  Voltage ✓</div>
           <div className="opt">C  Mass</div>
         </div>
+        <svg className="flow" viewBox="0 0 300 200" fill="none">
+          <path className="flow-line" d="M20 150 C 80 150, 90 90, 150 100 S 230 60, 280 60" />
+          <path className="flow-packet" d="M20 150 C 80 150, 90 90, 150 100 S 230 60, 280 60" />
+        </svg>
         <span className="orb orb-1" /><span className="orb orb-2" /><span className="orb orb-3" />
       </div>
     </div>
@@ -73,19 +76,30 @@ const TILES: { href: string; icon: IconName; title: string; text: string }[] = [
 ];
 
 export function FeatureTiles() {
+  const track = useRef<HTMLUListElement>(null);
+  const [page, setPage] = useState(0);
+  // On a phone the tiles are a swipeable track; the dots show where you are. On a computer they are a grid and the dots are hidden.
+  const onScroll = () => {
+    const el = track.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    setPage(Math.round((el.scrollLeft / (el.scrollWidth - el.clientWidth)) * (TILES.length - 1)));
+  };
   return (
     <section aria-labelledby="tiles-title">
       <h2 id="tiles-title" className="tiles-title">More ways to learn</h2>
-      <ul className="tiles">
+      <ul className="tiles" ref={track} onScroll={onScroll}>
         {TILES.map((t) => (
           <li key={t.href}>
-            <a className="tile-link" href={t.href} onPointerMove={trackPointer}>
+            <a className="tile-link" href={t.href}>
               <span className="tile-icon"><Icon name={t.icon} /></span>
               <span className="tile-text"><strong>{t.title}</strong><span>{t.text}</span></span>
             </a>
           </li>
         ))}
       </ul>
+      <div className="dots" aria-hidden="true">
+        {TILES.map((t, i) => <i key={t.href} className={i === page ? "on" : ""} />)}
+      </div>
     </section>
   );
 }

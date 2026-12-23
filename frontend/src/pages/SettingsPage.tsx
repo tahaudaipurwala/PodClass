@@ -1,3 +1,4 @@
+import { useToast } from "../ui/Toast";
 import { useCallback, useEffect, useState } from "react";
 import { YourAiCard } from "./YourAiCard";
 import type { ApiClient } from "../api/client";
@@ -29,6 +30,7 @@ function languageDetail(codes: string[], hindi: boolean): string {
 }
 
 export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "testLlm"> & Partial<Pick<ApiClient, "getRecentCalls" | "getUsage" | "diagnose" | "getConnection" | "saveConnection" | "removeConnection" | "testConnection">> }) {
+  const toast = useToast();
   const [status, setStatus] = useState<ServerStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   type Check = { step: string; label: string; state: "wait" | "run" | "done"; result?: DiagnoseStep };
@@ -201,7 +203,7 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
               {checks.some((c) => c.state === "run") ? "Checking…" : "Check everything"}
             </button>{" "}
             {checks.length > 0 && (
-              <button type="button" onClick={() => void navigator.clipboard?.writeText(reportText())}>
+              <button type="button" onClick={() => void navigator.clipboard?.writeText(reportText())?.then(() => toast("Report copied. Paste it into a message to the developer."), () => toast("Could not copy. Select the table and copy it by hand.", "error"))}>
                 Copy report
               </button>
             )}
@@ -213,10 +215,10 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
                 <tbody>
                   {checks.map((c) => (
                     <tr key={c.step}>
-                      <td>{c.label}</td>
-                      <td className={c.result ? (c.result.ok ? "ok" : "bad") : "muted"}>{c.state === "wait" ? "waiting" : c.state === "run" ? "checking…" : c.result?.ok ? "works" : "failed"}</td>
-                      <td>{c.result ? `${(c.result.ms / 1000).toFixed(1)} s` : ""}</td>
-                      <td>{c.result ? `${c.result.detail}${c.result.hint ? ` ${c.result.hint}` : ""}` : ""}</td>
+                      <td data-label="Part">{c.label}</td>
+                      <td data-label="Result" className={c.result ? (c.result.ok ? "ok" : "bad") : "muted"}>{c.state === "wait" ? "waiting" : c.state === "run" ? "checking…" : c.result?.ok ? "works" : "failed"}</td>
+                      <td data-label="Took">{c.result ? `${(c.result.ms / 1000).toFixed(1)} s` : ""}</td>
+                      <td data-label="What it means">{c.result ? `${c.result.detail}${c.result.hint ? ` ${c.result.hint}` : ""}` : ""}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -244,10 +246,10 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
                 <tbody>
                   {usage.map((u) => (
                     <tr key={`${u.kind}-${u.model}`}>
-                      <td>{u.kind}</td>
-                      <td>{u.model}</td>
-                      <td>{u.used}</td>
-                      <td className={u.exhausted ? "bad" : undefined}>
+                      <td data-label="What">{u.kind}</td>
+                      <td data-label="Model">{u.model}</td>
+                      <td data-label="Used today">{u.used}</td>
+                      <td data-label="Daily limit" className={u.exhausted ? "bad" : undefined}>
                         {u.exhausted ? "used up" : u.limit !== null ? `${u.limit - u.used} left of ${u.limit}` : "not stated by Google"}
                       </td>
                     </tr>
@@ -270,11 +272,11 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
                 <tbody>
                   {calls.slice(0, 25).map((c, i) => (
                     <tr key={`${c.at}-${i}`}>
-                      <td>{new Date(c.at).toLocaleTimeString()}</td>
-                      <td>{c.kind}</td>
-                      <td>{c.target}</td>
-                      <td className={c.outcome === "ok" ? "ok" : "bad"}>{c.outcome}</td>
-                      <td>{(c.ms / 1000).toFixed(1)} s</td>
+                      <td data-label="Time">{new Date(c.at).toLocaleTimeString()}</td>
+                      <td data-label="Kind">{c.kind}</td>
+                      <td data-label="Model">{c.target}</td>
+                      <td data-label="Result" className={c.outcome === "ok" ? "ok" : "bad"}>{c.outcome}</td>
+                      <td data-label="Took">{(c.ms / 1000).toFixed(1)} s</td>
                     </tr>
                   ))}
                 </tbody>

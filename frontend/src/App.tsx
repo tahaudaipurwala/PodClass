@@ -1,3 +1,4 @@
+import { Loading } from "./ui/Skeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createApiClient } from "./api/client";
 import { createStore } from "./storage/createStore";
@@ -35,7 +36,7 @@ import "./styles.css";
 import "./ui/ui.css";
 import { FeatureTiles, Hero, LanguageStrip } from "./ui/Hero";
 import { Welcome } from "./ui/Welcome";
-import { useScrollReveal } from "./ui/motion";
+import { usePointerEffects, useScrollProgress, useScrollReveal } from "./ui/motion";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 
 type Page = ReturnType<typeof useRoute>["page"];
@@ -85,6 +86,8 @@ function usePageChrome(routeKey: string) {
 export function App() {
   const route = useRoute();
   useScrollReveal(String(route.page));
+  usePointerEffects();
+  useScrollProgress();
   usePageChrome(route.page + ("id" in route ? `:${route.id}` : ""));
   const native = useMemo(() => isNativeApp(), []);
   const [address] = useState(() => (native ? getServerAddress() : null));
@@ -125,7 +128,7 @@ export function App() {
   if (auth === null) {
     return (
       <main id="main" tabIndex={-1}>
-        <p role="status">Loading…</p>
+        <Loading />
       </main>
     );
   }

@@ -1,3 +1,5 @@
+import { Icon } from "../ui/Icon";
+import { Loading } from "../ui/Skeleton";
 import { useEffect, useId, useState } from "react";
 import { ApiError, type ApiClient } from "../api/client";
 import type { ItemKind, LibraryItem } from "../api/types";
@@ -158,9 +160,13 @@ export function LibraryPage({ api, offline, searchDelayMs = SEARCH_DELAY_MS }: {
       <section className="card" aria-label="All items" aria-busy={items === null}>
         <h2>{query !== "" || kind !== "" ? "Matches" : "Everything"}</h2>
         {items === null ? (
-          error === null && <p role="status">Loading…</p>
+          error === null && <Loading />
         ) : items.length === 0 ? (
-          <p className="muted">{query !== "" || kind !== "" ? "Nothing matches." : "Nothing here yet. Make a lesson, a podcast or a session and it will appear here."}</p>
+          <div className="empty">
+            <Icon name="library" size={40} />
+            <p className="muted">{query !== "" || kind !== "" ? "Nothing matches." : "Nothing here yet. Make a lesson, a podcast or a session and it will appear here."}</p>
+            {query === "" && kind === "" && <a className="button primary-link" href="#/">Make your first lesson</a>}
+          </div>
         ) : (
           <ItemList items={items} onDelete={(i) => void remove(i)} confirming={confirming} setConfirming={setConfirming} />
         )}

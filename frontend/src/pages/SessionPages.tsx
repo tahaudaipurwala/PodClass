@@ -1,3 +1,4 @@
+import { Loading } from "../ui/Skeleton";
 import { LanguageSelect } from "../voice/LanguageSelect";
 import { useLanguages } from "../voice/languages";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
@@ -169,7 +170,7 @@ export function SessionPage({ api, sessionId, onGone, createAudio, pollMs }: Ses
             {loadError}
           </p>
         ) : (
-          <p role="status">Loading the session…</p>
+          <Loading label="Loading the session…" />
         )}
       </section>
     );
