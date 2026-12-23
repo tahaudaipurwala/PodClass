@@ -33,8 +33,10 @@ import { PwaBar } from "./pwa/PwaBar";
 import { usePwa } from "./pwa/usePwa";
 import "./styles.css";
 import "./ui/ui.css";
-import { FeatureTiles, Hero } from "./ui/Hero";
+import { FeatureTiles, Hero, LanguageStrip } from "./ui/Hero";
 import { Welcome } from "./ui/Welcome";
+import { useScrollReveal } from "./ui/motion";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
 
 type Page = ReturnType<typeof useRoute>["page"];
 
@@ -82,6 +84,7 @@ function usePageChrome(routeKey: string) {
 
 export function App() {
   const route = useRoute();
+  useScrollReveal(String(route.page));
   usePageChrome(route.page + ("id" in route ? `:${route.id}` : ""));
   const native = useMemo(() => isNativeApp(), []);
   const [address] = useState(() => (native ? getServerAddress() : null));
@@ -149,6 +152,7 @@ export function App() {
       />
       <PwaBar pwa={pwa} />
       <main id="main" tabIndex={-1}>
+        <ErrorBoundary resetKey={window.location.hash}>
         {route.page === "review" ? (
           <ReviewPage api={api} />
         ) : route.page === "agent" ? (
@@ -207,9 +211,11 @@ export function App() {
                 }}
               />
             </div>
+            <LanguageStrip />
             <FeatureTiles />
           </>
         )}
+        </ErrorBoundary>
       </main>
     </>
   );

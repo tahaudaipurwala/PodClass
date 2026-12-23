@@ -9,9 +9,18 @@
     <link rel="icon" type="image/png" href="icons/icon-192.png" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <title>PodClass</title>
+    <style>
+      /* Painted before any script runs, so a slow start or a failed script never shows an empty black or white page. */
+      html { background: #fff8f1; color: #231a15; color-scheme: light dark; }
+      html[data-theme="dark"] { background: #15100e; color: #f6ece6; }
+      @media (prefers-color-scheme: dark) { html:not([data-theme="light"]) { background: #15100e; color: #f6ece6; } }
+      body { margin: 0; font-family: system-ui, sans-serif; }
+      .boot { display: grid; place-items: center; min-height: 100vh; text-align: center; padding: 24px; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><p class="boot">Starting PodClass…</p></div>
+    <noscript><p class="boot">PodClass needs JavaScript. Please turn it on in your browser settings.</p></noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

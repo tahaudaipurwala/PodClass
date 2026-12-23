@@ -1,3 +1,4 @@
+import { trackPointer } from "./motion";
 import { useEffect, useRef } from "react";
 import { Icon, type IconName } from "./Icon";
 import { libraryHash, sessionsHash, studioHash } from "../router";
@@ -78,7 +79,7 @@ export function FeatureTiles() {
       <ul className="tiles">
         {TILES.map((t) => (
           <li key={t.href}>
-            <a className="tile-link" href={t.href}>
+            <a className="tile-link" href={t.href} onPointerMove={trackPointer}>
               <span className="tile-icon"><Icon name={t.icon} /></span>
               <span className="tile-text"><strong>{t.title}</strong><span>{t.text}</span></span>
             </a>
@@ -86,5 +87,24 @@ export function FeatureTiles() {
         ))}
       </ul>
     </section>
+  );
+}
+
+const HELLOS: Array<[string, string]> = [
+  ["Hello", "en"], ["नमस्ते", "hi"], ["வணக்கம்", "ta"], ["Hola", "es"], ["Bonjour", "fr"], ["こんにちは", "ja"],
+  ["안녕하세요", "ko"], ["Olá", "pt"], ["مرحبا", "ar"], ["Привет", "ru"], ["Hallo", "de"], ["Ciao", "it"], ["নমস্কার", "bn"], ["Merhaba", "tr"],
+];
+
+/** A slow, decorative strip of greetings. Screen readers skip it; the sentence beside it says the same in words. */
+export function LanguageStrip() {
+  const row = [...HELLOS, ...HELLOS];
+  return (
+    <div className="marquee" aria-hidden="true">
+      <ul className="marquee-track">
+        {row.map(([word, lang], i) => (
+          <li key={i} lang={lang}>{word}</li>
+        ))}
+      </ul>
+    </div>
   );
 }

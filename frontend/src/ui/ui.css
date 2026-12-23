@@ -224,3 +224,26 @@ legend { font-weight: 700; padding: 0 6px; }
 :root { accent-color: var(--accent); } /* checkboxes, radios, sliders, progress: no browser-default blue */
 ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .tile .pill { align-self: flex-start; justify-self: start; width: fit-content; }
+
+/* ---- motion (all of it switched off for people who ask for reduced motion) ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal { transform: translateY(18px); transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .reveal.reveal-in { transform: none; }
+  button, .button, .tile-link, .nav-link { transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease; }
+  button:active:not(:disabled), .button:active, .tile-link:active { transform: scale(0.97); }
+  .tile-link { position: relative; overflow: hidden; }
+  .tile-link::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s ease;
+    background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
+  }
+  .tile-link:hover::after { opacity: 1; }
+  .tile-link:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+  .marquee-track { animation: marquee 38s linear infinite; }
+  .marquee:hover .marquee-track { animation-play-state: paused; }
+}
+@keyframes marquee { to { transform: translateX(-50%); } }
+.marquee { overflow: hidden; border-block: 1px solid var(--line); padding: 10px 0; margin: 8px 0 24px; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.marquee-track { display: flex; gap: 28px; width: max-content; padding: 0; margin: 0; list-style: none; font-weight: 700; color: var(--text); }
+.marquee-track li { white-space: nowrap; }
+.error-page { max-width: 640px; margin: 40px auto; }
+.error-page .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--control-border); border-radius: 12px; text-decoration: none; color: var(--text); }
