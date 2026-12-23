@@ -699,6 +699,12 @@ const server = createServer((req, res) => {
   if (req.method === "GET" && path === "/api/v1/shared/shr_0123456789abcdef0123456789abcdef") {
     return send(res, 200, { title: "Ohm's law", language: "en", level: "school", parts: [{ index: 0, display_text: "Voltage pushes current.", audio_url: null, duration_ms: 0 }] });
   }
+  if (req.method === "GET" && path === "/api/v1/status") {
+    return send(res, 200, { llm: { providers: ["gemini"], gemini_model: "mock-model", gemini_key_set: true, gemini_key_kind: "AQ", gemini_key_length: 53, groq_key_set: false, timeout_seconds: 120 },
+      speech: { on: true, hindi: true, languages: ["en", "hi"], cloud: false }, listening: { on: true, hindi: false, languages: ["en"] }, photo_reading: true });
+  }
+  if (req.method === "GET" && path === "/api/v1/status/calls") return send(res, 200, { calls: [{ at: 1766400000, kind: "lesson", target: "mock-model", outcome: "ok", ms: 1800 }, { at: 1766400060, kind: "tts", target: "mock-tts", outcome: "timeout", ms: 75000 }] });
+  if (req.method === "GET" && path === "/api/v1/status/usage") return send(res, 200, { models: [{ kind: "tts", model: "mock-tts", used: 10, limit: 10, exhausted: true }, { kind: "lesson", model: "mock-model", used: 12, limit: null, exhausted: false }] });
   if (req.method === "GET" && /^\/api\/v1\/lessons\/lsn_[0-9a-f]{16}\/share$/.test(path)) return send(res, 200, { shared: false });
   if (req.method === "GET" && path === "/api/v1/live/characters") {
     return send(res, 200, { characters: [{ id: "mira", name: "Mira", tagline: "Patient and curious" }, { id: "arjun", name: "Arjun", tagline: "Quick and playful" }] });

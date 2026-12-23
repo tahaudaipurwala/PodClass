@@ -223,3 +223,4 @@ legend { font-weight: 700; padding: 0 6px; }
 .lesson-header .card { box-shadow: none; background: color-mix(in srgb, var(--card) 80%, transparent); }
 :root { accent-color: var(--accent); } /* checkboxes, radios, sliders, progress: no browser-default blue */
 ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.tile .pill { align-self: flex-start; justify-self: start; width: fit-content; }

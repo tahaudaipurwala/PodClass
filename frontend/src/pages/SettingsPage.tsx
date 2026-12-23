@@ -23,7 +23,7 @@ function languageDetail(codes: string[], hindi: boolean): string {
   if (codes.length > 0) {
     const names = new Intl.DisplayNames(["en"], { type: "language" });
     const shown = codes.slice(0, 12).map((c) => { try { return names.of(c) ?? c; } catch { return c; } });
-    return `${codes.length} languages: ${shown.join(", ")}${codes.length > 12 ? ", …" : ""}`;
+    return `${codes.length} ${codes.length === 1 ? "language" : "languages"}: ${shown.join(", ")}${codes.length > 12 ? ", …" : ""}`;
   }
   return hindi ? "English and Hindi" : "English only";
 }

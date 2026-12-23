@@ -6,11 +6,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 const ROUTES: Array<{ name: string; hash: string; heading: RegExp }> = [
   { name: "new lesson", hash: "#/", heading: /Turn your notes into a lesson/ },
-  { name: "podcast studio", hash: "#/podcasts", heading: /podcast/i },
+  { name: "podcast studio", hash: "#/podcast", heading: /podcast/i },
   { name: "long session", hash: "#/sessions", heading: /session|listen/i },
   { name: "library", hash: "#/library", heading: /library/i },
   { name: "live call", hash: "#/live", heading: /live call/i },
   { name: "shared lesson", hash: "#/shared/shr_0123456789abcdef0123456789abcdef", heading: /ohm/i },
+  { name: "settings", hash: "#/settings", heading: /settings/i },
   { name: "quiz", hash: "#/quiz/lsn_0123456789abcdef", heading: /quiz/i },
   { name: "planner", hash: "#/plan", heading: /planner/i },
   { name: "check claims", hash: "#/claims", heading: /check claims/i },
