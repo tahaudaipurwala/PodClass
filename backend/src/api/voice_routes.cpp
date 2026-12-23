@@ -40,7 +40,7 @@ void register_voice_routes(Router& router, std::function<bool(const std::string&
                                  voices.push_back({{"id", v.id}, {"name", v.name}, {"description", v.description}, {"available", ready}});
                              }
                              for (const auto& o : own) {
-                                 if (o["language"] != speech_code) continue;
+                                 if (o.value("language", std::string{}) != speech_code) continue; // plain string compare: json != string_view is ambiguous on MSVC
                                  speech = speech || o["available"].get<bool>();
                                  voices.push_back({{"id", o["id"]}, {"name", o["name"]}, {"description", o["description"]}, {"available", o["available"]}});
                              }
