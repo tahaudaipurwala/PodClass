@@ -34,6 +34,7 @@ import { usePwa } from "./pwa/usePwa";
 import "./styles.css";
 import "./ui/ui.css";
 import { FeatureTiles, Hero } from "./ui/Hero";
+import { Welcome } from "./ui/Welcome";
 
 type Page = ReturnType<typeof useRoute>["page"];
 
@@ -195,6 +196,7 @@ export function App() {
           <LessonPage key={route.id} api={api} store={store} offline={offline} lessonId={route.id} onNew={goNew} onOpenPodcast={(id) => (window.location.hash = podcastHash(id))} />
         ) : (
           <>
+            <Welcome />
             <Hero onStart={() => document.getElementById("lesson-form")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
             <div id="lesson-form">
               <InputPage

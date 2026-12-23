@@ -196,3 +196,25 @@ input[type=file]::file-selector-button:hover { border-color: var(--accent); colo
 .character-picker button svg { width: 100%; max-width: 6.5rem; height: auto; }
 fieldset { border: 1px solid var(--glass-line); border-radius: 16px; padding: 10px 14px 14px; margin: 12px 0; min-width: 0; background: color-mix(in srgb, var(--accent) 4%, var(--card)); }
 legend { font-weight: 700; padding: 0 6px; }
+
+/* ---- part 2: welcome card, lesson page, player ---- */
+.welcome { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--card)), color-mix(in srgb, var(--accent-2) 8%, var(--card))); border-color: var(--glass-line); margin-bottom: 20px; }
+.welcome h2 { margin-top: 0; }
+.welcome-steps { counter-reset: step; list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 10px; }
+.welcome-steps li { counter-increment: step; position: relative; padding-left: 46px; min-height: 34px; }
+.welcome-steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text); font-weight: 800;
+}
+.lesson-header {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--card)), var(--card) 70%);
+  border: 1px solid var(--glass-line); border-radius: 24px; padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow);
+}
+.lesson-header h1 { margin-top: 0; letter-spacing: -0.02em; }
+.status { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 10%, var(--card)); border: 1px solid var(--glass-line); font-size: 0.9rem; }
+.segment { border-radius: 20px; position: relative; }
+.segment header .chip { font-weight: 700; }
+.player-bar { max-width: 760px; }
+.player-main .play { border-radius: 999px; min-height: 52px; font-size: 1.05rem; box-shadow: 0 10px 22px -10px var(--accent); }
+.player-seek input[type=range], .player-seek progress { border-radius: 999px; }
+.link-button { font-weight: 600; text-decoration-thickness: 2px; text-underline-offset: 3px; }
