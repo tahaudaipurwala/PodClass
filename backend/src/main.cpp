@@ -220,6 +220,8 @@ int main(int argc, char** argv) {
         status.groq_key_set = !settings.groq_api_key.empty();
         status.llm_timeout_seconds = settings.llm_timeout_seconds;
         if (status.gemini_key_set) status.llm_providers.push_back("gemini");
+        if (!settings.anthropic_api_key.empty()) status.llm_providers.push_back("claude");
+        if (!settings.openai_api_key.empty()) status.llm_providers.push_back("openai");
         if (status.groq_key_set) status.llm_providers.push_back("groq");
         if (!settings.local_llm_url.empty()) status.llm_providers.push_back("local");
         status.speech_on = voice != nullptr;

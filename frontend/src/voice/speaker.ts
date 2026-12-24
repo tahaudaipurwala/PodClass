@@ -2,6 +2,8 @@
 export interface Speaker {
   /** Plays a sound; resolves when it ends, is stopped, or fails (never rejects). */
   play(url: string): Promise<void>;
+  /** Optional: read text with the device's own voice when the server's voice is slow or unavailable. Resolves when done. */
+  speakText?(text: string, language: string): Promise<void>;
   stop(): void;
   /** Loudness 0..1 of what is playing now (0 when silent). */
   level(): number;
@@ -61,8 +63,24 @@ export function createBrowserSpeaker(): Speaker {
         element.play().catch(done); // autoplay refused or the file is missing
       });
     },
+    speakText(text, language) {
+      done();
+      const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+      if (!synth || typeof SpeechSynthesisUtterance === "undefined") return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = language;
+        started = Date.now();
+        finish = resolve;
+        u.onend = done;
+        u.onerror = done;
+        synth.cancel();
+        synth.speak(u);
+      });
+    },
     stop() {
       element.pause();
+      try { window.speechSynthesis?.cancel(); } catch { /* no device voice */ }
       done();
     },
     level() {

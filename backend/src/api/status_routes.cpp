@@ -5,6 +5,8 @@
 
 #include "domain/error.hpp"
 #include "domain/voice.hpp"
+#include "providers/fallback_llm_provider.hpp"
+#include "providers/switchable_llm_provider.hpp"
 #include "services/explanation_engine.hpp"
 #include "services/podcast_engine.hpp"
 #include "util/call_log.hpp"
@@ -13,12 +15,20 @@ namespace podclass::api {
 
 void register_status_routes(Router& router, StatusInfo info,
                             std::shared_ptr<providers::ILLMProvider> llm) {
-    router.add(Route{Method::Get, "/api/v1/status", [info](const ApiRequest&) {
+    router.add(Route{Method::Get, "/api/v1/status", [info, llm](const ApiRequest&) {
+                         nlohmann::json health = nlohmann::json::array();
+                         if (const auto sw = std::dynamic_pointer_cast<providers::SwitchableLlmProvider>(llm)) {
+                             if (const auto fb = std::dynamic_pointer_cast<providers::FallbackLlmProvider>(sw->inner())) {
+                                 for (const auto& h : fb->health()) {
+                                     health.push_back({{"name", h.name}, {"ready", h.ready}, {"cooldown_seconds", h.cooldown_seconds}, {"last_error", h.last_error}});
+                                 }
+                             }
+                         }
                          auto response = json_response(
                              200, {{"llm", {{"providers", info.llm_providers},
                                             {"gemini_model", info.gemini_model},
                                             {"gemini_key_set", info.gemini_key_set}, {"gemini_key_kind", info.gemini_key_kind}, {"gemini_key_length", info.gemini_key_length},
-                                            {"groq_key_set", info.groq_key_set},
+                                            {"groq_key_set", info.groq_key_set}, {"health", health},
                                             {"timeout_seconds", info.llm_timeout_seconds}}},
                                    {"speech", {{"on", info.speech_on}, {"hindi", info.hindi_speech}, {"languages", info.spoken_languages}, {"cloud", info.cloud_voice}}},
                                    {"listening", {{"on", info.listening_on}, {"hindi", info.hindi_listening}, {"languages", info.heard_languages}}},

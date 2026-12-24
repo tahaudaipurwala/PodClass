@@ -180,6 +180,25 @@ Result<LiveReply> LiveService::turn(const LiveRequest& in, std::stop_token token
     }
     if (reply.say.empty()) return Error{ErrorCode::ParseError, "The AI did not say anything. Try again."};
 
+    if (!in.speak) return reply;
+    return attach_voice(std::move(reply), in, *character, token);
+}
+
+Result<LiveReply> LiveService::speak(const LiveRequest& in, std::string_view say_text, std::stop_token token) {
+    const Character* character = find_character(in.character);
+    if (character == nullptr) return Error{ErrorCode::NotFound, "no such character"};
+    if (!Languages::known(in.language)) return bad("Unknown language.");
+    const std::string text = trim(std::string(say_text));
+    if (text.empty()) return bad("Nothing to say.");
+    if (text.size() > 1500) return bad("That is too long to speak in one go.");
+    LiveReply reply;
+    reply.say = text;
+    return attach_voice(std::move(reply), in, *character, token);
+}
+
+Result<LiveReply> LiveService::attach_voice(LiveReply reply, const LiveRequest& in, const Character& character_ref, std::stop_token token) {
+    const Character* character = &character_ref;
+    const std::string spoken = language_name(in.language);
     // Pick the voice: the student's own choice, else the character's preferred one among the language's voices.
     const std::string speech_language(VoiceLibrary::speech_language(in.language));
     const Voice* voice = nullptr;

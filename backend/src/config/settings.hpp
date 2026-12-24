@@ -43,11 +43,17 @@ struct Settings {
     std::vector<std::string> gemini_fallback_models;  // PODCLASS_GEMINI_FALLBACK_MODELS (comma list)
     std::string gemini_tts_model;   // PODCLASS_GEMINI_TTS_MODEL: cloud voice model
     bool cloud_voice = true;        // PODCLASS_CLOUD_VOICE=off turns Google cloud voices off (text then stays on this computer)
-    int llm_long_calls = 2;   // PODCLASS_LLM_LONG_CALLS (0..8, 0 = no limit): lessons/podcast scripts at once
-    int llm_quick_calls = 3;  // PODCLASS_LLM_QUICK_CALLS (0..8): Agent/tutor/test answers at once
+    int llm_long_calls = 4;   // PODCLASS_LLM_LONG_CALLS (0..8, 0 = no limit): lessons/podcast scripts at once
+    int llm_quick_calls = 8;  // PODCLASS_LLM_QUICK_CALLS (0..8): Agent/tutor/test answers at once
     int llm_timeout_seconds = 75;  // PODCLASS_LLM_TIMEOUT_SECONDS (10..600)
     std::string groq_api_key;   // GROQ_API_KEY (optional fallback)
     std::string groq_model;     // PODCLASS_GROQ_MODEL
+    std::string openai_api_key;     // OPENAI_API_KEY (optional)
+    std::string openai_model;       // PODCLASS_OPENAI_MODEL (default gpt-4o-mini)
+    std::string anthropic_api_key;  // ANTHROPIC_API_KEY (optional)
+    std::string anthropic_model;    // PODCLASS_ANTHROPIC_MODEL (default claude-haiku-5-5)
+    std::vector<std::string> llm_order;  // PODCLASS_LLM_ORDER, e.g. "gemini,claude,openai,groq,local" (default: that order)
+    int llm_hedge_seconds = 10;     // PODCLASS_HEDGE_SECONDS: start the next provider if one is silent this long (short answers)
     std::string local_llm_url;  // PODCLASS_LOCAL_LLM_URL, e.g. http://127.0.0.1:8080/v1 (optional)
     std::string local_llm_model;    // PODCLASS_LOCAL_LLM_MODEL (optional)                //
                                     // PODCLASS_GEMINI_MODEL (default below)

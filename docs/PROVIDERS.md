@@ -1,0 +1,26 @@
+# AI providers and automatic failover
+
+PodClass can use several AI providers at once. You never have to open Settings to switch.
+
+## Add keys (never paste a key into chat)
+```powershell
+.\scripts\set-key.ps1 groq      # asks for the key without showing it, writes backend\.env
+.\scripts\set-key.ps1 claude
+.\scripts\set-key.ps1 openai
+.\scripts\set-key.ps1 ollama    # no key; asks for the address and model
+```
+Then restart: `.\scripts\run-dev.ps1`. The `.env` file is ignored by Git.
+
+## How it behaves
+- Order: `PODCLASS_LLM_ORDER` (default `gemini,claude,openai,groq,local`). Providers without a key are skipped.
+- Slow provider: after about 10 s (35 s for lesson-sized answers; `PODCLASS_HEDGE_SECONDS`) the next one starts in parallel. The first good answer wins.
+- Failed provider (quota, down, timeout): it rests for 90 s (quota) or 45 s (down) and the others are used. If all rest, all are still tried.
+- Short answers (agent, tutor questions, live call) use a fast lane, so a lesson being written does not make them queue. Nobody waits in a queue longer than 30 s.
+- Images need Gemini or Claude.
+- Settings shows every provider as Ready or Resting.
+
+## Honest limits
+- Quality and JSON-following differ by provider; small local models may fail the lesson format.
+- Racing a slow provider can spend a little quota on both.
+- Voices (TTS) have their own chain; this page is only about text models.
+- Not tested against the real Claude/OpenAI/Groq/Ollama services here (no keys, no network); only against fakes.

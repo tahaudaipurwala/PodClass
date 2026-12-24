@@ -200,7 +200,7 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
     if (config_.api_key.empty()) {
         return Error{ErrorCode::ProviderUnavailable, "GEMINI_API_KEY is not set"};
     }
-    const bool long_lane = request.response_schema.has_value();
+    const bool long_lane = request.response_schema.has_value() && !request.quick;
     if (!acquire(long_lane, token)) {
         if (token.stop_requested()) return Error{ErrorCode::Cancelled, "cancelled while waiting for a free turn"};
         return Error{ErrorCode::Timeout, "Gemini was busy with other requests for too long (waited " +

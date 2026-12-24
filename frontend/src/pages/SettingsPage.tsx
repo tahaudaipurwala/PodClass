@@ -143,8 +143,25 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
               <p className="muted">Writes lessons, podcast scripts and agent answers (Google Gemini). If one model is busy it retries, then uses a backup model.</p>
               <ul className="status-list">
                 <Row label="Gemini" ok={status.llm.geminiKeySet} detail={status.llm.geminiKeySet ? `key set (${status.llm.geminiKeyKind === "AQ" ? "new AQ. format" : status.llm.geminiKeyKind === "AIza" ? "AIza format" : "unusual format"}, ${status.llm.geminiKeyLength} characters), model ${status.llm.geminiModel}` + keyWarning(status.llm.geminiKeyKind, status.llm.geminiKeyLength) : "no Gemini key in the .env file. Get a free key at aistudio.google.com"} />
-                <Row label="Groq fallback" ok={status.llm.groqKeySet} detail={status.llm.groqKeySet ? "key set" : "optional second provider (a Groq key in the .env file)"} />
+                <Row label="Groq fallback" ok={status.llm.groqKeySet} detail={status.llm.groqKeySet ? "key set" : "optional second provider: run .\\scripts\\set-key.ps1 groq"} />
               </ul>
+              {status.llm.health && status.llm.health.length > 0 && (
+                <div className="provider-chain" aria-label="AI providers in order">
+                  <strong>AI providers, in the order they are asked</strong>
+                  <ol>
+                    {status.llm.health.map((h) => (
+                      <li key={h.name}>
+                        <span className={h.ready ? "ok" : "bad"}>{h.ready ? "Ready" : `Resting ${h.cooldownSeconds} s`}</span> {h.name}
+                        {!h.ready && h.lastError !== "" && <span className="muted"> ({h.lastError})</span>}
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="muted">
+                    With two or more, PodClass switches by itself: a slow one is raced after about 10 seconds, and one that fails rests for up to 90 seconds.
+                    Add more with <code>.\scripts\set-key.ps1 claude</code>, <code>openai</code>, <code>groq</code> or <code>ollama</code>.
+                  </p>
+                </div>
+              )}
               <p className="muted">Wait limit per call: {status.llm.timeoutSeconds} s (<code>PODCLASS_LLM_TIMEOUT_SECONDS</code>).</p>
               <p className="muted">Three tests find where a slowdown is: quick (one word), long (a lesson-sized answer) and structured (the format lessons use).</p>
               <div className="button-row">

@@ -24,6 +24,7 @@ public:
         return description_;
     }
     [[nodiscard]] bool connected() const { return current() != nullptr; }
+    [[nodiscard]] std::shared_ptr<ILLMProvider> inner() const { return current(); }
 
     [[nodiscard]] std::string_view name() const noexcept override { return "llm"; }
     [[nodiscard]] bool supports_images() const noexcept override {

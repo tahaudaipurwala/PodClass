@@ -44,7 +44,7 @@ import type {
   SessionPartStatus,
   SessionStatus,
   ServerStatus,
-  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, VivaExam, SocraticTurn, SocraticReply, LiveCharacter, LiveTurnInput, LiveReply, Quiz, SharedLesson, ConceptMap, ClaimCheck, ClaimVerdict, DiagnoseStep, LlmTestResult,
+  CallRecord, UsageRow, ConnectionInfo, ConnectionInput, OwnVoice, OwnVoicesState, OwnVoiceInput, VivaExam, SocraticTurn, SocraticReply, LiveCharacter, LiveTurnInput, LiveReply, LiveVoice, Quiz, SharedLesson, ConceptMap, ClaimCheck, ClaimVerdict, DiagnoseStep, LlmTestResult,
   AgentSnapshot,
   ReviewCard,
   ReviewGrade,
@@ -691,6 +691,14 @@ function parseServerStatus(raw: unknown): ServerStatus {
       geminiKeyLength: typeof llm["gemini_key_length"] === "number" ? llm["gemini_key_length"] : 0,
       groqKeySet: llm["groq_key_set"] === true,
       timeoutSeconds: typeof llm["timeout_seconds"] === "number" ? llm["timeout_seconds"] : 0,
+      health: Array.isArray(llm["health"])
+        ? llm["health"].filter(isObject).map((h) => ({
+            name: typeof h["name"] === "string" ? h["name"] : "?",
+            ready: h["ready"] !== false,
+            cooldownSeconds: typeof h["cooldown_seconds"] === "number" ? h["cooldown_seconds"] : 0,
+            lastError: typeof h["last_error"] === "string" ? h["last_error"] : "",
+          }))
+        : [],
     },
     speech: { on: speech["on"] === true, hindi: speech["hindi"] === true, languages: codes(speech["languages"]), cloud: speech["cloud"] === true },
     listening: { on: listening["on"] === true, hindi: listening["hindi"] === true, languages: codes(listening["languages"]) },
@@ -817,6 +825,8 @@ export interface ApiClient {
   getLiveCharacters(signal?: AbortSignal): Promise<LiveCharacter[]>;
   /** One turn of the live call: the character answers in text and spoken audio. */
   liveTurn(input: LiveTurnInput, signal?: AbortSignal): Promise<LiveReply>;
+  /** The voice for words already received (a slow or limited cloud voice never delays the words). */
+  liveSpeak(input: Pick<LiveTurnInput, "character" | "language"> & { voice?: string }, text: string, signal?: AbortSignal): Promise<LiveVoice>;
   /** Starts an oral exam (viva) on a lesson: the AI writes the questions and keeps a hidden rubric. */
   startViva(lessonId: string, count: number, signal?: AbortSignal): Promise<VivaExam>;
   answerViva(examId: string, index: number, answer: string, signal?: AbortSignal): Promise<VivaExam>;
@@ -1157,10 +1167,23 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
           : [],
       );
     },
+    async liveSpeak(input, text, signal) {
+      const o = await request("/api/v1/live/speak", { ...json({ character: input.character, language: input.language, text, ...(input.voice ? { voice: input.voice } : {}) }), ...(signal ? { signal } : {}) });
+      const r = isObject(o) ? o : {};
+      const timings = isObject(r["timings_ms"]) ? r["timings_ms"] : {};
+      return {
+        audioUrl: typeof r["audio_url"] === "string" ? r["audio_url"] : null,
+        durationMs: typeof r["duration_ms"] === "number" ? r["duration_ms"] : 0,
+        note: typeof r["note"] === "string" ? r["note"] : "",
+        ttsMs: typeof timings["tts"] === "number" ? timings["tts"] : 0,
+      };
+    },
     async liveTurn(input, signal) {
       const body = {
         character: input.character, language: input.language, native_language: input.nativeLanguage, mode: input.mode,
         level: input.level, history: input.history, text: input.text,
+        ...(input.speak === false ? { speak: false } : {}),
+        ...(input.voice ? { voice: input.voice } : {}),
       };
       const o = await request("/api/v1/live/turn", { ...json(body), ...(signal ? { signal } : {}) });
       const r = isObject(o) ? o : {};

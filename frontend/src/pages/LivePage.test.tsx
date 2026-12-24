@@ -129,4 +129,23 @@ describe("LivePage", () => {
     await act(async () => endSound());
     await waitFor(() => expect(screen.getByTestId("avatar-mouth").getAttribute("ry")).toBe("3"));
   });
+
+  it("shows the words at once and keeps the text box usable while the voice is still being made", async () => {
+    const { api, speaker } = setup();
+    let release: (v: { audioUrl: string | null; durationMs: number; note: string; ttsMs: number }) => void = () => undefined;
+    const liveSpeak = vi.fn(() => new Promise<{ audioUrl: string | null; durationMs: number; note: string; ttsMs: number }>((r) => { release = r; }));
+    // a second render with the split voice route
+    (api as unknown as { liveSpeak: typeof liveSpeak }).liveSpeak = liveSpeak;
+    await userEvent.click(await screen.findByRole("button", { name: /Start the call with Mira/ }));
+    expect((await screen.findAllByText("Hello, I am Mira!")).length).toBeGreaterThan(0); // words, before any voice
+    expect(api.liveTurn.mock.calls[0]![0]).toMatchObject({ speak: false });
+    const box = screen.getByRole("textbox", { name: /type instead/i });
+    expect(box).toBeEnabled();
+    await userEvent.type(box, "hello there");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(api.liveTurn).toHaveBeenCalledTimes(2));
+    expect(api.liveTurn.mock.calls[1]![0]).toMatchObject({ text: "hello there" });
+    release({ audioUrl: "/api/v1/audio/v.wav", durationMs: 1000, note: "", ttsMs: 5 });
+    void speaker;
+  });
 });

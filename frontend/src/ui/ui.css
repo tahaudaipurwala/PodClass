@@ -634,3 +634,10 @@ blockquote { margin: 0 0 16px; padding: 16px 20px; border-radius: 16px; border: 
 @media (max-width: 480px) { .char-art .avatar { width: 8.6rem; margin-bottom: -2rem; } .char-art { height: 9.4rem; } }
 @media (min-width: 900px) { .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .settings-tiles { margin-bottom: 4px; }
+.link-button { background: none; border: 0; padding: 6px 4px; min-height: 32px; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; cursor: pointer; }
+.checklist { list-style: none; margin: 18px 0 12px; padding: 14px 16px; display: grid; gap: 8px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 6%, var(--card)); border: 1px solid var(--glass-line, rgba(128,128,128,.25)); }
+.checklist li { display: flex; gap: 10px; align-items: baseline; }
+.checklist .done { color: color-mix(in srgb, #15803d 70%, var(--text)); font-weight: 600; }
+.checklist .todo { color: var(--text); }
+.provider-chain { margin-top: 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--glass-line, rgba(128,128,128,.25)); }
+.provider-chain ol { margin: 8px 0; padding-left: 1.3rem; display: grid; gap: 4px; }

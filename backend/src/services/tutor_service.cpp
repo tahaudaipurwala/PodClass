@@ -262,7 +262,8 @@ void TutorService::run_answer(const std::string& lesson_id, std::uint64_t job_id
     request.user_content = build_answer_content(*context, question);
     request.response_schema = answer_schema_for_llm();
     request.temperature = 0.3;
-    request.max_output_tokens = 4096;
+    request.max_output_tokens = 2000;  // a question gets a short answer: fast lane, not behind lessons
+    request.quick = true;
 
     auto reply = llm_->complete(request, token);
     if (!reply) {

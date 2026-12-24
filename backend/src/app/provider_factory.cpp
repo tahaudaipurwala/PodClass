@@ -5,6 +5,7 @@
 #include <iostream>
 #include <vector>
 
+#include "providers/anthropic/anthropic_provider.hpp"
 #include "providers/fallback_llm_provider.hpp"
 #include "providers/gemini/gemini_provider.hpp"
 #include "providers/gemini/gemini_stt_engine.hpp"
@@ -55,40 +56,70 @@ LlmChain make_llm_chain(const config::Settings& settings,
                         const std::optional<CustomConnection>& custom) {
     std::vector<std::shared_ptr<providers::ILLMProvider>> chain;
     std::string names;
+    auto add = [&](std::shared_ptr<providers::ILLMProvider> p, const std::string& label) {
+        chain.push_back(std::move(p));
+        names += label + " ";
+    };
     if (custom) {  // the person's own choice goes first; the server's own keys stay as the backup
-        chain.push_back(make_custom_provider(*custom, settings, http));
-        names += "your-ai ";
+        add(make_custom_provider(*custom, settings, http), "your-ai");
     }
-    if (!settings.gemini_api_key.empty()) {
-        providers::gemini::GeminiConfig gemini;
-        gemini.api_key = settings.gemini_api_key;
-        gemini.model = settings.gemini_model;
-        gemini.base_url = settings.gemini_base_url;
-        gemini.low_thinking = settings.gemini_low_thinking;
-        gemini.fallback_models = settings.gemini_fallback_models;
-        gemini.timeout = std::chrono::seconds(settings.llm_timeout_seconds);
-        gemini.max_long_calls = settings.llm_long_calls;
-        gemini.max_quick_calls = settings.llm_quick_calls;
-        chain.push_back(std::make_shared<providers::gemini::GeminiProvider>(gemini, http));
-        names += "gemini ";
+    const std::chrono::seconds queue_wait{30};  // never sit in a queue for minutes: the next provider takes over
+    auto make = [&](const std::string& id) -> std::shared_ptr<providers::ILLMProvider> {
+        if (id == "gemini" && !settings.gemini_api_key.empty()) {
+            providers::gemini::GeminiConfig gemini;
+            gemini.api_key = settings.gemini_api_key;
+            gemini.model = settings.gemini_model;
+            gemini.base_url = settings.gemini_base_url;
+            gemini.low_thinking = settings.gemini_low_thinking;
+            gemini.fallback_models = settings.gemini_fallback_models;
+            gemini.timeout = std::chrono::seconds(settings.llm_timeout_seconds);
+            gemini.max_long_calls = settings.llm_long_calls;
+            gemini.max_quick_calls = settings.llm_quick_calls;
+            gemini.max_queue_wait = queue_wait;
+            return std::make_shared<providers::gemini::GeminiProvider>(gemini, http);
+        }
+        if (id == "groq" && !settings.groq_api_key.empty()) {
+            providers::openai_compat::OpenAiCompatConfig groq;
+            groq.api_key = settings.groq_api_key;
+            groq.model = settings.groq_model;
+            return std::make_shared<providers::openai_compat::OpenAiCompatProvider>(groq, http);
+        }
+        if ((id == "claude" || id == "anthropic") && !settings.anthropic_api_key.empty()) {
+            providers::anthropic::AnthropicConfig claude;
+            claude.api_key = settings.anthropic_api_key;
+            claude.model = settings.anthropic_model;
+            claude.timeout = std::chrono::seconds(settings.llm_timeout_seconds);
+            return std::make_shared<providers::anthropic::AnthropicProvider>(claude, http);
+        }
+        if (id == "openai" && !settings.openai_api_key.empty()) {
+            providers::openai_compat::OpenAiCompatConfig openai;
+            openai.provider_name = "openai";
+            openai.base_url = "https://api.openai.com/v1";
+            openai.api_key = settings.openai_api_key;
+            openai.model = settings.openai_model;
+            return std::make_shared<providers::openai_compat::OpenAiCompatProvider>(openai, http);
+        }
+        if (id == "local" && !settings.local_llm_url.empty()) {  // Ollama, LM Studio, llama-server
+            providers::openai_compat::OpenAiCompatConfig local;
+            local.provider_name = "local";
+            local.base_url = settings.local_llm_url;
+            local.require_api_key = false;
+            local.model = settings.local_llm_model;
+            return std::make_shared<providers::openai_compat::OpenAiCompatProvider>(local, http);
+        }
+        return nullptr;
+    };
+    std::vector<std::string> order = settings.llm_order;
+    for (const char* id : {"gemini", "claude", "openai", "groq", "local"}) {  // anything not named goes last, in this order
+        if (std::find(order.begin(), order.end(), id) == order.end()) order.emplace_back(id);
     }
-    if (!settings.groq_api_key.empty()) {
-        providers::openai_compat::OpenAiCompatConfig groq;
-        groq.api_key = settings.groq_api_key;
-        groq.model = settings.groq_model;
-        chain.push_back(
-            std::make_shared<providers::openai_compat::OpenAiCompatProvider>(groq, http));
-        names += "groq ";
-    }
-    if (!settings.local_llm_url.empty()) {
-        providers::openai_compat::OpenAiCompatConfig local;
-        local.provider_name = "local";
-        local.base_url = settings.local_llm_url;
-        local.require_api_key = false;
-        local.model = settings.local_llm_model;
-        chain.push_back(
-            std::make_shared<providers::openai_compat::OpenAiCompatProvider>(local, http));
-        names += "local ";
+    std::vector<std::string> used;
+    for (const auto& id : order) {
+        if (std::find(used.begin(), used.end(), id) != used.end()) continue;
+        if (auto provider = make(id)) {
+            used.push_back(id);
+            add(std::move(provider), id);
+        }
     }
     LlmChain out;
     if (chain.empty()) {
@@ -96,7 +127,10 @@ LlmChain make_llm_chain(const config::Settings& settings,
     }
     names.pop_back();  // the trailing space
     out.description = chain.size() > 1 ? "provider chain (" + names + ")" : names;
-    out.provider = std::make_shared<providers::FallbackLlmProvider>(std::move(chain));
+    providers::FallbackOptions options;
+    options.hedge_quick = std::chrono::seconds(settings.llm_hedge_seconds);
+    options.hedge_long = std::chrono::seconds(std::max(settings.llm_hedge_seconds * 3, 30));
+    out.provider = std::make_shared<providers::FallbackLlmProvider>(std::move(chain), options);
     return out;
 }
 

@@ -44,6 +44,7 @@ struct LiveRequest {
     std::string voice;                  // optional: a voice id chosen by the student ("" = the character's own)
     std::vector<LiveTurn> history;      // oldest first, at most kMaxHistory
     std::string text;                   // what the student just said ("" = start the call)
+    bool speak = true;                  // false: answer in text now, and let the page ask for the voice separately (live/speak)
 };
 
 struct LiveReply {
@@ -73,8 +74,11 @@ public:
     [[nodiscard]] static LiveReply parse_reply(std::string_view model_text);
 
     [[nodiscard]] Result<LiveReply> turn(const LiveRequest& request, std::stop_token token);
+    // Gives a finished text answer its voice. Slow or limited cloud voices therefore never hold up the words.
+    [[nodiscard]] Result<LiveReply> speak(const LiveRequest& request, std::string_view say_text, std::stop_token token);
 
 private:
+    [[nodiscard]] Result<LiveReply> attach_voice(LiveReply reply, const LiveRequest& in, const Character& character, std::stop_token token);
     std::shared_ptr<providers::ILLMProvider> llm_;
     std::shared_ptr<providers::ITTSEngine> tts_;
     std::shared_ptr<storage::AudioStore> audio_;

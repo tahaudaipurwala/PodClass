@@ -56,6 +56,7 @@ add_library(podclass_core STATIC
     src/providers/gemini/gemini_tts_engine.cpp
     src/providers/gemini/gemini_stt_engine.cpp
     src/providers/openai_compat/openai_compat_provider.cpp
+    src/providers/anthropic/anthropic_provider.cpp
     src/providers/fallback_llm_provider.cpp
     src/config/settings.cpp
     src/transport/url.cpp
@@ -253,6 +254,7 @@ if(PODCLASS_BUILD_TESTS)
         tests/unit/explanation_engine_test.cpp
         tests/unit/openai_compat_provider_test.cpp
         tests/unit/fallback_llm_provider_test.cpp
+        tests/unit/anthropic_provider_test.cpp
         tests/unit/wav_writer_test.cpp
         tests/unit/lesson_audio_test.cpp
         tests/unit/lesson_benchmark_test.cpp

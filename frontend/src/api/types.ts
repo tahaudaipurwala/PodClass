@@ -363,7 +363,7 @@ export interface LibraryQuery {
 
 /** What this server can do right now (GET /api/v1/status). Never contains a key. */
 export interface ServerStatus {
-  llm: { providers: string[]; geminiModel: string; geminiKeySet: boolean; geminiKeyKind: string; geminiKeyLength: number; groqKeySet: boolean; timeoutSeconds: number };
+  llm: { providers: string[]; geminiModel: string; geminiKeySet: boolean; geminiKeyKind: string; geminiKeyLength: number; groqKeySet: boolean; timeoutSeconds: number; health?: Array<{ name: string; ready: boolean; cooldownSeconds: number; lastError: string }> };
   speech: { on: boolean; hindi: boolean; languages: string[]; cloud: boolean };
   listening: { on: boolean; hindi: boolean; languages: string[] };
   photoReading: boolean;
@@ -548,6 +548,17 @@ export interface LiveTurnInput {
   history: LiveTurnRecord[];
   /** What the student just said; "" starts the call. */
   text: string;
+  /** false: the server answers in text at once and the voice is asked for separately (liveSpeak). */
+  speak?: boolean;
+  /** A voice id chosen by the person ("" = the character's own). */
+  voice?: string;
+}
+
+export interface LiveVoice {
+  audioUrl: string | null;
+  durationMs: number;
+  note: string;
+  ttsMs: number;
 }
 
 export interface LiveReply {

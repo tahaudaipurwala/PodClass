@@ -1,5 +1,6 @@
 #include "config/settings.hpp"
 
+#include <cctype>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -214,6 +215,25 @@ Settings load_settings(const EnvLookup& env) {
     if (const auto c = non_empty(env, "PODCLASS_COOKIE_SECURE")) s.cookie_secure = (*c == "1" || *c == "true");
     s.groq_api_key = non_empty(env, "GROQ_API_KEY").value_or("");
     s.groq_model = non_empty(env, "PODCLASS_GROQ_MODEL").value_or(std::string(kDefaultGroqModel));
+    s.openai_api_key = non_empty(env, "OPENAI_API_KEY").value_or("");
+    s.openai_model = non_empty(env, "PODCLASS_OPENAI_MODEL").value_or("gpt-4o-mini");
+    s.anthropic_api_key = non_empty(env, "ANTHROPIC_API_KEY").value_or("");
+    s.anthropic_model = non_empty(env, "PODCLASS_ANTHROPIC_MODEL").value_or("claude-haiku-5-5");
+    if (const auto order = non_empty(env, "PODCLASS_LLM_ORDER")) {
+        std::string cur;
+        for (const char c : *order + ",") {
+            if (c == ',') {
+                if (!cur.empty()) s.llm_order.push_back(cur);
+                cur.clear();
+            } else if (c != ' ') {
+                cur.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+            }
+        }
+    }
+    if (const auto h = non_empty(env, "PODCLASS_HEDGE_SECONDS")) {
+        const int n = std::atoi(h->c_str());
+        if (n >= 3 && n <= 120) s.llm_hedge_seconds = n;
+    }
     s.local_llm_url = non_empty(env, "PODCLASS_LOCAL_LLM_URL").value_or("");
     s.local_llm_model = non_empty(env, "PODCLASS_LOCAL_LLM_MODEL").value_or("local");
     s.stt_model_dir = non_empty(env, "PODCLASS_STT_MODEL_DIR").value_or("");
@@ -247,6 +267,8 @@ Settings load_settings(const EnvLookup& env) {
 std::string Settings::describe() const {
     return "GEMINI_API_KEY=" + std::string(gemini_api_key.empty() ? "(not set)" : "(set)") +
            ", GROQ_API_KEY=" + std::string(groq_api_key.empty() ? "(not set)" : "(set)") +
+           ", OPENAI_API_KEY=" + std::string(openai_api_key.empty() ? "(not set)" : "(set)") +
+           ", ANTHROPIC_API_KEY=" + std::string(anthropic_api_key.empty() ? "(not set)" : "(set)") +
            ", local LLM=" + (local_llm_url.empty() ? "(none)" : local_llm_url) +
            ", TTS model=" + (tts_model_dir.empty() ? "(none)" : tts_model_dir) +
            ", model=" + gemini_model + ", proxy=" + (https_proxy ? "(set)" : "(none)") +

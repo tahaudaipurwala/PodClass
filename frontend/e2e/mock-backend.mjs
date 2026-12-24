@@ -706,6 +706,7 @@ const server = createServer((req, res) => {
   if (req.method === "GET" && path === "/api/v1/status/calls") return send(res, 200, { calls: [{ at: 1766400000, kind: "lesson", target: "mock-model", outcome: "ok", ms: 1800 }, { at: 1766400060, kind: "tts", target: "mock-tts", outcome: "timeout", ms: 75000 }] });
   if (req.method === "GET" && path === "/api/v1/status/usage") return send(res, 200, { models: [{ kind: "tts", model: "mock-tts", used: 10, limit: 10, exhausted: true }, { kind: "lesson", model: "mock-model", used: 12, limit: null, exhausted: false }] });
   if (req.method === "GET" && /^\/api\/v1\/lessons\/lsn_[0-9a-f]{16}\/share$/.test(path)) return send(res, 200, { shared: false });
+  if (req.method === "POST" && path === "/api/v1/live/speak") return send(res, 200, { audio_url: null, duration_ms: 0, voice: "", note: "", timings_ms: { tts: 1 } });
   if (req.method === "GET" && path === "/api/v1/live/characters") {
     return send(res, 200, { characters: [{ id: "mira", name: "Mira", tagline: "Patient and curious" }, { id: "arjun", name: "Arjun", tagline: "Quick and playful" }] });
   }

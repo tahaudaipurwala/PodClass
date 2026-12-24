@@ -246,6 +246,16 @@ export function MyVoicePage({ api, recorderDeps }: { api: Api; recorderDeps?: Re
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} disabled={busy} />
               <span>I am the person speaking, and I agree to the sentence above.</span>
             </label>
+            <ul className="checklist" aria-live="polite" aria-label="What is still needed">
+              {([
+                [name.trim() !== "", "Type your name (above)"],
+                [!!sample, "Record the reading sample (step 1)"],
+                [!!consent, "Record the consent sentence (step 2)"],
+                [agreed, "Tick the box that says it is your voice"],
+              ] as Array<[boolean, string]>).map(([done, text]) => (
+                <li key={text} className={done ? "done" : "todo"}><span aria-hidden="true">{done ? "✓" : "○"}</span> {text}{done ? " — done" : ""}</li>
+              ))}
+            </ul>
             <button type="button" className="primary start-call" onClick={() => void create()} disabled={!ready}>{busy ? "Saving…" : "Create my voice"}</button>
           </>
         )}

@@ -28,6 +28,7 @@ export function AgentPage({ api }: { api: AgentApi }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const controller = useRef<AbortController | null>(null);
   const [seconds, setSeconds] = useState(0);
 
   useEffect(() => {
@@ -53,14 +54,17 @@ export function AgentPage({ api }: { api: AgentApi }) {
   async function run(work: (id: string) => Promise<AgentSnapshot>) {
     setBusy(true);
     setError(null);
+    const mine = new AbortController();
+    controller.current = mine;
     try {
       const id = conversation ?? (await api.agentCreate());
       setConversation(id);
-      setSnapshot(await work(id));
+      const next = await work(id);
+      if (!mine.signal.aborted) setSnapshot(next);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "The agent could not answer.");
+      if (!mine.signal.aborted) setError(e instanceof Error ? e.message : "The agent could not answer.");
     } finally {
-      setBusy(false);
+      if (controller.current === mine) setBusy(false);
     }
   }
 
@@ -148,6 +152,7 @@ export function AgentPage({ api }: { api: AgentApi }) {
           <p className="typing">
             <span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>
             The agent is working… {seconds}s{seconds > 20 ? " (a busy model can take a little longer; it retries on its own)" : ""}
+            <button type="button" className="link-button" onClick={() => { controller.current?.abort(); setBusy(false); setError("Stopped. You can send your message again."); }}>Stop</button>
           </p>
         )}
       </div>

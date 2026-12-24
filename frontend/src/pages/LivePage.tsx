@@ -143,7 +143,11 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
         <CharacterAvatar characterId={character} mood={mood} level={() => own.level()} />
       </div>
       <p role="status" className="call-status">{PHASE_TEXT[call.phase]}</p>
-      {call.error && <p role="alert" className="notice notice-error">{call.error}</p>}
+      {call.error && (
+        <p role="alert" className="notice notice-error">
+          {call.error} <button type="button" className="link-button" onClick={() => void call.retry()}>Try again</button>
+        </p>
+      )}
       {call.recorderError && <p role="alert" className="notice notice-error">{call.recorderError}</p>}
       {call.last?.note && <p className="muted">{call.last.note}</p>}
 
@@ -179,8 +183,8 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
         }}
       >
         <label htmlFor="live-typed" className="visually-hidden">Type instead</label>
-        <input id="live-typed" value={typed} placeholder="Type instead…" maxLength={600} onChange={(e) => setTyped(e.target.value)} disabled={call.phase === "thinking"} />
-        <button type="submit" className="primary send" aria-label="Send" disabled={typed.trim() === "" || call.phase === "thinking"}><Icon name="send" size={20} /></button>
+        <input id="live-typed" value={typed} placeholder="Type instead…" maxLength={600} onChange={(e) => setTyped(e.target.value)} />
+        <button type="submit" className="primary send" aria-label="Send" disabled={typed.trim() === ""}><Icon name="send" size={20} /></button>
       </form>
 
       {call.log.length > 0 && (

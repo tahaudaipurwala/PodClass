@@ -11,7 +11,10 @@ export type CallSettings = Omit<LiveTurnInput, "history" | "text"> & {
   listenLanguage: string | null;
 };
 
-type Api = Pick<ApiClient, "liveTurn" | "transcribe">;
+type Api = Pick<ApiClient, "liveTurn" | "transcribe"> & Partial<Pick<ApiClient, "liveSpeak">>;
+
+const TURN_TIMEOUT_MS = 45_000; // a person will not wait longer than this for words
+const VOICE_TIMEOUT_MS = 18_000; // after that the device's own voice reads the words
 
 const MAX_HISTORY = 12; // the server refuses more
 
@@ -61,35 +64,78 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
     }
   }, []);
 
+  const lastText = useRef("");
+  const turnId = useRef(0);
+
   const say = useCallback(async (text: string) => {
     const s = settings.current;
     if (!s || !active.current) return;
+    lastText.current = text;
+    const myTurn = ++turnId.current;
+    abort.current?.abort(); // a newer message replaces one still being thought about
     setPhase("thinking");
     setError(null);
     const controller = new AbortController();
     abort.current = controller;
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, TURN_TIMEOUT_MS);
+    const split = typeof api.liveSpeak === "function"; // words first, voice after
     try {
       const { listenLanguage: _listen, ...rest } = s;
       void _listen;
-      const reply = await api.liveTurn({ ...rest, history: history.current.slice(-MAX_HISTORY), text }, controller.signal);
-      if (!active.current) return;
+      const reply = await api.liveTurn({ ...rest, history: history.current.slice(-MAX_HISTORY), text, ...(split ? { speak: false } : {}) }, controller.signal);
+      clearTimeout(timer);
+      if (!active.current || abort.current !== controller) return;
       const added: LiveTurnRecord[] = [];
       if (text !== "") added.push({ role: "student", text });
       added.push({ role: "character", text: reply.say });
       history.current = [...history.current, ...added].slice(-MAX_HISTORY);
       setLog((l) => [...l, ...added]);
       setLast(reply);
-      if (reply.audioUrl) {
-        setPhase("speaking");
-        await speaker.play(reply.audioUrl);
+      let url = reply.audioUrl;
+      let voiceNote = "";
+      setPhase("speaking");
+      if (split && api.liveSpeak) {
+        const voiceController = new AbortController();
+        abort.current = voiceController;
+        const voiceTimer = setTimeout(() => voiceController.abort(), VOICE_TIMEOUT_MS);
+        try {
+          const v = await api.liveSpeak({ character: rest.character, language: rest.language, ...(rest.voice ? { voice: rest.voice } : {}) }, reply.say, voiceController.signal);
+          url = v.audioUrl;
+          voiceNote = v.note;
+        } catch {
+          url = null;
+          voiceNote = "The server voice was slow, so your device read it aloud.";
+        } finally {
+          clearTimeout(voiceTimer);
+        }
+        if (!active.current || abort.current !== voiceController) return;
+        if (voiceNote) setLast({ ...reply, note: voiceNote });
+      }
+      if (url) {
+        await speaker.play(url);
+      } else if (speaker.speakText && split) {
+        await speaker.speakText(reply.say, rest.language);
       }
     } catch (e) {
-      if (!active.current || (e instanceof DOMException && e.name === "AbortError")) return;
-      setError(message(e));
+      clearTimeout(timer);
+      if (!active.current) return;
+      if (e instanceof DOMException && e.name === "AbortError") {
+        if (!timedOut) return; // replaced by a newer message, or the call ended
+        setError("The AI is taking too long (over 45 seconds). It may be busy: press Try again, or type your message.");
+      } else {
+        setError(message(e));
+      }
       // The student's words were not answered: keep them out of the history so a retry does not double them.
     }
-    await listen();
+    if (active.current && turnId.current === myTurn) await listen(); // a newer message is already being handled otherwise
   }, [api, speaker, listen]);
+
+  /** Sends the last message again after an error. */
+  const retry = useCallback(async () => {
+    if (!active.current) return;
+    await say(lastText.current);
+  }, [say]);
 
   heardRef.current = async () => {
     if (!active.current) return;
@@ -174,5 +220,5 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
     await say(t);
   }, [say, speaker]);
 
-  return { phase, last, log, error, muted, start, end, interrupt, toggleMute, type, recorderError: recorder.state.error };
+  return { phase, last, log, error, muted, start, end, interrupt, toggleMute, type, retry, recorderError: recorder.state.error };
 }

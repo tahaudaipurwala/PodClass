@@ -32,6 +32,9 @@ struct LlmRequest {
     std::vector<LlmImage> images;  // empty for ordinary text requests
     double temperature = 0.4;
     int max_output_tokens = 8192;
+    // Short, interactive answers (agent steps, chat turns). They use the fast lane and short waits even when a schema is set,
+    // so a lesson being written never makes them queue.
+    bool quick = false;
 };
 
 struct LlmResponse {
