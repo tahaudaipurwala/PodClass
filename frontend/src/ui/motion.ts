@@ -127,3 +127,178 @@ export function useScrollProgress(): void {
     };
   }, []);
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * Patterns studied from the public pages of Smooothy (drag + lerp slider with per-slide parallax and
+ * progress) and Osmo Supply (page wipes, masked text, velocity cursor, draggable marquee). Written from
+ * scratch; no third-party code. All of it is skipped for reduced motion and, where noted, on touch.
+ * ---------------------------------------------------------------------------------------------- */
+
+/** Frame-rate independent smoothing: the same feel at 60 Hz and 120 Hz (the idea Smooothy describes as "damp speed"). */
+export function damp(current: number, target: number, speed: number, dt: number): number {
+  return current + (target - current) * (1 - Math.exp(-speed * dt));
+}
+
+/**
+ * Each slide of a horizontally scrolling track gets --p: -1 (far left) … 0 (centred) … 1 (far right).
+ * CSS uses it for parallax (icons drift, cards lean). Works with native scrolling, so keyboard and
+ * screen readers are untouched. Also reports the current slide for the dots.
+ */
+export function useSlideParallax(track: { current: HTMLElement | null }, onIndex?: (i: number) => void): void {
+  useEffect(() => {
+    const el = track.current;
+    if (!el || reducedMotion()) return;
+    let frame = 0;
+    const run = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const box = el.getBoundingClientRect();
+        if (el.scrollWidth <= el.clientWidth + 2) return; // grid layout: no parallax
+        const mid = box.left + box.width / 2;
+        let best = 0;
+        let bestD = Infinity;
+        Array.from(el.children).forEach((child, i) => {
+          const r = (child as HTMLElement).getBoundingClientRect();
+          const d = (r.left + r.width / 2 - mid) / box.width;
+          (child as HTMLElement).style.setProperty("--p", Math.max(-1, Math.min(1, d)).toFixed(3));
+          if (Math.abs(d) < bestD) { bestD = Math.abs(d); best = i; }
+        });
+        onIndex?.(best);
+      });
+    };
+    el.addEventListener("scroll", run, { passive: true });
+    window.addEventListener("resize", run);
+    run();
+    return () => {
+      el.removeEventListener("scroll", run);
+      window.removeEventListener("resize", run);
+      cancelAnimationFrame(frame);
+    };
+  }, [track, onIndex]);
+}
+
+/**
+ * A draggable, endless marquee. It drifts on its own, you can grab it and fling it, and it glides back to
+ * its drift with damping. Moves by transform only (cheap). Pauses when off screen.
+ */
+export function useDragMarquee(track: { current: HTMLElement | null }, drift = 40): void {
+  useEffect(() => {
+    const el = track.current;
+    if (!el || reducedMotion()) return;
+    let x = 0, v = drift, dragging = false, lastX = 0, lastT = 0, frame = 0, visible = true;
+    const half = () => el.scrollWidth / 2;
+    const io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(([e]) => { visible = e?.isIntersecting ?? true; }) : null;
+    io?.observe(el);
+    const down = (e: PointerEvent) => { dragging = true; lastX = e.clientX; lastT = performance.now(); el.setPointerCapture?.(e.pointerId); };
+    const move = (e: PointerEvent) => {
+      if (!dragging) return;
+      const now = performance.now();
+      const dx = e.clientX - lastX;
+      x += dx;
+      v = (dx / Math.max(1, now - lastT)) * 1000;
+      lastX = e.clientX; lastT = now;
+    };
+    const up = () => { dragging = false; };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    let prev = performance.now();
+    const tick = (t: number) => {
+      const dt = Math.min(0.05, (t - prev) / 1000);
+      prev = t;
+      if (visible && !dragging) {
+        v = damp(v, -drift, 2.2, dt); // glide back to the slow drift (leftwards)
+        x += v * dt;
+      }
+      const h = half();
+      if (h > 0) x = ((x % h) - h) % h; // endless loop
+      el.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    el.classList.add("is-dragmarquee");
+    return () => {
+      cancelAnimationFrame(frame);
+      io?.disconnect();
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      el.classList.remove("is-dragmarquee");
+      el.style.transform = "";
+    };
+  }, [track, drift]);
+}
+
+/**
+ * A soft ring that follows the mouse with damping, stretches with speed and grows over links and buttons.
+ * Mouse only (not on touch); the real cursor stays visible, so nothing is hidden from anyone.
+ */
+export function useVelocityCursor(): void {
+  useEffect(() => {
+    if (reducedMotion() || typeof window.matchMedia !== "function" || !window.matchMedia(FINE_HOVER).matches) return;
+    const ring = document.createElement("div");
+    ring.className = "cursor-ring";
+    ring.setAttribute("aria-hidden", "true");
+    document.body.appendChild(ring);
+    let tx = -100, ty = -100, x = -100, y = -100, frame = 0, hot = false, prev = performance.now();
+    const move = (e: PointerEvent) => {
+      tx = e.clientX; ty = e.clientY;
+      const t = e.target instanceof Element ? e.target : null;
+      hot = !!t?.closest("a, button, [role=button], label, select, summary, input, textarea");
+      ring.classList.toggle("hot", hot);
+      ring.classList.add("on");
+    };
+    const leave = () => ring.classList.remove("on");
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
+      const nx = damp(x, tx, 18, dt), ny = damp(y, ty, 18, dt);
+      const vx = nx - x, vy = ny - y;
+      x = nx; y = ny;
+      const speed = Math.min(1, Math.hypot(vx, vy) / 40);
+      const angle = Math.atan2(vy, vx);
+      ring.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) rotate(${angle}rad) scale(${1 + speed * 0.7},${1 - speed * 0.25})`;
+      frame = requestAnimationFrame(tick);
+    };
+    document.addEventListener("pointermove", move, { passive: true });
+    document.addEventListener("pointerleave", leave);
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerleave", leave);
+      ring.remove();
+    };
+  }, []);
+}
+
+/**
+ * A column wipe between pages (the idea behind Osmo's "Column Wipe" transition). Five bars slide across for
+ * about 0.6 s when the address changes. Purely visual, ignores the pointer, and never blocks content.
+ */
+export function usePageWipe(): void {
+  useEffect(() => {
+    if (reducedMotion()) return;
+    const host = document.createElement("div");
+    host.className = "page-wipe";
+    host.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 5; i++) host.appendChild(document.createElement("i"));
+    document.body.appendChild(host);
+    let timer = 0;
+    const go = () => {
+      host.classList.remove("run");
+      void host.offsetWidth; // restart the animation
+      host.classList.add("run");
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => host.classList.remove("run"), 900);
+    };
+    window.addEventListener("hashchange", go);
+    return () => {
+      window.removeEventListener("hashchange", go);
+      window.clearTimeout(timer);
+      host.remove();
+    };
+  }, []);
+}

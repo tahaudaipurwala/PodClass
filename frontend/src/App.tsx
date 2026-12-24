@@ -36,7 +36,7 @@ import "./styles.css";
 import "./ui/ui.css";
 import { FeatureTiles, Hero, LanguageStrip } from "./ui/Hero";
 import { Welcome } from "./ui/Welcome";
-import { usePointerEffects, useScrollProgress, useScrollReveal } from "./ui/motion";
+import { usePageWipe, usePointerEffects, useScrollProgress, useScrollReveal, useVelocityCursor } from "./ui/motion";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 
 type Page = ReturnType<typeof useRoute>["page"];
@@ -88,6 +88,8 @@ export function App() {
   useScrollReveal(String(route.page));
   usePointerEffects();
   useScrollProgress();
+  usePageWipe();
+  useVelocityCursor();
   usePageChrome(route.page + ("id" in route ? `:${route.id}` : ""));
   const native = useMemo(() => isNativeApp(), []);
   const [address] = useState(() => (native ? getServerAddress() : null));

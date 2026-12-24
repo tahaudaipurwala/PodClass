@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./Icon";
+import { useDragMarquee, useSlideParallax } from "./motion";
 import { libraryHash, sessionsHash, studioHash } from "../router";
 
 /** The 3D scene is decoration only (hidden from screen readers). It tilts a little with the pointer unless motion is reduced. */
@@ -45,13 +46,23 @@ function Scene() {
   );
 }
 
+/** Words rise out of a mask one after another (masked text reveal). The words stay real text for screen readers. */
+function MaskWord({ children, i, grad }: { children: string; i: number; grad?: boolean }) {
+  return (
+    <span className="mask-word">
+      <span className={grad ? "grad-text" : undefined} style={{ ["--i" as string]: i }}>{children}</span>
+    </span>
+  );
+}
+
 export function Hero({ onStart }: { onStart: () => void }) {
   return (
     <section className="hero" aria-label="Welcome">
       <div className="hero-copy">
         <span className="eyebrow"><Icon name="spark" size={16} /> Your AI audio tutor</span>
         <p className="hero-title">
-          Learn by <span className="grad-text">listening</span>, not just reading.
+          <MaskWord i={0}>Learn</MaskWord> <MaskWord i={1}>by</MaskWord> <MaskWord i={2} grad>listening</MaskWord>
+          <span aria-hidden="true">,</span> <MaskWord i={3}>not</MaskWord> <MaskWord i={4}>just</MaskWord> <MaskWord i={5}>reading.</MaskWord>
         </p>
         <p className="hero-sub">Paste your notes, a photo or a PDF. Get a spoken class, then turn it into a podcast, a live chat with a character, a quiz and a study plan.</p>
         <div className="hero-actions">
@@ -84,6 +95,7 @@ export function FeatureTiles() {
     if (!el || el.scrollWidth <= el.clientWidth) return;
     setPage(Math.round((el.scrollLeft / (el.scrollWidth - el.clientWidth)) * (TILES.length - 1)));
   };
+  useSlideParallax(track);
   return (
     <section aria-labelledby="tiles-title">
       <h2 id="tiles-title" className="tiles-title">More ways to learn</h2>
@@ -112,9 +124,11 @@ const HELLOS: Array<[string, string]> = [
 /** A slow, decorative strip of greetings. Screen readers skip it; the sentence beside it says the same in words. */
 export function LanguageStrip() {
   const row = [...HELLOS, ...HELLOS];
+  const track = useRef<HTMLUListElement>(null);
+  useDragMarquee(track, 36);
   return (
     <div className="marquee" aria-hidden="true">
-      <ul className="marquee-track">
+      <ul className="marquee-track" ref={track}>
         {row.map(([word, lang], i) => (
           <li key={i} lang={lang}>{word}</li>
         ))}
