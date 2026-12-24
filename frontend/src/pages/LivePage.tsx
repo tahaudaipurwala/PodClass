@@ -28,6 +28,16 @@ function moodOf(phase: keyof typeof PHASE_TEXT): AvatarMood {
 }
 
 /** A live call with an animated character: talk, hear it answer, and in language mode get meanings and corrections. */
+/** Call length as m:ss; starts when the call screen appears. */
+function Clock() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setN((x) => x + 1), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  return <time>{Math.floor(n / 60)}:{String(n % 60).padStart(2, "0")}</time>;
+}
+
 export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: Speaker; recorderDeps?: RecorderDeps }) {
   const own = useMemo(() => speaker ?? createBrowserSpeaker(), [speaker]);
   const { languages } = useLanguages(api as ApiClient);
@@ -133,16 +143,28 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
   const mood = moodOf(call.phase);
   return (
     <section className="live-stage" aria-live="polite" style={{ "--char": lookFor(character).shirt } as CSSProperties}>
-      <header className="call-head">
-        <h1>{chosen?.name ?? "Call"}</h1>
-        <span className={`phase-dot phase-${mood}`} aria-hidden="true" />
-      </header>
-      <div className={`live-frame mood-${mood}`}>
-        <span className="ring ring-1" aria-hidden="true" />
-        <span className="ring ring-2" aria-hidden="true" />
-        <CharacterAvatar characterId={character} mood={mood} level={() => own.level()} />
+      <div className={`vc mood-${mood}`}>
+        <div className="vc-bg" aria-hidden="true"><i /><i /><i /></div>
+        <header className="vc-top">
+          <h1 className="vc-name">{chosen?.name ?? "Call"}</h1>
+          <span className="vc-chip"><span className={`phase-dot phase-${mood}`} aria-hidden="true" /> <Clock /></span>
+        </header>
+        <div className="vc-avatar">
+          <span className="ring ring-1" aria-hidden="true" />
+          <span className="ring ring-2" aria-hidden="true" />
+          <CharacterAvatar characterId={character} mood={mood} level={() => own.level()} />
+        </div>
+        {captions && call.last && <p className="vc-caption"><strong>{chosen?.name}</strong> {call.last.say}</p>}
+        <div className={`vc-self ${call.phase === "listening" || call.phase === "hearing" ? "live" : ""}`} aria-hidden="true">
+          <span className="vc-self-bars"><i /><i /><i /><i /><i /></span>
+          <small>{call.muted ? "Muted" : "You"}</small>
+        </div>
       </div>
-      <p role="status" className="call-status">{PHASE_TEXT[call.phase]}</p>
+      <p role="status" className="call-status">
+        {PHASE_TEXT[call.phase]}
+        {call.phase === "thinking" && call.waited >= 3 ? ` ${call.waited} s` : ""}
+      </p>
+      {call.phase === "thinking" && call.diagnosis && <p className="notice">{call.diagnosis} You can keep typing: a new message replaces this one.</p>}
       {call.error && (
         <p role="alert" className="notice notice-error">
           {call.error} <button type="button" className="link-button" onClick={() => void call.retry()}>Try again</button>
@@ -165,9 +187,8 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
       </div>
 
       <label className="switch-row"><input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} /> Show captions</label>
-      {captions && call.last && (
+      {captions && call.last && (call.last.explain || call.last.correction) && (
         <div className="bubble-thread live-captions">
-          <p className="bubble bubble-them"><strong>{chosen?.name}</strong>{call.last.say}</p>
           {call.last.explain && <p className="bubble bubble-note">{call.last.explain}</p>}
           {call.last.correction && <p className="bubble bubble-fix live-correction"><strong>Better</strong>{call.last.correction}</p>}
         </div>

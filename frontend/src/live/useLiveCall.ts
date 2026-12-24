@@ -11,9 +11,9 @@ export type CallSettings = Omit<LiveTurnInput, "history" | "text"> & {
   listenLanguage: string | null;
 };
 
-type Api = Pick<ApiClient, "liveTurn" | "transcribe"> & Partial<Pick<ApiClient, "liveSpeak">>;
+type Api = Pick<ApiClient, "liveTurn" | "transcribe"> & Partial<Pick<ApiClient, "liveSpeak" | "getStatus">>;
 
-const TURN_TIMEOUT_MS = 45_000; // a person will not wait longer than this for words
+const TURN_TIMEOUT_MS = 35_000; // a person will not wait longer than this for words
 const VOICE_TIMEOUT_MS = 18_000; // after that the device's own voice reads the words
 
 const MAX_HISTORY = 12; // the server refuses more
@@ -32,6 +32,28 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
   const [log, setLog] = useState<LiveTurnRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
+  const [waited, setWaited] = useState(0);
+  const [diagnosis, setDiagnosis] = useState<string | null>(null);
+
+  // While the AI is thinking: count seconds, and after 10 s ask the server why (which provider is resting, and the last error).
+  useEffect(() => {
+    if (phase !== "thinking") {
+      setWaited(0);
+      setDiagnosis(null);
+      return;
+    }
+    const t = window.setInterval(() => setWaited((n) => n + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [phase]);
+  useEffect(() => {
+    if (waited !== 10 || !api.getStatus) return;
+    void api.getStatus().then((st) => {
+      const resting = (st.llm.health ?? []).filter((h) => !h.ready);
+      if (st.llm.providers.length === 0) setDiagnosis("The server has no AI key set, so nobody can answer. Add one (Settings shows how).");
+      else if (resting.length > 0) setDiagnosis(resting.map((h) => `${h.name} is resting${h.lastError ? ` (${h.lastError})` : ""}`).join("; ") + ". Another provider will answer if you added one.");
+      else setDiagnosis(`The AI (${st.llm.providers.join(", ")}) has not answered yet. It may be busy or unreachable from this computer: open Settings and press "Check everything".`);
+    }).catch(() => setDiagnosis("The PodClass server is not answering. Is it still running?"));
+  }, [waited, api]);
 
   const settings = useRef<CallSettings | null>(null);
   const history = useRef<LiveTurnRecord[]>([]);
@@ -122,7 +144,7 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
       if (!active.current) return;
       if (e instanceof DOMException && e.name === "AbortError") {
         if (!timedOut) return; // replaced by a newer message, or the call ended
-        setError("The AI is taking too long (over 45 seconds). It may be busy: press Try again, or type your message.");
+        setError("The AI is taking too long (over 35 seconds). It may be busy: press Try again, or type your message.");
       } else {
         setError(message(e));
       }
@@ -220,5 +242,5 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
     await say(t);
   }, [say, speaker]);
 
-  return { phase, last, log, error, muted, start, end, interrupt, toggleMute, type, retry, recorderError: recorder.state.error };
+  return { phase, last, log, error, muted, start, end, interrupt, toggleMute, type, retry, waited, diagnosis, recorderError: recorder.state.error };
 }

@@ -235,6 +235,8 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
     }
     Error last{ErrorCode::ProviderUnavailable, "Gemini was not called"};
     const auto began = std::chrono::steady_clock::now();
+    // Interactive answers (live call, agent, tutor questions) get 30 s in total, not the lesson budget of minutes.
+    const std::chrono::seconds budget = long_lane ? std::chrono::duration_cast<std::chrono::seconds>(config_.total_budget) : std::min<std::chrono::seconds>(std::chrono::duration_cast<std::chrono::seconds>(config_.total_budget), std::chrono::seconds(30));
     for (std::size_t mi = 0; mi < models.size(); ++mi) {
         const auto& model = models[mi];
         http_request.url = config_.base_url + "/models/" + model + ":generateContent";
@@ -261,9 +263,9 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
             // One overall budget for the whole request, however many models and retries it takes, so a stuck
             // service fails in about two minutes with a clear message instead of ten minutes of silent waiting.
             const auto spent = std::chrono::steady_clock::now() - began;
-            if (spent >= config_.total_budget) {
+            if (spent >= budget) {
                 return Error{ErrorCode::Timeout, "Gemini did not answer within " +
-                                                     std::to_string(config_.total_budget.count()) +
+                                                     std::to_string(budget.count()) +
                                                      " seconds in total (" + last.message + ")"};
             }
             auto limit = config_.timeout;
@@ -272,7 +274,7 @@ Result<LlmResponse> GeminiProvider::complete(const LlmRequest& request, std::sto
                 limit = std::min<std::chrono::milliseconds>(limit, std::chrono::seconds(50));  // fail over to no-schema sooner
             }
             http_request.timeout = std::min<std::chrono::milliseconds>(
-                limit, std::chrono::duration_cast<std::chrono::milliseconds>(config_.total_budget - spent));
+                limit, std::chrono::duration_cast<std::chrono::milliseconds>(budget - spent));
             util::CallTimer timer("language model", model);
             auto response = http_->send(http_request, token);
             timer.outcome(!response ? "failed: " + response.error().message.substr(0, 80)
