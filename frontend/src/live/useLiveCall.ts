@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient } from "../api/client";
 import type { LiveReply, LiveTurnInput, LiveTurnRecord } from "../api/types";
 import type { Speaker } from "../voice/speaker";
+import { browserRecognitionSupported, listenOnce, type BrowserListening } from "./browserListen";
 import { MAX_RECORDING_SECONDS, useRecorder, type RecorderDeps } from "../voice/useRecorder";
 
 export type CallPhase = "off" | "thinking" | "speaking" | "listening" | "hearing" | "waiting";
@@ -32,6 +33,7 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
   const [log, setLog] = useState<LiveTurnRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
+  const [interim, setInterim] = useState("");
   const [waited, setWaited] = useState(0);
   const [diagnosis, setDiagnosis] = useState<string | null>(null);
 
@@ -55,6 +57,14 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
     }).catch(() => setDiagnosis("The PodClass server is not answering. Is it still running?"));
   }, [waited, api]);
 
+  const phaseRef = useRef<CallPhase>("off");
+  phaseRef.current = phase;
+  const listening = useRef<BrowserListening | null>(null);
+  const listenId = useRef(0);
+  const skipVoice = useRef(false);
+  const voiceAbort = useRef<AbortController | null>(null);
+  // The browser's own recogniser is quicker (words appear while talking) and needs no upload to our server first.
+  const browserStt = useRef(!recorderDeps && browserRecognitionSupported());
   const settings = useRef<CallSettings | null>(null);
   const history = useRef<LiveTurnRecord[]>([]);
   const active = useRef(false);
@@ -70,10 +80,43 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
   const recorderRef = useRef(recorder);
   recorderRef.current = recorder;
 
-  const listen = useCallback(async () => {
+  const stopListening = useCallback(() => {
+    listenId.current++; // anything still waiting on the old listening is ignored
+    listening.current?.cancel();
+    listening.current = null;
+    recorderRef.current.cancel();
+    setInterim("");
+  }, []);
+
+  const listen = useCallback(async (): Promise<void> => {
     if (!active.current) return;
     if (mutedRef.current || settings.current?.listenLanguage == null) {
       setPhase("waiting");
+      return;
+    }
+    if (browserStt.current) {
+      const id = ++listenId.current;
+      setPhase("listening");
+      setInterim("");
+      const l = listenOnce(settings.current.listenLanguage, setInterim);
+      listening.current = l;
+      const r = await l.result;
+      if (listenId.current !== id || !active.current) return; // muted, typed over, or the call ended meanwhile
+      listening.current = null;
+      setInterim("");
+      if (r.kind === "text") {
+        await heardTextRef.current(r.text);
+      } else if (r.kind === "silence") {
+        await listen(); // nothing said: keep listening
+      } else if (r.reason === "not-allowed" || r.reason === "service-not-allowed") {
+        mutedRef.current = true;
+        setMuted(true);
+        setPhase("waiting");
+        setError("The microphone is blocked. Allow it in the browser's address bar, or type below.");
+      } else {
+        browserStt.current = false; // e.g. no network to the browser's speech service: use our own recording + server instead
+        await listen();
+      }
       return;
     }
     setPhase("listening");
@@ -86,6 +129,8 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
     }
   }, []);
 
+  const heardTextRef = useRef<(text: string) => Promise<void>>(async () => undefined);
+
   const lastText = useRef("");
   const turnId = useRef(0);
 
@@ -94,7 +139,9 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
     if (!s || !active.current) return;
     lastText.current = text;
     const myTurn = ++turnId.current;
+    skipVoice.current = false;
     abort.current?.abort(); // a newer message replaces one still being thought about
+    stopListening();
     setPhase("thinking");
     setError(null);
     const controller = new AbortController();
@@ -120,6 +167,7 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
       if (split && api.liveSpeak) {
         const voiceController = new AbortController();
         abort.current = voiceController;
+        voiceAbort.current = voiceController;
         const voiceTimer = setTimeout(() => voiceController.abort(), VOICE_TIMEOUT_MS);
         try {
           const v = await api.liveSpeak({ character: rest.character, language: rest.language, ...(rest.voice ? { voice: rest.voice } : {}) }, reply.say, voiceController.signal);
@@ -134,7 +182,9 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
         if (!active.current || abort.current !== voiceController) return;
         if (voiceNote) setLast({ ...reply, note: voiceNote });
       }
-      if (url) {
+      if (skipVoice.current) {
+        // the student talked over the character before the voice was ready: no voice, straight to listening
+      } else if (url) {
         await speaker.play(url);
       } else if (speaker.speakText && split) {
         await speaker.speakText(reply.say, rest.language);
@@ -151,13 +201,20 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
       // The student's words were not answered: keep them out of the history so a retry does not double them.
     }
     if (active.current && turnId.current === myTurn) await listen(); // a newer message is already being handled otherwise
-  }, [api, speaker, listen]);
+  }, [api, speaker, listen, stopListening]);
 
   /** Sends the last message again after an error. */
   const retry = useCallback(async () => {
     if (!active.current) return;
     await say(lastText.current);
   }, [say]);
+
+  heardTextRef.current = async (text: string) => {
+    const t = text.trim();
+    if (!active.current) return;
+    if (t === "") await listen();
+    else await say(t);
+  };
 
   heardRef.current = async () => {
     if (!active.current) return;
@@ -206,9 +263,10 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
     active.current = false;
     abort.current?.abort();
     speaker.stop();
-    recorderRef.current.cancel();
+    stopListening();
     setPhase("off");
-  }, [speaker]);
+    setInterim("");
+  }, [speaker, stopListening]);
 
   useEffect(() => () => {
     active.current = false;
@@ -216,31 +274,61 @@ export function useLiveCall(api: Api, speaker: Speaker, recorderDeps?: RecorderD
     speaker.stop();
   }, [speaker]);
 
-  /** Stop the character mid-sentence and let the student speak. */
+  /** Stop the character mid-sentence and let the student speak. Keeps the memory honest: only what was heard stays. */
   const interrupt = useCallback(() => {
+    if (!active.current) return;
+    const heard = speaker.progress?.() ?? 0;
+    skipVoice.current = true;
+    voiceAbort.current?.abort();
+    if (phaseRef.current === "speaking" && heard > 0 && heard < 0.98) {
+      const cut = (text: string) => {
+        const end = Math.max(1, Math.floor(text.length * heard));
+        const space = text.lastIndexOf(" ", end);
+        return `${text.slice(0, space > 10 ? space : end).trim()} …`;
+      };
+      const lastIndex = history.current.map((h) => h.role).lastIndexOf("character");
+      const lastItem = lastIndex >= 0 ? history.current[lastIndex] : undefined;
+      if (lastItem) {
+        const shortened = cut(lastItem.text);
+        history.current = history.current.map((h, i) => (i === lastIndex ? { ...h, text: shortened } : h));
+        setLog((l) => {
+          const li = l.map((h) => h.role).lastIndexOf("character");
+          return l.map((h, i) => (i === li ? { ...h, text: shortened } : h));
+        });
+      }
+    }
     speaker.stop(); // play() resolves, then the loop goes on to listen
   }, [speaker]);
 
+  /** The student began talking over the character (the microphone noticed). */
+  const bargeIn = useCallback(() => {
+    if (phaseRef.current === "speaking" && !mutedRef.current) interrupt();
+  }, [interrupt]);
+
+  /**
+   * Mute only switches the microphone off. The call, the thinking in progress and the whole conversation memory
+   * are untouched: an answer already being written still arrives and is spoken.
+   */
   const toggleMute = useCallback(() => {
     const next = !mutedRef.current;
     mutedRef.current = next;
     setMuted(next);
     if (next) {
-      recorderRef.current.cancel();
-      if (phase === "listening" || phase === "hearing") setPhase("waiting");
-    } else if (phase === "waiting") {
+      stopListening();
+      if (phaseRef.current === "listening" || phaseRef.current === "hearing") setPhase("waiting");
+    } else if (phaseRef.current === "waiting") {
       void listen();
     }
-  }, [phase, listen]);
+  }, [listen, stopListening]);
 
   /** Typed words go through the same path as spoken ones. */
   const type = useCallback(async (text: string) => {
     const t = text.trim();
     if (!t || !active.current) return;
     speaker.stop();
-    recorderRef.current.cancel();
+    stopListening();
     await say(t);
-  }, [say, speaker]);
+  }, [say, speaker, stopListening]);
 
-  return { phase, last, log, error, muted, start, end, interrupt, toggleMute, type, retry, waited, diagnosis, recorderError: recorder.state.error };
+  return { phase, last, log, error, muted, start, end, interrupt, bargeIn, toggleMute, type, retry, interim, waited, diagnosis, recorderError: recorder.state.error };
 }

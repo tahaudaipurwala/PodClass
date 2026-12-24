@@ -1,18 +1,16 @@
-# Live call (talk to an animated character)
+# Live call: how it works, and what it is not
 
-Open **Live call**, pick a character (Mira, Arjun, Zed the robot, Nana Lou: all original), choose **Just talk** or **Practise a language** (then also the language to explain things in, and your level), and press Start.
+## Turn pipeline now
+1. Hearing: the browser's speech recognition (Chrome/Edge/Safari/Android) gives words while you talk. Chrome sends that audio to Google's speech service. Without it (Firefox), the page records and the server transcribes.
+2. Thinking: one request to the server's AI (fast lane, 30 s limit). Words come back first.
+3. Voice: a second request asks for the server voice; after 18 s the device's own voice reads the words instead.
+4. Interrupting: one microphone stream measures loudness (offline voice detector). If you talk over the character it stops, and memory keeps only the part you heard.
+5. Mute: switches the microphone track off. The call, a pending answer and the memory are untouched.
 
-## How a turn works
-1. You speak; when you pause for about a second and a half, the page stops listening and the speech-to-text model writes down what you said. If the server cannot listen in that language, you type instead.
-2. The AI answers in 1-3 short sentences. In language mode it also gives a short meaning (`EXPLAIN`) and, when you made a mistake, a gentler "Better:" line (`FIX`).
-3. The reply is spoken by a voice for that language and the face moves its mouth with the loudness of the sound. The microphone is off while the character speaks, so it never hears itself.
-4. Press **Interrupt** to stop it mid-sentence. **Mute** and typing are always available.
-
-## Honest limits
-- It is turn-taking, not a continuous two-way stream. Each turn costs the AI call plus the voice (the page shows nothing about timing, but `POST /api/v1/live/turn` returns `timings_ms`). On Google's free tier a slow answer is expected; I could not measure real delays.
-- The face is a cartoon drawing. The mouth follows loudness, not individual speech sounds, so it is not accurate lip-sync.
-- You cannot interrupt by speaking, only by pressing the button (speaking over it would need echo cancellation tested on real devices).
-- The listening pause (1.4 s) and loudness threshold are guesses that have not been tuned on real microphones or in noisy rooms.
-- Only languages the server has a voice for can be spoken; only English and Hindi can be listened to (more with other speech models).
-- Replies are not checked for correctness: a language tutor AI can make mistakes. Each spoken reply is saved as a small audio file on the server.
-- The conversation lives in the page; closing it forgets it.
+## Not built (honest)
+A sub-second speech-to-speech call needs a streaming design the app does not have yet:
+- Realtime speech-to-speech (OpenAI Realtime, Gemini Live) over WebSocket/WebRTC. The server would have to relay it, because API keys must never reach the browser, and the C++ server has no WebSocket layer yet.
+- Silero VAD model in the browser (this app uses a lighter loudness detector).
+- Streaming LLM tokens with sentence-by-sentence streaming TTS.
+Today's latency is the AI's thinking time plus the voice. Nothing here can promise under 800 ms.
+Next best step if wanted: stream the AI's answer sentence by sentence (server-sent events) and start the device voice on the first sentence.

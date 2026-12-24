@@ -7,6 +7,8 @@ export interface Speaker {
   stop(): void;
   /** Loudness 0..1 of what is playing now (0 when silent). */
   level(): number;
+  /** How much of the current reply has been heard, 0..1 (to keep the memory honest after an interruption). */
+  progress?(): number;
 }
 
 type AudioContextLike = {
@@ -23,6 +25,7 @@ export function createBrowserSpeaker(): Speaker {
   let buffer: Uint8Array | null = null;
   let finish: (() => void) | null = null;
   let started = 0;
+  let spokenFraction = 0;
   let wired = false;
 
   function wire() {
@@ -72,11 +75,17 @@ export function createBrowserSpeaker(): Speaker {
         u.lang = language;
         started = Date.now();
         finish = resolve;
-        u.onend = done;
+        spokenFraction = 0;
+        u.onboundary = (ev) => { spokenFraction = text.length > 0 ? Math.min(1, ev.charIndex / text.length) : 0; };
+        u.onend = () => { spokenFraction = 1; done(); };
         u.onerror = done;
         synth.cancel();
         synth.speak(u);
       });
+    },
+    progress() {
+      if (spokenFraction > 0) return spokenFraction;
+      return element.duration > 0 && Number.isFinite(element.duration) ? Math.min(1, element.currentTime / element.duration) : 0;
     },
     stop() {
       element.pause();

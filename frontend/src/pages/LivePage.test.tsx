@@ -73,7 +73,7 @@ describe("LivePage", () => {
     expect((await screen.findAllByText("Hello, I am Mira!")).length).toBeGreaterThan(0);
     expect(api.liveTurn.mock.calls[0]![0]).toMatchObject({ character: "mira", text: "", history: [], mode: "chat" });
     await waitFor(() => expect(speaker.played).toEqual(["/api/v1/audio/abc.wav"]));
-    expect(screen.getByRole("status")).toHaveTextContent("Speaking");
+    expect(screen.getByRole("status")).toHaveTextContent("is speaking");
     api.liveTurn.mockResolvedValueOnce(reply("Apples are great! Which colour?"));
     await act(async () => endSound());
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Listening"));
@@ -125,6 +125,7 @@ describe("LivePage", () => {
     const { endSound } = setup();
     await userEvent.click(await screen.findByRole("button", { name: /Start the call/ }));
     await screen.findAllByText("Hello, I am Mira!");
+    await userEvent.click(screen.getByRole("checkbox", { name: /character instead of the orb/ }));
     await waitFor(() => expect(Number(screen.getByTestId("avatar-mouth").getAttribute("ry"))).toBeGreaterThan(3));
     await act(async () => endSound());
     await waitFor(() => expect(screen.getByTestId("avatar-mouth").getAttribute("ry")).toBe("3"));

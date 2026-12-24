@@ -3,20 +3,24 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { ApiClient } from "../api/client";
 import type { LiveCharacter, SpeechInput } from "../api/types";
 import { CharacterAvatar, lookFor, type AvatarMood } from "../live/CharacterAvatar";
+import { AudioOrb, MicBars } from "../live/AudioOrb";
+import { useMicMonitor } from "../live/useMicMonitor";
 import { Icon } from "../ui/Icon";
 import { useLiveCall } from "../live/useLiveCall";
 import { createBrowserSpeaker, type Speaker } from "../voice/speaker";
 import { useLanguages } from "../voice/languages";
 import type { RecorderDeps } from "../voice/useRecorder";
 
-type Api = Pick<ApiClient, "getLiveCharacters" | "liveTurn" | "getSpeechInput" | "transcribe" | "getLanguages">;
+type Api = Pick<ApiClient, "getLiveCharacters" | "liveTurn" | "getSpeechInput" | "transcribe" | "getLanguages"> & Partial<Pick<ApiClient, "liveSpeak" | "getStatus">>;
+
+const PHASE_WORD = { idle: "waiting", listening: "listening", thinking: "thinking", speaking: "speaking" } as const;
 
 const PHASE_TEXT = {
   off: "",
   thinking: "Thinking…",
   speaking: "Speaking",
-  listening: "Listening… just talk, then pause",
-  hearing: "Got it, writing it down…",
+  listening: "Listening…",
+  hearing: "Listening…",
   waiting: "Your turn: type below",
 } as const;
 
@@ -52,6 +56,9 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
   const [captions, setCaptions] = useState(true);
   const [typed, setTyped] = useState("");
   const call = useLiveCall(api, own, recorderDeps);
+  const [stage, setStage] = useState<"orb" | "character">("orb");
+  // One microphone stream for the call: a real level for the "You" badge, and talking over the character stops it.
+  const mic = useMicMonitor({ active: call.phase !== "off", muted: call.muted, strict: call.phase === "speaking", onSpeechStart: call.bargeIn });
 
   useEffect(() => {
     api.getLiveCharacters().then(setCharacters).catch((e: unknown) => setLoadError(e instanceof Error ? e.message : "Could not load the characters."));
@@ -141,6 +148,7 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
   }
 
   const mood = moodOf(call.phase);
+  const orbColor = lookFor(character).shirt;
   return (
     <section className="live-stage" aria-live="polite" style={{ "--char": lookFor(character).shirt } as CSSProperties}>
       <div className={`vc mood-${mood}`}>
@@ -152,18 +160,27 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
         <div className="vc-avatar">
           <span className="ring ring-1" aria-hidden="true" />
           <span className="ring ring-2" aria-hidden="true" />
-          <CharacterAvatar characterId={character} mood={mood} level={() => own.level()} />
+          {stage === "orb" ? (
+            <AudioOrb mood={mood} color={orbColor} label={`${chosen?.name ?? "The character"} is ${PHASE_WORD[mood]}`} level={() => (mood === "speaking" ? own.level() : mood === "listening" ? mic.level() : 0)} />
+          ) : (
+            <CharacterAvatar characterId={character} mood={mood} level={() => own.level()} />
+          )}
         </div>
         {captions && call.last && <p className="vc-caption"><strong>{chosen?.name}</strong> {call.last.say}</p>}
         <div className={`vc-self ${call.phase === "listening" || call.phase === "hearing" ? "live" : ""}`} aria-hidden="true">
-          <span className="vc-self-bars"><i /><i /><i /><i /><i /></span>
+          <MicBars level={mic.level} muted={call.muted} />
           <small>{call.muted ? "Muted" : "You"}</small>
         </div>
       </div>
       <p role="status" className="call-status">
-        {PHASE_TEXT[call.phase]}
+        {call.muted && call.phase !== "thinking" && call.phase !== "speaking"
+          ? "Muted: type below or turn the microphone on"
+          : call.phase === "thinking" ? `${chosen?.name ?? "The AI"} is thinking…`
+          : call.phase === "speaking" ? `${chosen?.name ?? "The AI"} is speaking: talk to interrupt`
+          : PHASE_TEXT[call.phase]}
         {call.phase === "thinking" && call.waited >= 3 ? ` ${call.waited} s` : ""}
       </p>
+      {call.interim && <p className="vc-interim" aria-live="off">You: {call.interim}</p>}
       {call.phase === "thinking" && call.diagnosis && <p className="notice">{call.diagnosis} You can keep typing: a new message replaces this one.</p>}
       {call.error && (
         <p role="alert" className="notice notice-error">
@@ -187,6 +204,7 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
       </div>
 
       <label className="switch-row"><input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} /> Show captions</label>
+      <label className="switch-row"><input type="checkbox" checked={stage === "character"} onChange={(e) => setStage(e.target.checked ? "character" : "orb")} /> Show the character instead of the orb</label>
       {captions && call.last && (call.last.explain || call.last.correction) && (
         <div className="bubble-thread live-captions">
           {call.last.explain && <p className="bubble bubble-note">{call.last.explain}</p>}
