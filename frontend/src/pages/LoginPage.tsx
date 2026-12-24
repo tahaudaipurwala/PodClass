@@ -1,3 +1,4 @@
+import { Icon, LogoMark } from "../ui/Icon";
 import { useState, type FormEvent } from "react";
 import type { ApiClient } from "../api/client";
 import type { AuthState } from "../api/types";
@@ -9,6 +10,7 @@ export function LoginPage({ api, onSignedIn }: { api: Pick<ApiClient, "authLogin
   const [password, setPassword] = useState("");
   const [invite, setInvite] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -25,24 +27,40 @@ export function LoginPage({ api, onSignedIn }: { api: Pick<ApiClient, "authLogin
   }
 
   return (
-    <main id="main" tabIndex={-1}>
-      <section className="card">
+    <main id="main" tabIndex={-1} className="auth-page">
+      <aside className="auth-art" aria-hidden="true">
+        <span className="auth-logo"><LogoMark size={44} /> PodClass</span>
+        <h2>Learn by listening, not just reading.</h2>
+        <ul>
+          <li><Icon name="lesson" size={20} /> Your notes become a spoken class</li>
+          <li><Icon name="live" size={20} /> Talk to a character and practise out loud</li>
+          <li><Icon name="quiz" size={20} /> Quizzes and a study plan that fit your exam</li>
+        </ul>
+        <span className="auth-wave"><i /><i /><i /><i /><i /><i /><i /><i /><i /></span>
+      </aside>
+      <section className="card auth-card">
         <h1>{mode === "login" ? "Sign in to PodClass" : "Create your account"}</h1>
+        <p className="muted">{mode === "login" ? "Welcome back. Your lessons are waiting." : "It takes a minute. Your lessons stay private to you."}</p>
         <form onSubmit={(e) => void submit(e)}>
           <label htmlFor="username">Username</label>
           <input id="username" name="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} />
           <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={mode === "register" ? 10 : 1}
-            maxLength={200}
-          />
+          <div className="password-box">
+            <input
+              id="password"
+              name="password"
+              type={show ? "text" : "password"}
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={mode === "register" ? 10 : 1}
+              maxLength={200}
+            />
+            <button type="button" className="link-button show-pw" aria-pressed={show} onClick={() => setShow(!show)}>
+              {show ? "Hide" : "Show"}<span className="visually-hidden"> the password</span>
+            </button>
+          </div>
           {mode === "register" && (
             <>
               <p className="muted">At least 10 characters. The first account on a new server needs no invite code; after that, ask the owner for one.</p>
@@ -51,15 +69,15 @@ export function LoginPage({ api, onSignedIn }: { api: Pick<ApiClient, "authLogin
             </>
           )}
           {error !== null && (
-            <p role="alert" className="error">
+            <p role="alert" className="notice notice-error">
               {error}
             </p>
           )}
-          <button type="submit" disabled={busy}>
+          <button type="submit" className="primary start-call" disabled={busy}>
             {mode === "login" ? "Sign in" : "Create account"}
           </button>
         </form>
-        <p>
+        <p className="auth-switch">
           <button type="button" className="link-button" onClick={() => setMode(mode === "login" ? "register" : "login")}>
             {mode === "login" ? "I need an account" : "I already have an account"}
           </button>

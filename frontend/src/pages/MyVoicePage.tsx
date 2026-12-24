@@ -2,6 +2,7 @@ import { Loading } from "../ui/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient } from "../api/client";
 import type { OwnVoicesState } from "../api/types";
+import { Icon } from "../ui/Icon";
 import { useRecorder, MAX_RECORDING_SECONDS, type RecorderDeps } from "../voice/useRecorder";
 
 type Api = Pick<ApiClient, "getOwnVoices" | "getConsentStatement" | "createOwnVoice" | "deleteOwnVoice" | "ownVoiceSampleUrl">;
@@ -45,16 +46,26 @@ function Take({ label, blob, onRedo, onRecord, recording, seconds, disabled }: {
       if (url.current) URL.revokeObjectURL(url.current);
     };
   }, [blob]);
+  const pct = Math.min(100, (seconds / MAX_RECORDING_SECONDS) * 100);
   return (
-    <div className="row">
-      <button type="button" onClick={onRecord} disabled={disabled && !recording}>
-        {recording ? `Stop (${seconds.toFixed(0)} s)` : blob ? `Record ${label} again` : `Record ${label}`}
-      </button>
+    <div className={`take${recording ? " take-rec" : ""}${blob && !recording ? " take-done" : ""}`}>
+      <div className="take-main">
+        <button type="button" className={`rec-btn${recording ? " on" : ""}`} onClick={onRecord} disabled={disabled && !recording}>
+          <span className="rec-dot" aria-hidden="true">{recording ? <Icon name="stop" size={16} /> : <Icon name="record" size={22} />}</span>
+          {recording ? `Stop (${seconds.toFixed(0)} s)` : blob ? `Record ${label} again` : `Record ${label}`}
+        </button>
+        {recording && (
+          <div className="rec-live" aria-hidden="true">
+            <span className="bars"><i /><i /><i /><i /><i /><i /><i /></span>
+            <span className="meter"><i style={{ width: `${pct}%` }} /></span>
+          </div>
+        )}
+      </div>
       {blob && !recording && (
-        <>
+        <div className="take-review">
           {src && <audio controls src={src} aria-label={`Your ${label}`} />}
           <button type="button" onClick={onRedo}>Discard</button>
-        </>
+        </div>
       )}
     </div>
   );
@@ -162,14 +173,16 @@ export function MyVoicePage({ api, recorderDeps }: { api: Api; recorderDeps?: Re
   const ready = !!sample && !!consent && agreed && name.trim() !== "" && statement !== "" && !busy;
 
   return (
-    <section className="page">
-      <h1>My voice</h1>
-      <p className="muted">
-        Record yourself and PodClass can speak lessons and podcasts in a synthetic copy of <em>your own</em> voice. Only
-        record your own voice. You can delete it at any time.
-      </p>
+    <section className="page voice-page">
+      <header className="page-head">
+        <h1>My voice</h1>
+        <p className="muted">
+          Record yourself and PodClass can speak lessons and podcasts in a synthetic copy of <em>your own</em> voice. Only
+          record your own voice. You can delete it at any time.
+        </p>
+      </header>
       {!state.addonReady && (
-        <p role="status" className="card">
+        <p role="status" className="notice">
           The voice add-on is not running on this server, so a new voice can be saved but not spoken yet. Setup steps are in
           docs/OWN_VOICE.md (start <code>tools/clone_service/server.py</code> and set <code>PODCLASS_CLONE_URL</code>).
         </p>
@@ -178,14 +191,21 @@ export function MyVoicePage({ api, recorderDeps }: { api: Api; recorderDeps?: Re
       <section className="card" aria-labelledby="my-voices-heading">
         <h2 id="my-voices-heading">Your voices</h2>
         {state.voices.length === 0 ? (
-          <p className="muted">None yet.</p>
+          <div className="empty">
+            <Icon name="voice" size={40} />
+            <p className="muted">None yet. Add your first voice below.</p>
+          </div>
         ) : (
-          <ul>
+          <ul className="voice-list">
             {state.voices.map((v) => (
-              <li key={v.id}>
-                <strong>{v.name}</strong> · {languageName(v.language)} · {(v.sampleMs / 1000).toFixed(0)} s sample{" "}
-                <audio controls preload="none" src={api.ownVoiceSampleUrl(v.id)} aria-label={`Sample of ${v.name}`} />{" "}
-                <button type="button" onClick={() => void remove(v.id)} disabled={busy} aria-label={`Delete ${v.name}`}>Delete</button>
+              <li key={v.id} className="voice-card">
+                <span className="voice-initial" aria-hidden="true">{v.name.slice(0, 1).toUpperCase()}</span>
+                <div className="voice-meta">
+                  <strong>{v.name}</strong>
+                  <span className="muted">{languageName(v.language)} · {(v.sampleMs / 1000).toFixed(0)} s sample</span>
+                  <audio controls preload="none" src={api.ownVoiceSampleUrl(v.id)} aria-label={`Sample of ${v.name}`} />
+                </div>
+                <button type="button" className="icon-btn" onClick={() => void remove(v.id)} disabled={busy} aria-label={`Delete ${v.name}`}>Delete</button>
               </li>
             ))}
           </ul>
@@ -207,7 +227,7 @@ export function MyVoicePage({ api, recorderDeps }: { api: Api; recorderDeps?: Re
               ))}
             </select>
 
-            <h3>1. Read this aloud (10 to 30 seconds)</h3>
+            <h3 className="step"><span className="step-n" aria-hidden="true">1</span>Read this aloud (10 to 30 seconds)</h3>
             {readingText !== "" ? (
               <blockquote lang={language}>{readingText}</blockquote>
             ) : (
@@ -216,20 +236,20 @@ export function MyVoicePage({ api, recorderDeps }: { api: Api; recorderDeps?: Re
             <Take label="sample" blob={sample} recording={recording && which === "sample"} seconds={seconds} disabled={busy || recording}
               onRecord={() => void toggle("sample")} onRedo={() => setSample(null)} />
 
-            <h3>2. Say the consent sentence</h3>
+            <h3 className="step"><span className="step-n" aria-hidden="true">2</span>Say the consent sentence</h3>
             {statement ? <blockquote>{statement}</blockquote> : <p className="muted">Type your name above to see the sentence.</p>}
             <Take label="consent" blob={consent} recording={recording && which === "consent"} seconds={seconds} disabled={busy || recording || statement === ""}
               onRecord={() => void toggle("consent")} onRedo={() => setConsent(null)} />
-            {recorder.state.error && <p role="alert">{recorder.state.error}</p>}
+            {recorder.state.error && <p role="alert" className="notice notice-error">{recorder.state.error}</p>}
 
-            <label className="row">
+            <label className="agree">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} disabled={busy} />
               <span>I am the person speaking, and I agree to the sentence above.</span>
             </label>
-            <button type="button" onClick={() => void create()} disabled={!ready}>{busy ? "Saving…" : "Create my voice"}</button>
+            <button type="button" className="primary start-call" onClick={() => void create()} disabled={!ready}>{busy ? "Saving…" : "Create my voice"}</button>
           </>
         )}
-        {message && <p role="status">{message}</p>}
+        {message && <p role="status" className="notice">{message}</p>}
         <p className="muted">
           The server checks that you spoke the consent sentence. It cannot prove the voice belongs to you, so only use your
           own voice.

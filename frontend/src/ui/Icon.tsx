@@ -20,6 +20,16 @@ const PATHS: Record<string, ReactNode> = {
   share: <><circle cx="6" cy="12" r="2.5" /><circle cx="17.5" cy="6" r="2.5" /><circle cx="17.5" cy="18" r="2.5" /><path d="m8.2 10.8 7.1-3.6M8.2 13.2l7.1 3.6" /></>,
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></>,
   moon: <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" />,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>,
+  micoff: <><path d="M4 4l16 16" /><path d="M9 9v2a3 3 0 0 0 5 2.2M15 9.5V6a3 3 0 0 0-5.7-1.3" /><path d="M5.5 11a6.5 6.5 0 0 0 10.6 5M18.5 11a6.4 6.4 0 0 1-.4 2.2M12 17.5V21" /></>,
+  endcall: <path d="M3 14.5c5-4 13-4 18 0l-2 3-3.5-1.5v-2.2a11 11 0 0 0-7 0v2.2L5 17.5l-2-3Z" />,
+  send: <path d="M4 12 20 4l-4 16-4.5-6.5L4 12Zm7.5 1.5L20 4" />,
+  stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" />,
+  record: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3.5" fill="currentColor" /></>,
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  copy: <><rect x="8" y="8" width="11" height="12" rx="2.5" /><path d="M5 15V6a2 2 0 0 1 2-2h8" /></>,
+  play: <path d="M8 5.5v13l11-6.5-11-6.5Z" />,
+  user: <><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></>,
   arrow: <path d="M5 12h14m-5-5 5 5-5 5" />,
 };
 

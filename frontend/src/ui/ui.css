@@ -350,3 +350,251 @@ a.primary-link { display: inline-flex; align-items: center; min-height: 48px; pa
 .flow-packet { stroke: var(--accent-2); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 14 400; filter: drop-shadow(0 0 6px var(--accent-2)); animation: packet 3.2s linear infinite; }
 @keyframes packet { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -414; } }
 @media (prefers-reduced-motion: reduce) { .flow-packet { animation: none; stroke-dasharray: none; opacity: 0.4; } }
+
+/* ======================================================================
+   Form and control system (replaces the cramped first version)
+   ====================================================================== */
+label { font-size: 0.9rem; font-weight: 600; margin: 24px 0 8px; letter-spacing: 0.01em; }
+form > label:first-child, .card > label:first-child { margin-top: 0; }
+textarea, select, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]) {
+  background: color-mix(in srgb, var(--card) 70%, var(--bg)); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 16px;
+  min-height: 48px; line-height: 1.4; transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+textarea { min-height: 9rem; padding: 16px; line-height: 1.55; }
+textarea:hover, select:hover, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):hover { border-color: var(--control-border); }
+textarea:focus-visible, select:focus-visible, input:focus-visible {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+::placeholder { color: var(--muted); opacity: 0.85; }
+select { appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 22px) 50%, calc(100% - 16px) 50%; background-size: 6px 6px, 6px 6px; background-repeat: no-repeat; }
+input[type=file] { padding: 12px; border: 1.5px dashed var(--control-border); border-radius: 14px; background: color-mix(in srgb, var(--card) 70%, var(--bg)); }
+input[type=file]::file-selector-button { margin-right: 16px; min-height: 36px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--control-border); background: var(--card); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+textarea + .muted, input + .muted, select + .muted { margin-top: 8px; }
+form > .muted, .card > .muted { line-height: 1.5; }
+
+/* rows: fields and buttons sit side by side with a real gap and the same height */
+.row { gap: 16px; align-items: flex-end; }
+.row > label { margin: 0; }
+.row > button, .row > .button { flex: 0 0 auto; }
+@media (max-width: 767px) { .row > button, .row > .button { flex: 1 1 100%; } }
+
+/* buttons */
+button, .button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px; border-radius: 14px;
+  border: 1.5px solid var(--line); background: color-mix(in srgb, var(--card) 80%, var(--bg)); color: var(--text); font-weight: 600; text-decoration: none;
+}
+button:hover:not(:disabled), a.button:hover { border-color: var(--control-border); background: var(--card); }
+button.primary, a.primary-link {
+  border-color: transparent; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text); font-weight: 700;
+  box-shadow: 0 8px 20px -8px var(--accent);
+}
+button.primary:hover:not(:disabled) { filter: brightness(1.06); border-color: transparent; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+button svg { flex: none; }
+.input-form button.primary, form > button.primary:last-child { margin-top: 24px; }
+button.link-button { border: 0; background: none; box-shadow: none; padding: 0 4px; min-height: 44px; }
+
+/* radio groups become segmented pills; checkboxes become tidy rows. The real input stays (invisible, full size) so keyboards and screen readers work. */
+label:has(> input[type=radio]), label:has(> input[type=checkbox]) { display: flex; align-items: center; gap: 12px; margin: 0; font-weight: 500; font-size: 1rem; position: relative; cursor: pointer; min-height: 48px; }
+label:has(> input[type=radio]) { padding: 0 20px; border: 1.5px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--card) 70%, var(--bg)); transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s; }
+label:has(> input[type=radio]:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 700; }
+label:has(> input[type=radio]:focus-visible), label:has(> input[type=checkbox]:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+label > input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+label:has(> input[type=radio])::before { content: ""; flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--control-border); transition: border-color 0.2s, background 0.2s; }
+label:has(> input[type=radio]:checked)::before { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 45%, transparent 50%); }
+label > input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; }
+fieldset { border: 0; padding: 0; margin: 24px 0 0; min-width: 0; }
+fieldset > legend { font-size: 0.9rem; font-weight: 600; padding: 0; margin-bottom: 8px; }
+fieldset { display: grid; gap: 12px; }
+[role=radiogroup] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 12px; align-items: stretch; }
+
+/* top bar: icons and words no longer touch */
+.nav-link { gap: 8px; padding-inline: 16px; }
+.nav-link svg { flex: none; }
+.brand { display: inline-flex; align-items: center; gap: 12px; }
+.mono, .muted { text-wrap: pretty; }
+.muted { line-height: 1.5; }
+details { margin-top: 16px; } summary { padding: 8px 0; font-weight: 600; }
+
+/* ======================================================================
+   Shared page pieces, chat bubbles, composer
+   ====================================================================== */
+.page-head { margin-bottom: 24px; }
+.page-head h1 { margin-bottom: 8px; }
+.notice { display: block; padding: 12px 16px; border-radius: 14px; margin: 16px 0; background: color-mix(in srgb, var(--accent) 8%, var(--card)); border: 1px solid var(--glass-line); color: var(--text); font-size: 0.95rem; }
+.notice-error { border-color: var(--error); background: color-mix(in srgb, var(--error) 8%, var(--card)); }
+.field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0 16px; margin-top: 8px; }
+.field-grid > div > label:first-child { margin-top: 16px; }
+.switch-row { display: flex; align-items: center; gap: 12px; margin: 16px 0; font-weight: 500; min-height: 48px; }
+
+.bubble-thread { display: grid; gap: 12px; list-style: none; padding: 0; margin: 16px 0; }
+.bubble { position: relative; margin: 0; padding: 12px 16px; border-radius: 20px; max-width: min(100%, 36rem); line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+.bubble > strong { display: block; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.bubble-them { justify-self: start; background: color-mix(in srgb, var(--card) 85%, var(--bg)); border: 1px solid var(--line); border-bottom-left-radius: 6px; }
+.bubble-me { justify-self: end; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text); border-bottom-right-radius: 6px; }
+.bubble-me > strong { color: inherit; opacity: 0.85; }
+.bubble-note { justify-self: start; background: transparent; border: 1px dashed var(--control-border); color: var(--muted); }
+.bubble-fix { justify-self: start; border-left: 0; background: color-mix(in srgb, var(--accent) 10%, var(--card)); border: 1px solid var(--glass-line); }
+
+/* a rounded input with the send button INSIDE it, like a chat app */
+.composer { position: relative; display: block; margin: 16px 0 0; }
+.composer input, .composer textarea { padding-right: 64px; border-radius: 999px; min-height: 56px; background: var(--card); }
+.composer textarea { border-radius: 24px; min-height: 56px; max-height: 12rem; padding: 16px 64px 16px 20px; resize: none; }
+.composer .send { position: absolute; right: 8px; top: 8px; width: 40px; min-height: 40px; height: 40px; padding: 0; border-radius: 50%; }
+
+/* ======================================================================
+   Live call
+   ====================================================================== */
+.live-setup, .live-stage { max-width: 46rem; margin-inline: auto; }
+.character-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); gap: 16px; margin-bottom: 24px; }
+.char-card {
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 0 12px 16px; min-height: 0; text-align: center; overflow: hidden;
+  border-radius: 24px; border: 1.5px solid var(--line); background: var(--card); transition: transform 0.35s var(--ease-spring), border-color 0.2s, box-shadow 0.3s;
+}
+.char-art { display: grid; place-items: end center; width: calc(100% + 24px); margin: 0 -12px 8px; padding-top: 16px; height: 10.5rem; overflow: hidden;
+  background: radial-gradient(circle at 50% 80%, color-mix(in srgb, var(--char, var(--accent)) 38%, transparent), color-mix(in srgb, var(--char, var(--accent)) 8%, var(--card)) 70%); }
+.char-art .avatar { width: 11rem; height: auto; margin-bottom: -3.4rem; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.25)); }
+.char-card strong { font-size: 1.05rem; }
+.char-card .muted { font-size: 0.85rem; margin: 0; }
+.char-tick { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-text); transform: scale(0); transition: transform 0.35s var(--ease-spring); }
+.char-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow); outline: none; }
+.char-card[aria-pressed="true"] .char-tick { transform: scale(1); }
+@media (hover: hover) { .char-card:hover { transform: translateY(-4px); } }
+.start-call { width: 100%; margin-top: 24px; min-height: 56px; font-size: 1.05rem; }
+.live-options .row[role=radiogroup] { margin-bottom: 8px; }
+
+.live-stage { text-align: center; padding: 24px 16px 32px; border-radius: 32px; border: 1px solid var(--glass-line);
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--char, var(--accent)) 30%, transparent), transparent 60%), color-mix(in srgb, var(--card) 88%, var(--bg)); box-shadow: var(--shadow); }
+.call-head { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.call-head h1 { margin: 0; }
+.phase-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.phase-speaking { background: #22c55e; animation: pulse-dot 1s infinite; }
+.phase-listening { background: var(--accent); animation: pulse-dot 1.4s infinite; }
+.phase-thinking { background: #f5b942; animation: pulse-dot 0.7s infinite; }
+@keyframes pulse-dot { 50% { transform: scale(1.6); opacity: 0.55; } }
+.live-frame { position: relative; display: grid; place-items: end center; width: min(78vw, 17rem); aspect-ratio: 1; margin: 24px auto 48px; border-radius: 50%; overflow: visible;
+  background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--char, var(--accent)) 45%, transparent), color-mix(in srgb, var(--char, var(--accent)) 10%, var(--card)) 72%); border: 0; padding: 0; }
+.live-frame .avatar { position: relative; width: 82%; height: auto; margin-bottom: -2%; clip-path: inset(-20% 0 0 0 round 0 0 50% 50%); }
+.live-frame .ring { position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--char, var(--accent)); opacity: 0; pointer-events: none; }
+.mood-speaking .ring-1 { animation: ring-out 1.6s ease-out infinite; }
+.mood-speaking .ring-2 { animation: ring-out 1.6s ease-out 0.8s infinite; }
+.mood-listening .ring-1 { opacity: 0.7; animation: ring-breathe 2.2s ease-in-out infinite; }
+@keyframes ring-out { from { transform: scale(1); opacity: 0.8; } to { transform: scale(1.35); opacity: 0; } }
+@keyframes ring-breathe { 50% { transform: scale(1.06); opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .live-frame .ring { animation: none !important; } }
+.call-status { font-weight: 600; margin: 8px 0 16px; min-height: 1.6em; }
+.call-controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; margin: 16px 0 8px; }
+.call-controls .round { flex-direction: column; gap: 8px; width: 5.5rem; min-height: 5.5rem; padding: 12px 4px; border-radius: 24px; font-size: 0.78rem; line-height: 1.2; text-align: center; }
+.call-controls .round span { display: block; max-width: 100%; text-wrap: balance; }
+.call-controls .round[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, var(--card)); border-color: var(--accent); }
+.call-controls .end { background: #c62d3f; border-color: #c62d3f; color: #fff; }
+.call-controls .end:hover:not(:disabled) { background: #a82335; border-color: #a82335; }
+.live-stage .switch-row { justify-content: center; }
+.live-captions { text-align: left; }
+.call-log { text-align: left; }
+.call-log summary { text-align: center; }
+
+/* ======================================================================
+   Chat pages (Agent): a thread, suggestion cards, and a composer pinned to the bottom
+   ====================================================================== */
+.chat-page { max-width: 48rem; margin-inline: auto; display: flex; flex-direction: column; min-height: calc(100dvh - 11rem); }
+.chat-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.chat-title { display: flex; gap: 16px; align-items: flex-start; min-width: 0; }
+.chat-title h1 { margin: 0 0 4px; }
+.chat-title .muted { margin: 0; }
+.agent-badge { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; color: var(--accent-text); background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 8px 20px -8px var(--accent); }
+.chat-empty { text-align: center; padding: 32px 0 8px; }
+.chat-empty h2 { font-size: clamp(1.4rem, 1.1rem + 1.5vw, 2rem); margin-bottom: 8px; }
+.suggestion-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 24px 16px; margin-top: 24px; text-align: left; align-items: start; }
+.suggestion-group { display: grid; gap: 8px; }
+.suggestion-group > strong { font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.suggestion { justify-content: flex-start; text-align: left; min-height: 56px; height: auto; padding: 12px 16px; font-weight: 500; line-height: 1.4; border-radius: 16px; background: var(--card); }
+@media (hover: hover) { .suggestion:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--accent); } }
+.agent-log { flex: 1; align-content: start; margin: 24px 0 8px; }
+.agent-log .bubble-them { background: transparent; border: 0; border-radius: 0; padding: 0 0 0 52px; position: relative; max-width: 100%; }
+.agent-log .bubble-them::before { content: ""; position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 12px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+.agent-log .bubble-them > strong { margin-bottom: 4px; }
+.tool-chip { justify-self: start; max-width: 100%; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--card) 70%, var(--bg)); font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; margin-left: 52px; list-style: none; }
+.tool-chip .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.8rem; }
+.agent-approval { margin: 16px 0; padding: 16px; border-radius: 20px; border: 1.5px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.agent-approval .row > * { flex: 0 0 auto; }
+.typing { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.9rem; margin: 8px 0; }
+.typing-dots { display: inline-flex; gap: 4px; } .typing-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: typing 1.2s infinite; }
+.typing-dots i:nth-child(2) { animation-delay: 0.15s; } .typing-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing { 0%, 60%, 100% { transform: none; opacity: 0.4; } 30% { transform: translateY(-5px); opacity: 1; } }
+.chat-composer { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 8px); margin-top: auto; padding-top: 8px; background: linear-gradient(transparent, var(--bg) 24%); }
+.chat-composer textarea { box-shadow: var(--shadow); }
+.composer-box { position: relative; }
+.chat-composer .send { top: auto; bottom: 8px; }
+.composer-hint { text-align: center; margin: 8px 0 0; font-size: 0.8rem; }
+@media (max-width: 767px) { .chat-page { min-height: calc(100dvh - 14rem); } .chat-composer { bottom: calc(80px + env(safe-area-inset-bottom)); } }
+
+/* ======================================================================
+   My voice: voice cards and a recording studio
+   ====================================================================== */
+.voice-page { max-width: 46rem; margin-inline: auto; }
+.voice-list { list-style: none; display: grid; gap: 16px; padding: 0; margin: 16px 0 0; }
+.voice-card { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 20px; border: 1px solid var(--line); background: color-mix(in srgb, var(--card) 70%, var(--bg)); }
+.voice-initial { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; font-weight: 800; font-size: 1.3rem; color: var(--accent-text); background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+.voice-meta { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.voice-meta audio { width: 100%; max-width: 22rem; height: 40px; }
+.icon-btn { flex: none; min-height: 40px; padding: 0 16px; }
+@media (max-width: 767px) { .voice-card { flex-wrap: wrap; } .icon-btn { width: 100%; } }
+.step { display: flex; align-items: center; gap: 12px; margin: 32px 0 16px; font-size: 1.1rem; }
+.step-n { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-text); font-weight: 800; font-size: 0.95rem; }
+blockquote { margin: 0 0 16px; padding: 16px 20px; border-radius: 16px; border: 1px solid var(--glass-line); background: color-mix(in srgb, var(--accent) 7%, var(--card)); font-size: 1.1rem; line-height: 1.7; }
+.take { display: grid; gap: 16px; padding: 16px; border-radius: 20px; border: 1.5px dashed var(--control-border); background: color-mix(in srgb, var(--card) 60%, var(--bg)); }
+.take-rec { border-style: solid; border-color: #d92b4a; background: color-mix(in srgb, #d92b4a 6%, var(--card)); }
+.take-done { border-style: solid; border-color: color-mix(in srgb, #1f9d6b 60%, var(--line)); }
+.take-main { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.rec-btn { min-height: 56px; padding: 0 24px 0 12px; border-radius: 999px; }
+.rec-dot { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #d92b4a; color: #fff; }
+.rec-btn.on { border-color: #d92b4a; }
+.rec-btn.on .rec-dot { animation: rec-pulse 1.2s ease-in-out infinite; }
+@keyframes rec-pulse { 0% { box-shadow: 0 0 0 0 rgba(217, 43, 74, 0.5); } 100% { box-shadow: 0 0 0 14px rgba(217, 43, 74, 0); } }
+.rec-live { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 10rem; }
+.bars { display: inline-flex; align-items: center; gap: 4px; height: 32px; }
+.bars i { width: 4px; height: 100%; border-radius: 2px; background: #d92b4a; transform-origin: center; animation: bar 0.9s ease-in-out infinite; }
+.bars i:nth-child(2) { animation-delay: 0.1s; } .bars i:nth-child(3) { animation-delay: 0.2s; } .bars i:nth-child(4) { animation-delay: 0.3s; } .bars i:nth-child(5) { animation-delay: 0.15s; } .bars i:nth-child(6) { animation-delay: 0.25s; } .bars i:nth-child(7) { animation-delay: 0.05s; }
+@keyframes bar { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+.meter { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; background: #d92b4a; transition: width 0.3s linear; }
+.take-review { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.take-review audio { flex: 1; min-width: 12rem; height: 44px; }
+.agree { display: flex; align-items: flex-start; gap: 12px; margin: 32px 0 0; padding: 16px; border-radius: 16px; border: 1px solid var(--line); font-weight: 500; line-height: 1.5; cursor: pointer; }
+.agree input { margin-top: 2px; }
+@media (prefers-reduced-motion: reduce) { .bars i, .rec-btn.on .rec-dot { animation: none; } }
+
+/* ======================================================================
+   Sign in / create account
+   ====================================================================== */
+.auth-page { display: grid; grid-template-columns: 1fr; gap: 24px; max-width: 64rem; margin: 0 auto; padding: 24px 16px 48px; min-height: 100dvh; align-content: center; align-items: stretch; }
+.auth-art { display: none; position: relative; overflow: hidden; padding: 48px 40px; border-radius: 32px; color: #fff; background: linear-gradient(150deg, #c2410c, #9f1239 85%); box-shadow: var(--shadow); }
+.auth-art::before { content: ""; position: absolute; width: 22rem; height: 22rem; right: -8rem; bottom: -8rem; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.28), transparent 70%); }
+.auth-logo { display: inline-flex; align-items: center; gap: 12px; font-weight: 800; font-size: 1.3rem; }
+.auth-art h2 { font-size: clamp(1.8rem, 1.2rem + 1.6vw, 2.6rem); line-height: 1.15; margin: 48px 0 24px; color: #fff; text-wrap: balance; }
+.auth-art ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; font-weight: 500; }
+.auth-art li { display: flex; align-items: center; gap: 12px; }
+.auth-wave { position: absolute; left: 40px; bottom: 40px; display: flex; align-items: flex-end; gap: 6px; height: 56px; }
+.auth-wave i { width: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.85); height: 100%; transform-origin: bottom; animation: bar 1.4s ease-in-out infinite; }
+.auth-wave i:nth-child(odd) { animation-delay: 0.2s; } .auth-wave i:nth-child(3n) { animation-delay: 0.45s; } .auth-wave i:nth-child(4n) { animation-delay: 0.7s; }
+.auth-card { align-self: center; padding: 32px 24px; margin: 0; }
+.auth-card h1 { margin-bottom: 8px; }
+.password-box { position: relative; }
+.password-box input { padding-right: 80px; }
+.show-pw { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); min-height: 40px; padding: 0 12px; font-weight: 700; }
+.auth-switch { text-align: center; margin: 16px 0 0; }
+@media (min-width: 900px) { .auth-page { grid-template-columns: 1.05fr 1fr; gap: 32px; } .auth-art { display: block; } .auth-card { padding: 48px 40px; } }
+@media (prefers-reduced-motion: reduce) { .auth-wave i { animation: none; transform: scaleY(0.6); } }
+
+/* ---- Settings polish (T41) ---- */
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: stretch; margin: 20px 0; }
+.settings-grid > .card { margin: 0; height: 100%; }
+.settings-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; justify-content: space-between; }
+.settings-head > p { flex: 1 1 22rem; margin: 0; }
+.settings .button-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.settings .status-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+.settings .status-row { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--surface, transparent) 60%, transparent); border: 1px solid var(--border, rgba(128,128,128,.25)); }
+
+.agree input[type="checkbox"], .switch-row input[type="checkbox"] { width: 26px; height: 26px; min-width: 26px; min-height: 26px; }
