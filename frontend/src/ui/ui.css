@@ -623,3 +623,14 @@ blockquote { margin: 0 0 16px; padding: 16px 20px; border-radius: 16px; border: 
 .page-wipe i:nth-child(1) { --n: 0; } .page-wipe i:nth-child(2) { --n: 1; } .page-wipe i:nth-child(3) { --n: 2; } .page-wipe i:nth-child(4) { --n: 3; } .page-wipe i:nth-child(5) { --n: 4; }
 @keyframes wipe { 0% { transform: translateY(-101%); } 45%, 55% { transform: translateY(0); } 100% { transform: translateY(101%); } }
 @media (prefers-reduced-motion: reduce) { .page-wipe, .cursor-ring { display: none; } }
+
+/* ---- Home form: photo and PDF side by side, under the notes (T43) ---- */
+.import-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; margin-top: 8px; }
+.import-grid > * { min-width: 0; }
+@media (max-width: 767px) { .import-grid { grid-template-columns: 1fr; } }
+.tile-text { min-width: 0; }
+@media (max-width: 767px) { .tiles > li { flex-basis: 86%; } .tile-link { align-items: flex-start; } }
+.char-art .avatar { max-width: none; width: 10rem; margin-bottom: -2.4rem; }
+@media (max-width: 480px) { .char-art .avatar { width: 8.6rem; margin-bottom: -2rem; } .char-art { height: 9.4rem; } }
+@media (min-width: 900px) { .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.settings-tiles { margin-bottom: 4px; }

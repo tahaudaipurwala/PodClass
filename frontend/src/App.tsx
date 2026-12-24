@@ -89,6 +89,7 @@ export function App() {
   usePointerEffects();
   useScrollProgress();
   usePageWipe();
+  useEffect(() => { window.scrollTo(0, 0); }, [window.location.hash]); // a new page starts at the top
   useVelocityCursor();
   usePageChrome(route.page + ("id" in route ? `:${route.id}` : ""));
   const native = useMemo(() => isNativeApp(), []);

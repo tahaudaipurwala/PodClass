@@ -105,6 +105,23 @@ export function InputPage({ api, onCreated, store, createAudio, initialPreferenc
       <h1>Turn your notes into a lesson</h1>
       <p className="muted">Paste text from your notes or textbook. PodClass explains it step by step and reads it aloud.</p>
 
+      <label htmlFor={ids.notes}>Your notes</label>
+      <textarea
+        id={ids.notes}
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        rows={8}
+        placeholder="For example: Ohm's law says V = I R ..."
+        aria-describedby={ids.count}
+        aria-invalid={tooLong}
+        disabled={busy}
+      />
+      <p id={ids.count} className={tooLong ? "error" : "muted"}>
+        {characters.toLocaleString("en-US")} / {MAX_NOTES_CHARACTERS.toLocaleString("en-US")} characters
+        {tooLong ? " — too long; please shorten it" : ""}
+      </p>
+
+      <div className="import-grid">
       <PhotoNotes
         api={api}
         language={language}
@@ -122,22 +139,7 @@ export function InputPage({ api, onCreated, store, createAudio, initialPreferenc
           document.getElementById(ids.notes)?.focus();
         }}
       />
-
-      <label htmlFor={ids.notes}>Your notes</label>
-      <textarea
-        id={ids.notes}
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
-        rows={10}
-        placeholder="For example: Ohm's law says V = I R ..."
-        aria-describedby={ids.count}
-        aria-invalid={tooLong}
-        disabled={busy}
-      />
-      <p id={ids.count} className={tooLong ? "error" : "muted"}>
-        {characters.toLocaleString("en-US")} / {MAX_NOTES_CHARACTERS.toLocaleString("en-US")} characters
-        {tooLong ? " — too long; please shorten it" : ""}
-      </p>
+      </div>
 
       <div className="row">
         <div>
