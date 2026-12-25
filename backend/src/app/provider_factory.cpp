@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <iostream>
+#include <thread>
 #include <vector>
 
 #include "providers/anthropic/anthropic_provider.hpp"
@@ -146,6 +147,9 @@ Result<std::unique_ptr<providers::ITTSEngine>> make_local_tts(const config::Sett
     config.model_dir = settings.tts_model_dir;
     config.packs_dir = settings.voice_packs_dir;
     config.lexicon = settings.tts_lexicon;
+    // Local voices are computed one sentence at a time, so more threads per sentence is the speed-up that is safe:
+    // half the machine's cores (2 to 6). The old fixed 2 left most of a modern PC idle while a podcast was voiced.
+    config.num_threads = static_cast<int>(std::clamp(std::thread::hardware_concurrency() / 2U, 2U, 6U));
     // Hindi needs espeak-ng. Without it English still works and Hindi lessons stay text-only.
     if (auto phonemizer = providers::make_espeak_phonemizer(settings.espeak_path.empty() ? "espeak-ng"
                                                                                          : settings.espeak_path)) {

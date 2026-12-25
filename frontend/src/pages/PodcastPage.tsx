@@ -1,7 +1,8 @@
 import { Loading } from "../ui/Skeleton";
 import { PodcastExport } from "../export/PodcastExport";
 import { useEffect, useId, useRef, useState } from "react";
-import { type ApiClient } from "../api/client";
+import { ApiError, type ApiClient } from "../api/client";
+import { ListenCard } from "../podcast/ListenCard";
 import type { HostRole, Podcast, VoiceList } from "../api/types";
 import { isBusy, usePodcast } from "../podcast/usePodcast";
 import { ROLE_LABEL, rolesOf, turnAt, turnStarts, voicedCount } from "../podcast/roles";
@@ -34,6 +35,7 @@ export function PodcastPage({ api, podcastId, onGone, pollMs }: PodcastPageProps
   const [draft, setDraft] = useState<Draft | null>(null);
   const [problem, setProblem] = useState<string | null>(null); // the last action that failed
   const [saving, setSaving] = useState(false);
+  const [voiceMissing, setVoiceMissing] = useState(false); // the server has no voice for this language
   const [current, setCurrent] = useState(-1);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const titleId = useId();
@@ -55,7 +57,10 @@ export function PodcastPage({ api, podcastId, onGone, pollMs }: PodcastPageProps
     if (podcast === null || autoStarted.current) return;
     if (podcast.status === "ready" && podcast.audio.status === "none" && podcast.turns.every((t) => t.audio_url === null)) {
       autoStarted.current = true;
-      api.renderPodcast(podcastId).then(state.refresh, (e: unknown) => setProblem(podcastMessage(e)));
+      api.renderPodcast(podcastId).then(state.refresh, (e: unknown) => {
+        if (e instanceof ApiError && e.code === "voice_unavailable") setVoiceMissing(true); // the Listen card offers the device voice instead
+        else setProblem(podcastMessage(e));
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [podcast, api, podcastId]);
@@ -95,7 +100,8 @@ export function PodcastPage({ api, podcastId, onGone, pollMs }: PodcastPageProps
     try {
       await work();
     } catch (e) {
-      setProblem(podcastMessage(e));
+      if (e instanceof ApiError && e.code === "voice_unavailable") setVoiceMissing(true);
+      else setProblem(podcastMessage(e));
     }
   }
 
@@ -160,6 +166,7 @@ export function PodcastPage({ api, podcastId, onGone, pollMs }: PodcastPageProps
 
       {podcast.status === "ready" && (
         <>
+          <ListenCard podcast={podcast} resolve={(u) => api.audioUrl(u)} serverVoiceMissing={voiceMissing} />
           <section className="card" aria-labelledby="audio-heading">
             <h2 id="audio-heading">Episode</h2>
             {rendering && (

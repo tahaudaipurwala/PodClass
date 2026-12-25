@@ -120,6 +120,12 @@ export function PodcastStudioPage({ api, onCreated }: PodcastStudioPageProps) {
               }}
               disabled={busy}
             />
+            {languages.find((l) => l.code === language)?.speech === false && (
+              <p className="muted engine-note" role="status">
+                This server has no {languages.find((l) => l.code === language)?.name} voice installed yet. The script is still written in that language, and you
+                can listen at once with your device's own voice.
+              </p>
+            )}
           </div>
           <div>
             <label htmlFor={ids.minutes}>Length in minutes</label>
