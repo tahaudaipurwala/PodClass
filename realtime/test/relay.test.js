@@ -142,6 +142,52 @@ test("a dead Gemini connection becomes a readable error, not silence", async () 
   await new Promise((r) => ws.on("open", r));
   ws.send(JSON.stringify({ type: "start" }));
   await until(() => got.some((m) => m.type === "error"));
-  assert.match(got.find((m) => m.type === "error").message, /Could not reach the voice service/);
+  assert.match(got.find((m) => m.type === "error").message, /refused every model/);
   relay.wss.close(); relay.server.close();
+});
+
+test("a model Google rejects is skipped: next model (and a minimal setup) is tried, the student never notices", async () => {
+  const seen = [];
+  const wss = new WebSocketServer({ port: 0 });
+  wss.on("connection", (ws) => {
+    ws.on("message", (raw) => {
+      const m = JSON.parse(raw.toString());
+      seen.push(m);
+      if (m.setup) {
+        if (m.setup.model === "models/bad-model") return ws.close(1008, "model not found");
+        if (m.setup.model === "models/picky" && m.setup.realtimeInputConfig) return ws.close(1007, "unknown field");
+        ws.send(JSON.stringify({ setupComplete: {} }));
+      }
+    });
+  });
+  const relay = createRelay({ apiKey: "K", geminiUrl: `ws://127.0.0.1:${wss.address().port}`, model: "bad-model, picky ,good" });
+  await new Promise((r) => relay.server.listen(0, "127.0.0.1", r));
+  const ws = new WebSocket(`ws://127.0.0.1:${relay.server.address().port}/api/live-call`);
+  const got = [];
+  ws.on("message", (d, bin) => { if (!bin) got.push(JSON.parse(d.toString())); });
+  await new Promise((r) => ws.on("open", r));
+  ws.send(JSON.stringify({ type: "start" }));
+  await until(() => got.some((m) => m.type === "ready"));
+  assert.equal(got.find((m) => m.type === "ready").model, "picky", "picky works once the optional VAD fields are left out");
+  assert.ok(!got.some((m) => m.type === "error"));
+  const setups = seen.filter((m) => m.setup).map((m) => m.setup.model + (m.setup.realtimeInputConfig ? "+vad" : ""));
+  assert.deepEqual(setups, ["models/bad-model+vad", "models/bad-model", "models/picky+vad", "models/picky"]);
+  ws.close(); relay.wss.close(); wss.close(); relay.server.close();
+});
+
+test("reports how long the first caption and first voice took after the student stopped", async () => {
+  const s = await setup({ gemini: { autoGreet: false } });
+  const { ws, got } = await s.connect();
+  ws.send(JSON.stringify({ type: "start" }));
+  await until(() => got.json.some((m) => m.type === "ready"));
+  ws.send(JSON.stringify({ type: "user_text", text: "hi" }));
+  await new Promise((r) => setTimeout(r, 120));
+  const [up] = [...s.g.wss.clients];
+  up.send(JSON.stringify({ serverContent: { outputTranscription: { text: "Hey" } } }));
+  up.send(JSON.stringify({ serverContent: { modelTurn: { parts: [{ inlineData: { data: Buffer.alloc(10).toString("base64") } }] } } }));
+  await until(() => got.json.filter((m) => m.type === "timing").length >= 2);
+  const t = got.json.filter((m) => m.type === "timing").at(-1);
+  assert.ok(t.audioMs >= 100 && t.audioMs < 1500, `audioMs ${t.audioMs}`);
+  assert.ok(t.captionMs >= 100);
+  ws.close(); s.stop();
 });

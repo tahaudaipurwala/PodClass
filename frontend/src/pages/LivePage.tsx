@@ -96,7 +96,7 @@ export function LivePage({ api, speaker, recorderDeps, realtimeDeps, realtimePro
           <h1>Live call</h1>
           <p className="muted">
             {streamOk
-              ? "A real-time voice call. The character greets you out loud, you can talk over it, and you can type at any time."
+              ? "A real-time voice call. The character greets you out loud, you can talk over it, and you can type at any time. Headphones work best: on speakers the microphone can hear the character."
               : "Talk with a character and hear it answer. The face is an illustration whose mouth follows the loudness of the voice."}
           </p>
         </header>
@@ -214,6 +214,12 @@ export function LivePage({ api, speaker, recorderDeps, realtimeDeps, realtimePro
           : PHASE_TEXT[call.phase]}
         {call.phase === "thinking" && call.waited >= 3 ? ` ${call.waited} s` : ""}
       </p>
+      {streaming && stream.timing && (
+        <p className="muted engine-note" aria-live="off">
+          Last reply: voice started {stream.timing.audioMs != null ? `${(stream.timing.audioMs / 1000).toFixed(1)} s` : "…"} after you stopped
+          {stream.timing.model ? ` (${stream.timing.model})` : ""}.
+        </p>
+      )}
       {call.interim && <p className="vc-interim" aria-live="off">You: {call.interim}</p>}
       {call.phase === "thinking" && call.diagnosis && <p className="notice">{call.diagnosis} You can keep typing: a new message replaces this one.</p>}
       {call.error && (

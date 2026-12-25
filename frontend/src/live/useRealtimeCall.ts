@@ -77,6 +77,8 @@ export function useRealtimeCall(deps: RealtimeDeps = defaultRealtimeDeps) {
   const [muted, setMuted] = useState(false);
   const [interim, setInterim] = useState("");
   const [waited, setWaited] = useState(0);
+  const [timing, setTiming] = useState<{ captionMs: number | null; audioMs: number | null; model: string } | null>(null);
+  const modelRef = useRef("");
 
   const phaseRef = useRef<RealtimePhase>("off");
   const setPh = useCallback((p: RealtimePhase) => { phaseRef.current = p; setPhase(p); }, []);
@@ -92,7 +94,7 @@ export function useRealtimeCall(deps: RealtimeDeps = defaultRealtimeDeps) {
   const reconnects = useRef(0);
   const ending = useRef(false);
   // the answer being spoken right now
-  const turn = useRef<{ text: string; done: boolean; ignore: boolean } | null>(null);
+  const turn = useRef<{ text: string; done: boolean; ignore: boolean; voiced?: boolean } | null>(null);
   const said = useRef(""); // what the student has said so far this turn (from the server's transcription)
   const frame = useRef(0);
   const outbox = useRef<string[]>([]); // typed before the socket was open: sent as soon as it is
@@ -138,9 +140,13 @@ export function useRealtimeCall(deps: RealtimeDeps = defaultRealtimeDeps) {
     if (!t.done) turn.current = { text: "", done: false, ignore: true };
   }, [finishAnswer]);
 
-  const handleJson = useCallback((m: { type?: string; role?: string; text?: string; message?: string }) => {
+  const handleJson = useCallback((m: { type?: string; role?: string; text?: string; message?: string; model?: string; captionMs?: number | null; audioMs?: number | null }) => {
     switch (m.type) {
+      case "timing":
+        setTiming({ captionMs: m.captionMs ?? null, audioMs: m.audioMs ?? null, model: modelRef.current });
+        break;
       case "ready":
+        modelRef.current = m.model ?? "";
         reconnects.current = 0;
         setPh("thinking"); // the character is about to greet
         break;
@@ -162,7 +168,7 @@ export function useRealtimeCall(deps: RealtimeDeps = defaultRealtimeDeps) {
           if (turn.current.ignore) break;
           commitStudent();
           turn.current.text += m.text;
-          showAnswer();
+          if (turn.current.voiced) showAnswer(); // captions follow the voice: they appear when it starts, not before
         }
         break;
       }
@@ -194,6 +200,7 @@ export function useRealtimeCall(deps: RealtimeDeps = defaultRealtimeDeps) {
     if (turn.current.ignore) return;
     commitStudent();
     if (phaseRef.current !== "speaking") setPh("speaking");
+    if (!turn.current.voiced) { turn.current.voiced = true; showAnswer(); }
     audio.current?.play(buf);
   }, [commitStudent, setPh]);
 
@@ -349,10 +356,10 @@ export function useRealtimeCall(deps: RealtimeDeps = defaultRealtimeDeps) {
 
   useEffect(() => () => teardown(), [teardown]);
 
-  const diagnosis = waited >= 8 ? "The voice service is slow to answer. It may be busy; you can keep talking or typing." : null;
+  const diagnosis = waited >= 8 ? `The voice service is slow to answer${modelRef.current ? ` (model ${modelRef.current})` : ""}. It may be busy or on a slow model; you can keep talking or typing.` : null;
 
   return {
-    phase, log, last, error, recorderError: micError, muted, interim, waited, diagnosis,
+    phase, log, last, error, recorderError: micError, muted, interim, waited, diagnosis, timing,
     start, end, type, interrupt, bargeIn: interrupt, toggleMute, retry,
     micLevel: () => audio.current?.micLevel() ?? 0,
     outLevel: () => audio.current?.outLevel() ?? 0,

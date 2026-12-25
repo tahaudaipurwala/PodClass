@@ -8,7 +8,7 @@ browser  <--binary PCM16 24 kHz + JSON {ready,transcript,interrupted,turn_comple
 ```
 
 - One socket for the whole call (`/api/live-call`; Vite proxies it to the relay on port 8090, `PODCLASS_REALTIME_PORT`).
-- The relay reads `GEMINI_API_KEY` from `backend/.env`; the key goes only to Google. Model: `PODCLASS_LIVE_MODEL` (default `gemini-2.5-flash-native-audio-preview-12-2025`; Google retires Live models, so check the list).
+- The relay reads `GEMINI_API_KEY` from `backend/.env`; the key goes only to Google. Models: `PODCLASS_LIVE_MODEL`, a comma list tried in order (default `gemini-3.8-live,gemini-3.1-flash-live-preview,gemini-2.5-flash-native-audio-preview-12-2025`; Google retires Live models, so check the list). Google's forum shows people seeing large delays on the 2.5 native-audio model even with thinking off, which is why 3.8 is first.
 - On `ready` the relay sends a text trigger so the character greets first. Server-side voice activity detection answers about 0.45 s after you stop talking.
 - Barge-in: your voice is detected locally (instant: queued audio is cut), the relay stops forwarding the old answer, and Gemini's own interruption is passed on. The conversation keeps only the words that were played (an estimate from played audio / queued audio).
 - Mute: `track.enabled = false`, no frames sent, `audioStreamEnd` sent. The socket, memory and any answer in progress are untouched. Typing still works.

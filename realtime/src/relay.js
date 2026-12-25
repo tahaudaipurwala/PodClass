@@ -2,7 +2,9 @@ import http from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { CHARACTERS, greetingPrompt, systemInstruction } from "./personas.js";
 
-export const DEFAULT_MODEL = "gemini-2.5-flash-native-audio-preview-12-2025";
+// Tried in order until one accepts the session. Google retires and renames Live models, so this is a list, and a setting.
+export const DEFAULT_MODELS = ["gemini-3.8-live", "gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-preview-12-2025"];
+export const DEFAULT_MODEL = DEFAULT_MODELS.join(",");
 export const GEMINI_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 const MAX_SESSIONS = 20;
 const SETUP_TIMEOUT_MS = 12_000;
@@ -18,11 +20,12 @@ const MAX_AUDIO_FRAME = 64 * 1024;
  * The API key is read here, on the server, and goes only to Google. The browser never sees it.
  */
 export function createRelay({ apiKey, model = DEFAULT_MODEL, geminiUrl = GEMINI_URL, log = () => undefined } = {}) {
+  const models = String(model).split(",").map((m) => m.trim()).filter(Boolean);
   let sessions = 0;
   const server = http.createServer((req, res) => {
     if (req.url?.startsWith("/api/live-call/health")) {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
-      res.end(JSON.stringify({ available: Boolean(apiKey), model, sessions }));
+      res.end(JSON.stringify({ available: Boolean(apiKey), model: models[0], models, sessions }));
       return;
     }
     res.writeHead(404).end();
@@ -68,41 +71,73 @@ export function createRelay({ apiKey, model = DEFAULT_MODEL, geminiUrl = GEMINI_
     client.on("close", () => { clearInterval(alive); close(); });
     client.on("error", () => close());
 
+    // Each attempt = (model, full or minimal setup). A model that does not exist, is not on this key's plan, or rejects a field
+    // closes the socket before setupComplete; then the next attempt runs. The student only sees an error if all fail.
+    let attempts = [];
+    let attemptNo = 0;
+    let lastReason = "";
+    let inputAt = 0; // when the student last finished saying/typing something (for timing)
+    let firstOut = { caption: 0, audio: 0 };
+
     function open(start) {
+      attempts = models.flatMap((m) => [{ model: m, minimal: false }, { model: m, minimal: true }]);
+      tryNext(start);
+    }
+
+    function tryNext(start) {
+      if (closed) return;
+      const at = attempts[attemptNo++];
+      if (!at) return fail(`The voice service refused every model I tried (${models.join(", ")}). ${lastReason}`.trim());
       const c = CHARACTERS[start.character] ?? CHARACTERS.mira;
-      upstream = new WebSocket(`${geminiUrl}?key=${encodeURIComponent(apiKey)}`);
-      const timer = setTimeout(() => fail("The voice service did not answer in time. Check your internet connection and the Gemini key."), SETUP_TIMEOUT_MS);
-      upstream.on("open", () => {
-        up({
-          setup: {
-            model: `models/${model}`,
-            generationConfig: {
-              responseModalities: ["AUDIO"],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: c.voice } } },
-            },
-            systemInstruction: { parts: [{ text: systemInstruction(start) }] },
-            realtimeInputConfig: {
-              automaticActivityDetection: {
-                disabled: false,
-                startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
-                endOfSpeechSensitivity: "END_SENSITIVITY_HIGH", // answer soon after the student stops
-                prefixPaddingMs: 80,
-                silenceDurationMs: 450,
-              },
-              activityHandling: "START_OF_ACTIVITY_INTERRUPTS",
-            },
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
+      let settled = false;
+      const ws = new WebSocket(`${geminiUrl}?key=${encodeURIComponent(apiKey)}`);
+      upstream = ws;
+      const next = (why) => {
+        if (settled || ready) return;
+        settled = true;
+        clearTimeout(timer);
+        lastReason = why;
+        log(`attempt ${attemptNo} (${at.model}${at.minimal ? ", minimal" : ""}) failed: ${why}`);
+        try { ws.close(); } catch { /* closed */ }
+        tryNext(start);
+      };
+      const timer = setTimeout(() => next("no answer in time"), SETUP_TIMEOUT_MS);
+      ws.on("open", () => {
+        const setup = {
+          model: `models/${at.model}`,
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: c.voice } } },
           },
-        });
+          systemInstruction: { parts: [{ text: systemInstruction(start) }] },
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+        };
+        if (!at.minimal) {
+          setup.realtimeInputConfig = {
+            automaticActivityDetection: {
+              disabled: false,
+              startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
+              endOfSpeechSensitivity: "END_SENSITIVITY_HIGH", // answer soon after the student stops
+              prefixPaddingMs: 80,
+              silenceDurationMs: 400,
+            },
+            activityHandling: "START_OF_ACTIVITY_INTERRUPTS",
+          };
+        }
+        ws.send(JSON.stringify({ setup }));
       });
-      upstream.on("message", (raw) => {
+      ws.on("message", (raw) => {
         let m;
         try { m = JSON.parse(raw.toString()); } catch { return; }
+        if (upstream !== ws) return;
         if (m.setupComplete) {
           clearTimeout(timer);
+          settled = true;
           ready = true;
-          sendJson({ type: "ready", model });
+          log(`session open on ${at.model}${at.minimal ? " (minimal setup)" : ""}`);
+          sendJson({ type: "ready", model: at.model });
+          inputAt = Date.now();
           up({ realtimeInput: { text: greetingPrompt(start) } }); // the character speaks first
           for (const p of pending.splice(0)) onClient(p.data, p.isBinary);
           return;
@@ -114,19 +149,34 @@ export function createRelay({ apiKey, model = DEFAULT_MODEL, geminiUrl = GEMINI_
         const parts = s.modelTurn?.parts ?? [];
         for (const p of parts) {
           const d = p.inlineData?.data;
-          if (d) turnOpen = true;
+          if (d && !turnOpen) { turnOpen = true; firstOut = { caption: firstOut.caption, audio: 0 }; }
+          if (d && !firstOut.audio) { firstOut.audio = Date.now() - inputAt; reportTiming(); }
           if (d && !dropping && client.readyState === WebSocket.OPEN) client.send(Buffer.from(d, "base64"), { binary: true });
         }
-        if (s.inputTranscription?.text) sendJson({ type: "transcript", role: "student", text: s.inputTranscription.text });
-        if (s.outputTranscription?.text && !dropping) sendJson({ type: "transcript", role: "character", text: s.outputTranscription.text });
+        if (s.inputTranscription?.text) { inputAt = Date.now(); firstOut = { caption: 0, audio: 0 }; sendJson({ type: "transcript", role: "student", text: s.inputTranscription.text }); }
+        if (s.outputTranscription?.text) {
+          if (!firstOut.caption) { firstOut.caption = Date.now() - inputAt; reportTiming(); }
+          if (!dropping) sendJson({ type: "transcript", role: "character", text: s.outputTranscription.text });
+        }
         if (s.turnComplete) { dropping = false; turnOpen = false; sendJson({ type: "turn_complete" }); }
       });
-      upstream.on("error", (e) => { clearTimeout(timer); log("upstream error", e.message); fail("Could not reach the voice service (Gemini Live). " + (ready ? "The call dropped." : "Check the key and your internet connection.")); });
-      upstream.on("unexpected-response", (_req, res) => { clearTimeout(timer); fail(res.statusCode === 401 || res.statusCode === 403 ? "Gemini refused the key (HTTP " + res.statusCode + ")." : "Gemini answered HTTP " + res.statusCode + "."); });
-      upstream.on("close", (code, reason) => {
-        clearTimeout(timer);
-        if (!closed) fail(`The voice service ended the call${reason?.length ? `: ${reason.toString().slice(0, 160)}` : ""} (code ${code}).`);
+      ws.on("error", (e) => { if (!ready) next(e.message); else { log("upstream error", e.message); fail("The connection to the voice service (Gemini Live) dropped."); } });
+      ws.on("unexpected-response", (_req, res) => {
+        const why = res.statusCode === 401 || res.statusCode === 403 ? `Gemini refused the key (HTTP ${res.statusCode}).` : `Gemini answered HTTP ${res.statusCode}.`;
+        if (res.statusCode === 401 || res.statusCode === 403) { settled = true; clearTimeout(timer); fail(why); } else next(why);
       });
+      ws.on("close", (code, reason) => {
+        const why = `closed (code ${code})${reason?.length ? `: ${reason.toString().slice(0, 160)}` : ""}`;
+        if (!ready) return next(why);
+        clearTimeout(timer);
+        if (!closed && upstream === ws) fail(`The voice service ended the call: ${why}.`);
+      });
+    }
+
+    function reportTiming() {
+      if (!inputAt) return;
+      sendJson({ type: "timing", captionMs: firstOut.caption || null, audioMs: firstOut.audio || null });
+      log(`reply timing: caption ${firstOut.caption || "-"} ms, voice ${firstOut.audio || "-"} ms after the student stopped`);
     }
 
     function onClient(data, isBinary) {
@@ -145,7 +195,7 @@ export function createRelay({ apiKey, model = DEFAULT_MODEL, geminiUrl = GEMINI_
         pending.push({ data, isBinary });
       } else if (m.type === "user_text") {
         const text = String(m.text ?? "").trim().slice(0, MAX_TEXT);
-        if (text) up({ realtimeInput: { text } });
+        if (text) { inputAt = Date.now(); firstOut = { caption: 0, audio: 0 }; up({ realtimeInput: { text } }); }
       } else if (m.type === "audio_end") {
         up({ realtimeInput: { audioStreamEnd: true } });
       } else if (m.type === "interrupt") {
