@@ -55,6 +55,9 @@ export function CharacterAvatar({ characterId, mood, level }: { characterId: str
     return () => window.cancelAnimationFrame(frame);
   }, [mood]);
 
+  // robot eye glow by state: cyan/emerald while listening, amber while thinking, warm while speaking
+  const glowA = mood === "thinking" ? "#ffe29a" : mood === "speaking" ? "#ffd2a8" : "#7ff5de";
+  const glowB = mood === "thinking" ? "#c98412" : mood === "speaking" ? "#d9582b" : "#14806c";
   const eyeY = mood === "thinking" ? 90 : 94;
   const browLift = mood === "thinking" ? -5 : mood === "listening" ? -2 : 0;
   return (
@@ -73,8 +76,8 @@ export function CharacterAvatar({ characterId, mood, level }: { characterId: str
           <stop offset="0.6" stopColor={look.hair} />
         </linearGradient>
         <radialGradient id={`${uid}glow`} cx="0.5" cy="0.4" r="0.6">
-          <stop offset="0" stopColor="#7ff5de" />
-          <stop offset="1" stopColor="#14806c" />
+          <stop offset="0" stopColor={glowA} />
+          <stop offset="1" stopColor={glowB} />
         </radialGradient>
       </defs>
       <g className="avatar-body">
@@ -86,8 +89,10 @@ export function CharacterAvatar({ characterId, mood, level }: { characterId: str
         <g className="avatar-head">
           {robot ? (
             <>
-              <line x1="100" y1="24" x2="100" y2="42" stroke={look.hair} strokeWidth="5" strokeLinecap="round" />
-              <circle cx="100" cy="20" r="8" fill="#ffd166" />
+              <g className="avatar-antenna">
+                <line x1="100" y1="24" x2="100" y2="42" stroke={look.hair} strokeWidth="5" strokeLinecap="round" />
+                <circle cx="100" cy="20" r="8" fill={mood === "thinking" ? "#ffb02e" : mood === "speaking" ? "#ff8a5c" : "#ffd166"} />
+              </g>
               <rect x="30" y="86" width="12" height="38" rx="6" fill={look.shirtShade} />
               <rect x="158" y="86" width="12" height="38" rx="6" fill={look.shirtShade} />
               <rect x="42" y="40" width="116" height="124" rx="34" fill={`url(#${uid}skin)`} />
@@ -157,7 +162,7 @@ export function CharacterAvatar({ characterId, mood, level }: { characterId: str
           )}
           <ellipse ref={mouth} data-testid="avatar-mouth" cx="100" cy="132" rx={robot ? 18 : 14} ry="3" fill="#5a1620" />
           {mood === "idle" && !robot && <path d="M84 128 Q100 144 116 128" stroke="#5a1620" strokeWidth="3.5" fill="none" strokeLinecap="round" />}
-          {mood === "idle" && robot && <path d="M82 134 Q100 146 118 134" stroke="#7ff5de" strokeWidth="4" fill="none" strokeLinecap="round" />}
+          {mood === "idle" && robot && <path d="M82 134 Q100 146 118 134" stroke={glowA} strokeWidth="4" fill="none" strokeLinecap="round" />}
         </g>
       </g>
       {mood === "thinking" && (

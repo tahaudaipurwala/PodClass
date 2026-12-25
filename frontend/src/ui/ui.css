@@ -698,3 +698,12 @@ blockquote { margin: 0 0 16px; padding: 16px 20px; border-radius: 16px; border: 
 .audio-orb { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .vc-avatar:has(.audio-orb) { inset: 0; }
 .vc-interim { margin: 4px auto 0; max-width: 40rem; text-align: center; font-style: italic; color: var(--muted, inherit); min-height: 1.4em; }
+
+/* T47 streaming call: robot antenna bob, state-coloured glow, connecting state */
+.avatar-antenna { transform-box: fill-box; transform-origin: 50% 100%; animation: antenna-bob 2.4s ease-in-out infinite; }
+.avatar-speaking .avatar-antenna { animation-duration: 0.7s; }
+.avatar-thinking .avatar-antenna { animation-duration: 1.1s; }
+@keyframes antenna-bob { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .avatar-antenna { animation: none; } }
+.vc-state { display: inline-flex; align-items: center; gap: .4rem; }
+.engine-note { font-size: .85rem; }

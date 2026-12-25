@@ -13,6 +13,11 @@ Get-Process podclass_server -ErrorAction SilentlyContinue | ForEach-Object {
   Write-Host "Stopping the old server (process $($_.Id))..."
   Stop-Process -Id $_.Id -Force
 }
+# The streaming-call relay (Node) too: an old one would keep an old model/key.
+Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*realtime*server.js*" } | ForEach-Object {
+  Write-Host "Stopping the old live-call relay (process $($_.ProcessId))..."
+  Stop-Process -Id $_.ProcessId -Force
+}
 # The C++ compiler needs the Visual Studio environment (INCLUDE/LIB). Load it if this is a plain PowerShell.
 if (-not $NoBuild -and -not $env:INCLUDE) {
   $vsw = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -55,6 +60,12 @@ try {
   $speak = ($langs | Where-Object { $_.speech } | ForEach-Object { $_.code }) -join ", "
   Write-Host "Backend is up and current. $($langs.Count) languages; spoken: $(if ($speak) { $speak } else { '(none - run scripts\setup-speech.ps1)' })"
 } catch { Write-Host "Backend answered, but it is OLD (no language list). Close every podclass_server window and run this again." }
+# Streaming live call: a small Node relay that holds the Gemini key (read from backend\.env) and talks to Gemini Live.
+$rt = Join-Path $root "realtime"
+if (Test-Path $rt) {
+  Start-Process powershell -ArgumentList "-NoExit","-Command","cd '$rt'; if (-not (Test-Path node_modules)) { npm install }; node server.js"
+  Write-Host "Live-call relay starting (its window says whether the Gemini key was found)."
+}
 Set-Location "$root\frontend"
 if (-not (Test-Path node_modules)) { npm install }
 npm run dev

@@ -7,6 +7,7 @@ import { AudioOrb, MicBars } from "../live/AudioOrb";
 import { useMicMonitor } from "../live/useMicMonitor";
 import { Icon } from "../ui/Icon";
 import { useLiveCall } from "../live/useLiveCall";
+import { defaultRealtimeDeps, realtimeAvailable, useRealtimeCall, type RealtimeDeps } from "../live/useRealtimeCall";
 import { createBrowserSpeaker, type Speaker } from "../voice/speaker";
 import { useLanguages } from "../voice/languages";
 import type { RecorderDeps } from "../voice/useRecorder";
@@ -14,9 +15,11 @@ import type { RecorderDeps } from "../voice/useRecorder";
 type Api = Pick<ApiClient, "getLiveCharacters" | "liveTurn" | "getSpeechInput" | "transcribe" | "getLanguages"> & Partial<Pick<ApiClient, "liveSpeak" | "getStatus">>;
 
 const PHASE_WORD = { idle: "waiting", listening: "listening", thinking: "thinking", speaking: "speaking" } as const;
+type AnyPhase = "off" | "connecting" | "thinking" | "speaking" | "listening" | "hearing" | "waiting";
 
 const PHASE_TEXT = {
   off: "",
+  connecting: "Connecting…",
   thinking: "Thinking…",
   speaking: "Speaking",
   listening: "Listening…",
@@ -24,9 +27,10 @@ const PHASE_TEXT = {
   waiting: "Your turn: type below",
 } as const;
 
-function moodOf(phase: keyof typeof PHASE_TEXT): AvatarMood {
+function moodOf(phase: AnyPhase, streaming: boolean): AvatarMood {
   if (phase === "speaking") return "speaking";
-  if (phase === "thinking" || phase === "hearing") return "thinking";
+  if (phase === "hearing") return streaming ? "listening" : "thinking"; // streaming: "hearing" = you are talking
+  if (phase === "thinking" || phase === "connecting") return "thinking";
   if (phase === "listening") return "listening";
   return "idle";
 }
@@ -42,7 +46,7 @@ function Clock() {
   return <time>{Math.floor(n / 60)}:{String(n % 60).padStart(2, "0")}</time>;
 }
 
-export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: Speaker; recorderDeps?: RecorderDeps }) {
+export function LivePage({ api, speaker, recorderDeps, realtimeDeps, realtimeProbe }: { api: Api; speaker?: Speaker; recorderDeps?: RecorderDeps; realtimeDeps?: RealtimeDeps; realtimeProbe?: () => Promise<boolean> }) {
   const own = useMemo(() => speaker ?? createBrowserSpeaker(), [speaker]);
   const { languages } = useLanguages(api as ApiClient);
   const [characters, setCharacters] = useState<LiveCharacter[] | null>(null);
@@ -55,10 +59,22 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
   const [level, setLevel] = useState<"beginner" | "intermediate" | "advanced">("beginner");
   const [captions, setCaptions] = useState(true);
   const [typed, setTyped] = useState("");
-  const call = useLiveCall(api, own, recorderDeps);
+  const classic = useLiveCall(api, own, recorderDeps);
+  const stream = useRealtimeCall(realtimeDeps ?? defaultRealtimeDeps);
+  // Is the streaming call (one open connection, voice both ways) available? If not, the older turn-by-turn call is used.
+  const [streamOk, setStreamOk] = useState<boolean | null>(null);
+  const [engine, setEngine] = useState<"stream" | "classic">("classic");
+  const streaming = engine === "stream";
+  const call = streaming ? stream : classic;
   const [stage, setStage] = useState<"orb" | "character">("orb");
+  useEffect(() => {
+    let live = true;
+    void (realtimeProbe ?? realtimeAvailable)().then((ok) => { if (live) setStreamOk(ok); });
+    return () => { live = false; };
+  }, [realtimeProbe]);
   // One microphone stream for the call: a real level for the "You" badge, and talking over the character stops it.
-  const mic = useMicMonitor({ active: call.phase !== "off", muted: call.muted, strict: call.phase === "speaking", onSpeechStart: call.bargeIn });
+  const mic = useMicMonitor({ active: !streaming && classic.phase !== "off", muted: classic.muted, strict: classic.phase === "speaking", onSpeechStart: classic.bargeIn });
+  const micLevel = streaming ? stream.micLevel : mic.level;
 
   useEffect(() => {
     api.getLiveCharacters().then(setCharacters).catch((e: unknown) => setLoadError(e instanceof Error ? e.message : "Could not load the characters."));
@@ -79,8 +95,9 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
         <header className="page-head">
           <h1>Live call</h1>
           <p className="muted">
-            Talk with a character and hear it answer. It takes a few seconds to think each turn, and the face is an illustration whose mouth follows the
-            loudness of the voice.
+            {streamOk
+              ? "A real-time voice call. The character greets you out loud, you can talk over it, and you can type at any time."
+              : "Talk with a character and hear it answer. The face is an illustration whose mouth follows the loudness of the voice."}
           </p>
         </header>
         <h2>Who do you want to talk to?</h2>
@@ -129,7 +146,13 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
               </>
             )}
           </div>
-          {!hearsLanguage && (
+          {streamOk === false && (
+            <p role="status" className="notice engine-note">
+              Real-time voice is off on this server (the streaming relay is not running or has no Gemini key), so this call works turn by turn and is slower.
+              Start everything with <code>.\scripts\run-dev.ps1</code>.
+            </p>
+          )}
+          {!streaming && !hearsLanguage && streamOk !== true && (
             <p role="status" className="notice">
               This server cannot listen in {speakable.find((l) => l.code === language)?.name ?? language}, so you will type your side and hear the
               character speak.
@@ -138,7 +161,15 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
           <button
             type="button"
             className="primary start-call"
-            onClick={() => void call.start({ character, language, nativeLanguage: mode === "language" ? native : language, mode, level, listenLanguage: hearsLanguage ? (language === "hinglish" ? "hi" : language) : null })}
+            onClick={() => {
+              if (streamOk) {
+                setEngine("stream");
+                void stream.start({ character, language, nativeLanguage: mode === "language" ? native : language, mode, level });
+              } else {
+                setEngine("classic");
+                void classic.start({ character, language, nativeLanguage: mode === "language" ? native : language, mode, level, listenLanguage: hearsLanguage ? (language === "hinglish" ? "hi" : language) : null });
+              }
+            }}
           >
             <Icon name="live" size={20} /> Start the call with {chosen?.name ?? "the character"}
           </button>
@@ -147,7 +178,8 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
     );
   }
 
-  const mood = moodOf(call.phase);
+  const mood = moodOf(call.phase, streaming);
+  const outLevel = () => (streaming ? stream.outLevel() : own.level());
   const orbColor = lookFor(character).shirt;
   return (
     <section className="live-stage" aria-live="polite" style={{ "--char": lookFor(character).shirt } as CSSProperties}>
@@ -161,19 +193,21 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
           <span className="ring ring-1" aria-hidden="true" />
           <span className="ring ring-2" aria-hidden="true" />
           {stage === "orb" ? (
-            <AudioOrb mood={mood} color={orbColor} label={`${chosen?.name ?? "The character"} is ${PHASE_WORD[mood]}`} level={() => (mood === "speaking" ? own.level() : mood === "listening" ? mic.level() : 0)} />
+            <AudioOrb mood={mood} color={orbColor} label={`${chosen?.name ?? "The character"} is ${PHASE_WORD[mood]}`} level={() => (mood === "speaking" ? outLevel() : mood === "listening" ? micLevel() : 0)} />
           ) : (
-            <CharacterAvatar characterId={character} mood={mood} level={() => own.level()} />
+            <CharacterAvatar characterId={character} mood={mood} level={outLevel} />
           )}
         </div>
         {captions && call.last && <p className="vc-caption"><strong>{chosen?.name}</strong> {call.last.say}</p>}
         <div className={`vc-self ${call.phase === "listening" || call.phase === "hearing" ? "live" : ""}`} aria-hidden="true">
-          <MicBars level={mic.level} muted={call.muted} />
+          <MicBars level={micLevel} muted={call.muted} />
           <small>{call.muted ? "Muted" : "You"}</small>
         </div>
       </div>
       <p role="status" className="call-status">
-        {call.muted && call.phase !== "thinking" && call.phase !== "speaking"
+        {streaming && call.muted
+          ? "Microphone muted"
+          : call.muted && call.phase !== "thinking" && call.phase !== "speaking"
           ? "Muted: type below or turn the microphone on"
           : call.phase === "thinking" ? `${chosen?.name ?? "The AI"} is thinking…`
           : call.phase === "speaking" ? `${chosen?.name ?? "The AI"} is speaking: talk to interrupt`
@@ -194,7 +228,7 @@ export function LivePage({ api, speaker, recorderDeps }: { api: Api; speaker?: S
         {call.phase === "speaking" && (
           <button type="button" className="round" onClick={call.interrupt}><Icon name="stop" size={22} /><span>Interrupt</span></button>
         )}
-        {hearsLanguage && (
+        {(streaming || hearsLanguage) && (
           <button type="button" className="round" onClick={call.toggleMute} aria-pressed={call.muted}>
             <Icon name={call.muted ? "micoff" : "mic"} size={22} />
             <span>{call.muted ? "Turn the microphone on" : "Mute the microphone"}</span>

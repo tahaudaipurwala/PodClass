@@ -1,0 +1,15 @@
+{
+  "name": "podclass-realtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Streaming voice-call relay: browser <-> WebSocket <-> Gemini Live. Keeps the API key on the server.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": { "node": ">=20" }
+}

@@ -10,6 +10,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      // The streaming call (WebSocket) goes to the small relay that holds the Gemini key; it must be listed before "/api".
+      "/api/live-call": { target: `http://127.0.0.1:${process.env["PODCLASS_REALTIME_PORT"] ?? "8090"}`, ws: true, changeOrigin: false },
       "/api": { target: process.env["PODCLASS_BACKEND"] ?? "http://127.0.0.1:8080", changeOrigin: false },
     },
   },
@@ -17,6 +19,7 @@ export default defineConfig({
   preview: {
     port: 4173,
     proxy: {
+      "/api/live-call": { target: `http://127.0.0.1:${process.env["PODCLASS_REALTIME_PORT"] ?? "8090"}`, ws: true, changeOrigin: false },
       "/api": { target: process.env["PODCLASS_BACKEND"] ?? "http://127.0.0.1:8080", changeOrigin: false },
     },
   },
