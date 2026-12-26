@@ -8,7 +8,7 @@ afterEach(() => cleanup());
 if (typeof globalThis.IntersectionObserver === "undefined") {
   globalThis.IntersectionObserver = class {
     constructor(private cb: IntersectionObserverCallback) {}
-    observe(el: Element) { this.cb([{ isIntersecting: true, target: el } as IntersectionObserverEntry], this as unknown as IntersectionObserver); }
+    observe(el: Element) { queueMicrotask(() => this.cb([{ isIntersecting: true, target: el } as IntersectionObserverEntry], this as unknown as IntersectionObserver)); }
     unobserve() { /* none */ }
     disconnect() { /* none */ }
     takeRecords() { return []; }
