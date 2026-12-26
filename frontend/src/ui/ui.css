@@ -861,3 +861,15 @@ main > div > *:nth-child(n+6) { animation-delay: .3s; }
   animation: orbit-spin var(--d) linear infinite; transform: translate(calc(var(--r) - 50%), -50%); }
 @keyframes orbit-spin { from { transform: rotate(0deg) translateX(var(--r)) rotate(calc(var(--a) * -1)) translate(-50%, -50%); } to { transform: rotate(360deg) translateX(var(--r)) rotate(calc(var(--a) * -1 - 360deg)) translate(-50%, -50%); } }
 @media (prefers-reduced-motion: reduce) { .beam-run, .orbit-chip { animation: none; } .orbit-chip { transform: translate(calc(var(--r) - 50%), -50%) rotate(calc(var(--a) * -1)); } }
+
+/* ===== T52: Magic UI keyframes (aurora, shimmer) on the new palette; all off under reduced motion ===== */
+@keyframes aurora { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+@keyframes shimmer-slide { to { transform: translateX(100%); } }
+.aurora-text { background-image: linear-gradient(100deg, var(--accent), var(--accent-2), #f59e0b, var(--accent)); background-size: 250% 100%; animation: aurora 8s ease-in-out infinite; }
+button.primary.shimmer { position: relative; overflow: hidden; isolation: isolate; }
+button.primary.shimmer::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; transform: translateX(-100%);
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  animation: shimmer-slide 3.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .aurora-text, button.primary.shimmer::after { animation: none; } }

@@ -50,7 +50,7 @@ function Scene() {
 function MaskWord({ children, i, grad }: { children: string; i: number; grad?: boolean }) {
   return (
     <span className="mask-word">
-      <span className={grad ? "grad-text" : undefined} style={{ ["--i" as string]: i }}>{children}</span>
+      <span className={grad ? "grad-text aurora-text" : undefined} style={{ ["--i" as string]: i }}>{children}</span>
     </span>
   );
 }
@@ -66,7 +66,7 @@ export function Hero({ onStart }: { onStart: () => void }) {
         </p>
         <p className="hero-sub">Paste your notes, a photo or a PDF. Get a spoken class, then turn it into a podcast, a live chat with a character, a quiz and a study plan.</p>
         <div className="hero-actions">
-          <button type="button" className="primary" onClick={onStart}>Make a lesson</button>
+          <button type="button" className="primary shimmer" onClick={onStart}>Make a lesson</button>
           <a className="button" href={studioHash}>Make an episode</a>
         </div>
       </div>
