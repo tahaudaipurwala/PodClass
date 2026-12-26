@@ -35,6 +35,7 @@ import { usePwa } from "./pwa/usePwa";
 import "./styles.css";
 import "./ui/ui.css";
 import { FeatureTiles, Hero, LanguageStrip } from "./ui/Hero";
+import { Bento } from "./ui/Bento";
 import { BlurFade } from "./ui/fx/BlurFade";
 import { Welcome } from "./ui/Welcome";
 import { usePageWipe, usePointerEffects, useScrollProgress, useScrollReveal, useVelocityCursor } from "./ui/motion";
@@ -220,6 +221,7 @@ export function App() {
               />
             </div>
             <LanguageStrip />
+            <Bento />
             <FeatureTiles />
           </>
         )}

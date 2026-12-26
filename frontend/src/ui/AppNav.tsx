@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { Icon, LogoMark } from "./Icon";
 import { MORE, PRIMARY, type NavItem } from "./nav";
 import { ThemeToggle } from "./ThemeToggle";
+import { CommandPalette } from "./CommandPalette";
 
 type Current = (key: string) => { "aria-current"?: "page" };
 
@@ -18,6 +19,12 @@ export function AppNav({ current, moreIsCurrent, native, signedInAs, onSignOut }
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [palette, setPalette] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const panel = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -68,11 +75,11 @@ export function AppNav({ current, moreIsCurrent, native, signedInAs, onSignOut }
   };
 
   const link = (item: NavItem, extra = "") => (
-    <a key={item.key} href={item.href} className={`nav-link ${extra}`.trim()} aria-label={item.label === item.short ? undefined : item.label} {...current(item.key)} onClick={() => setOpen(false)}>
+    <motion.a key={item.key} href={item.href} className={`nav-link ${extra}`.trim()} aria-label={item.label === item.short ? undefined : item.label} {...current(item.key)} onClick={() => setOpen(false)} whileTap={{ scale: 0.94 }} transition={{ type: "spring", stiffness: 500, damping: 28 }}>
       {current(item.key)["aria-current"] === "page" && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
       <Icon name={item.icon} />
       <span className="nav-text">{item.short}</span>
-    </a>
+    </motion.a>
   );
   const server: NavItem = { key: "server", href: "#/server", label: "Server", short: "Server", icon: "server" };
 
@@ -98,6 +105,10 @@ export function AppNav({ current, moreIsCurrent, native, signedInAs, onSignOut }
           <span className="nav-text">More</span>
         </button>
       </nav>
+      <button type="button" className="cmdk-trigger" aria-label="Search places (Ctrl+K)" onClick={() => setPalette(true)}>
+        <span>Search</span> <kbd>Ctrl K</kbd>
+      </button>
+      <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <div className="sheet-backdrop" hidden={!open} onClick={() => setOpen(false)} aria-hidden="true" />
       <div ref={panel} id="more-panel" className="more-panel" hidden={!open} role="group" aria-label="More places">
         <div className="sheet-handle" aria-hidden="true" onPointerDown={startDrag} />

@@ -44,3 +44,33 @@ test("primary buttons are at least 44px tall and show a focus ring from the keyb
   const outline = await write.evaluate((el) => getComputedStyle(el).outlineStyle);
   expect(outline).toBe("solid");
 });
+
+test("Ctrl+K opens the command palette, typing filters, Enter goes there, Escape closes", async ({ page }) => {
+  await page.goto("/#/podcast");
+  await page.getByRole("button", { name: "Got it" }).click({ timeout: 2000 }).catch(() => undefined);
+  await page.keyboard.press("Control+k");
+  const box = page.getByRole("combobox", { name: "Search places" });
+  await expect(box).toBeFocused();
+  await box.fill("live");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/live$/);
+  await expect(box).toBeHidden();
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "Go to" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Go to" })).toBeHidden();
+});
+
+test("home page: the bento is visible with its numbers, passes axe, and does not overflow a 360 px phone", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Got it" }).click().catch(() => undefined);
+  const bento = page.getByRole("region", { name: "One set of notes, every way to learn" });
+  await bento.scrollIntoViewIfNeeded();
+  await expect(bento.getByRole("heading", { name: "From notes to a class" })).toBeVisible();
+  await page.waitForTimeout(1800);
+  expect(await bento.locator(".stats dd").first().textContent()).toMatch(/^\d+$/);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
