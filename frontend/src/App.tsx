@@ -22,6 +22,8 @@ import { clearPlan } from "./plan/storage";
 import { clearHistory } from "./quiz/history";
 import { AppNav } from "./ui/AppNav";
 import { MORE } from "./ui/nav";
+import { AppSidebar } from "./ui/AppSidebar";
+import { Faq, Metrics, SiteFooter, WorksWith, Workflow } from "./ui/Landing";
 import { QuizPage } from "./pages/QuizPage";
 import { SharedLessonPage } from "./pages/SharedLessonPage";
 import { PlanPage } from "./pages/PlanPage";
@@ -34,7 +36,7 @@ import { PwaBar } from "./pwa/PwaBar";
 import { usePwa } from "./pwa/usePwa";
 import "./styles.css";
 import "./ui/ui.css";
-import { FeatureTiles, Hero, LanguageStrip } from "./ui/Hero";
+import { FeatureTiles, Hero, LanguageStrip, TILES } from "./ui/Hero";
 import { Bento } from "./ui/Bento";
 import { BlurFade } from "./ui/fx/BlurFade";
 import { Welcome } from "./ui/Welcome";
@@ -150,6 +152,8 @@ export function App() {
         current={(k) => (isCurrent(k as Parameters<typeof isCurrent>[0], route.page) ? { "aria-current": "page" } : {})}
         moreIsCurrent={MORE.some((m) => isCurrent(m.key as Parameters<typeof isCurrent>[0], route.page))}
         native={native}
+        landing={route.page === "new"}
+        onStart={() => document.getElementById("lesson-form")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         signedInAs={auth.user !== null ? auth.user.username : null}
         onSignOut={() => {
           // What this browser remembers about studying belongs to the person who signed out.
@@ -158,6 +162,7 @@ export function App() {
           void api.authLogout().finally(() => setAuth({ required: auth.required, user: null }));
         }}
       />
+      <AppSidebar current={(k) => (isCurrent(k as Parameters<typeof isCurrent>[0], route.page) ? { "aria-current": "page" } : {})} />
       <PwaBar pwa={pwa} />
       <main id="main" tabIndex={-1}>
         <ErrorBoundary resetKey={window.location.hash}>
@@ -222,7 +227,12 @@ export function App() {
             </div>
             <LanguageStrip />
             <Bento />
+            <Workflow />
+            <Metrics tiles={TILES.length} />
             <FeatureTiles />
+            <WorksWith />
+            <Faq />
+            <SiteFooter />
           </>
         )}
         </BlurFade>

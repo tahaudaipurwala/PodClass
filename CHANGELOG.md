@@ -6,6 +6,7 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 
 ### Phase 12 — v2 features (in progress; see docs/ADVANCED_ROADMAP.md)
 
+- **T53 — Flagship landing and sidebar.** Safari and iPhone 15 Pro CSS frames with pointer tilt and border beam, theme-aware `Particles` canvas, SVG workflow with travelling pulses, metrics, works-with marquee, FAQ accordion, footer, scroll-triggered `BlurFade`, header section links/theme switch/CTA, collapsible sidebar (1360 px+), Zod request/response schemas with compile-time type checks. Note: `docs/learning/phase-12-task-53.md`.
 - **T52 — Studio Midnight / Editorial Paper theme, Zod boundaries, feature flags.** New dark and light tokens (contrast-tested), pre-paint colours updated, `zod` schemas for live-call messages and the health probe, `config/features.ts` flags (`VITE_FEATURE_*`), `docs/ARCHITECTURE_MAP.md`. Backend already had Origin allow-list, rate limit and body limits; no auth added (no accounts exist).
 - **T51 — Command palette, bento, hero field.** Ctrl/Cmd+K palette over all 11 places (keyboard and screen-reader operable, Escape works wherever focus is); header search button; landing Bento (pipeline beam, NumberTicker stats read from the code, orbiting AI providers, live-call card); dot field behind the hero; spring press on tabs (`whileTap`). Blueprint and the list of what was NOT applied (Tailwind, Globe/Particles, device frames, sidebar, per-page bento) in `docs/DESIGN_SYSTEM.md`.
 

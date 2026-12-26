@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./Icon";
 import { useDragMarquee, useSlideParallax } from "./motion";
+import { SafariFrame, Iphone15ProFrame } from "./DeviceFrames";
+import { BorderBeam } from "./fx/BorderBeam";
+import { Particles } from "./fx/Particles";
 import { libraryHash, sessionsHash, studioHash } from "../router";
 
 /** The 3D scene is decoration only (hidden from screen readers). It tilts a little with the pointer unless motion is reduced. */
@@ -27,20 +30,30 @@ function Scene() {
   }, []);
   return (
     <div className="scene" ref={ref} aria-hidden="true">
-      <div className="stage">
-        <div className="ring" />
-        <div className="slab slab-notes"><div className="bar" /><div className="bar" /><div className="bar" /><div className="bar" /></div>
-        <div className="slab slab-wave"><div className="eq">{Array.from({ length: 11 }, (_, i) => <i key={i} />)}</div></div>
-        <div className="slab slab-quiz">
-          <div className="opt">A  Energy</div>
-          <div className="opt good">B  Voltage ✓</div>
-          <div className="opt">C  Mass</div>
+      <div className="rig">
+        <div className="rig-safari">
+          <SafariFrame url="podclass.app/lesson">
+            <div className="mini-lesson">
+              <span className="mini-title" />
+              <div className="mini-wave">{Array.from({ length: 26 }, (_, i) => <i key={i} style={{ ["--d" as string]: `${(i * 0.11) % 1.3}s` }} />)}</div>
+              <div className="mini-progress"><span /></div>
+              <div className="bar" /><div className="bar" /><div className="bar" />
+              <div className="mini-opts"><span className="opt">A  Energy</span><span className="opt good">B  Voltage ✓</span></div>
+            </div>
+          </SafariFrame>
+          <BorderBeam size={120} duration={7} />
         </div>
-        <svg className="flow" viewBox="0 0 300 200" fill="none">
-          <path className="flow-line" d="M20 150 C 80 150, 90 90, 150 100 S 230 60, 280 60" />
-          <path className="flow-packet" d="M20 150 C 80 150, 90 90, 150 100 S 230 60, 280 60" />
-        </svg>
-        <span className="orb orb-1" /><span className="orb orb-2" /><span className="orb orb-3" />
+        <div className="rig-phone">
+          <Iphone15ProFrame>
+            <div className="mini-call">
+              <span className="mini-avatar" />
+              <b>Arjun</b>
+              <small>Listening…</small>
+              <div className="mini-wave small">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ["--d" as string]: `${(i * 0.13) % 1.1}s` }} />)}</div>
+              <span className="mini-mic" />
+            </div>
+          </Iphone15ProFrame>
+        </div>
       </div>
     </div>
   );
@@ -58,6 +71,7 @@ function MaskWord({ children, i, grad }: { children: string; i: number; grad?: b
 export function Hero({ onStart }: { onStart: () => void }) {
   return (
     <section className="hero" aria-label="Welcome">
+      <Particles />
       <div className="hero-copy">
         <span className="eyebrow"><Icon name="spark" size={16} /> Your AI audio tutor</span>
         <p className="hero-title">
@@ -75,7 +89,7 @@ export function Hero({ onStart }: { onStart: () => void }) {
   );
 }
 
-const TILES: { href: string; icon: IconName; title: string; text: string }[] = [
+export const TILES: { href: string; icon: IconName; title: string; text: string }[] = [
   { href: studioHash, icon: "podcast", title: "Make a two-voice episode", text: "Two hosts discuss your topic. Download as MP3 or ZIP." },
   { href: "#/live", icon: "live", title: "Talk with a character", text: "Speak, and they answer and fix your mistakes." },
   { href: sessionsHash, icon: "session", title: "Hour-long listening", text: "Break a big topic into parts and pick up where you stopped." },

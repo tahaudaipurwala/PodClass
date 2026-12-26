@@ -13,9 +13,9 @@ export function PipelineBeam({ nodes }: { nodes: string[] }) {
     <svg className="beam-svg" viewBox={`0 0 ${w + 40} 100`} role="presentation" aria-hidden="true">
       <defs>
         <linearGradient id={`${id}-g`} x1="0" x2="1">
-          <stop offset="0" stopColor="#ffb36b" stopOpacity="0" />
-          <stop offset=".5" stopColor="#ff8a5c" />
-          <stop offset="1" stopColor="#ff6f61" stopOpacity="0" />
+          <stop offset="0" style={{ stopColor: "var(--accent-2)", stopOpacity: 0 }} />
+          <stop offset=".5" style={{ stopColor: "var(--accent)" }} />
+          <stop offset="1" style={{ stopColor: "var(--accent-2)", stopOpacity: 0 }} />
         </linearGradient>
       </defs>
       {nodes.slice(0, -1).map((_, i) => {
