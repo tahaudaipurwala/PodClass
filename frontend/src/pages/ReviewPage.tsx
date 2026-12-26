@@ -1,3 +1,4 @@
+import { ProgressRing } from "../ui/ProgressRing";
 import { useCallback, useEffect, useState } from "react";
 import type { ApiClient } from "../api/client";
 import { lessonHash } from "../router";
@@ -111,6 +112,13 @@ export function ReviewPage({ api }: { api: ReviewApi }) {
         <p role="alert" className="error">
           {error}
         </p>
+      )}
+      {mastery !== null && mastery.total > 0 && (
+        <div className="rings">
+          <ProgressRing value={mastery.mastered / mastery.total} display={`${Math.round((mastery.mastered / mastery.total) * 100)}%`} label="mastered" />
+          <ProgressRing value={mastery.due / mastery.total} display={String(mastery.due)} label="waiting" />
+          <ProgressRing value={mastery.averagePKnown} display={`${Math.round(mastery.averagePKnown * 100)}%`} label="average" />
+        </div>
       )}
       {mastery !== null && (
         <p role="status">

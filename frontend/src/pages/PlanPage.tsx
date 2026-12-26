@@ -1,3 +1,4 @@
+import { ProgressRing } from "../ui/ProgressRing";
 import { useEffect, useMemo, useState } from "react";
 import type { ApiClient } from "../api/client";
 import type { LessonSummary } from "../api/types";
@@ -120,6 +121,15 @@ export function PlanPage({ api, today = localToday(), initial = loadPlan(), save
       {planResult?.problem && <p role="alert">{planResult.problem} Choose a new date and make the plan again.</p>}
       {plan && saved && (
         <>
+          <div className="rings">
+            <ProgressRing value={total > 0 ? finished / total : 0} display={`${total > 0 ? Math.round((finished / total) * 100) : 0}%`} label="ready" />
+            <div className="day-strip" aria-hidden="true">
+              {plan.days.map((d) => {
+                const all = d.tasks.length > 0 && d.tasks.every((t) => doneSet.has(t.id));
+                return <span key={d.date} className={`day-dot${all ? " is-done" : ""}${d.date === today ? " is-today" : ""}${d.tasks.length === 0 ? " is-rest" : ""}`} title={d.date} />;
+              })}
+            </div>
+          </div>
           <h2>Today</h2>
           <p role="status">{finished} of {total} tasks done. Exam on {plan.examDate}.</p>
           {todayDay === null || todayDay.tasks.length === 0 ? <p>Nothing planned for today.</p> : <TaskList tasks={todayDay.tasks} done={doneSet} onTick={tick} />}

@@ -47,6 +47,14 @@ function Clock() {
   return <time>{Math.floor(n / 60)}:{String(n % 60).padStart(2, "0")}</time>;
 }
 
+/** Short personality tags, taken from each character's own persona text. */
+const TRAITS: Record<string, string[]> = {
+  mira: ["Warm", "Patient"],
+  arjun: ["Cheerful", "Coach"],
+  zed: ["Curious", "Robot"],
+  "nana-lou": ["Calm", "Storyteller"],
+};
+
 export function LivePage({ api, speaker, recorderDeps, realtimeDeps, realtimeProbe }: { api: Api; speaker?: Speaker; recorderDeps?: RecorderDeps; realtimeDeps?: RealtimeDeps; realtimeProbe?: () => Promise<boolean> }) {
   const own = useMemo(() => speaker ?? createBrowserSpeaker(), [speaker]);
   const { languages } = useLanguages(api as ApiClient);
@@ -108,6 +116,7 @@ export function LivePage({ api, speaker, recorderDeps, realtimeDeps, realtimePro
               <span className="char-art"><CharacterAvatar characterId={c.id} mood="idle" level={() => 0} /></span>
               <strong>{c.name}</strong>
               <span className="muted">{c.tagline}</span>
+              {TRAITS[c.id] !== undefined && <span className="char-tags">{TRAITS[c.id]!.map((t) => <span key={t} className="char-tag">{t}</span>)}</span>}
               <span className="char-tick" aria-hidden="true"><Icon name="check" size={16} /></span>
             </button>
           ))}

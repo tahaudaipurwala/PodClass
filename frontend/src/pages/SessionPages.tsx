@@ -1,3 +1,4 @@
+import { StudioBlueprint } from "../ui/StudioBlueprint";
 import { Loading } from "../ui/Skeleton";
 import { LanguageSelect } from "../voice/LanguageSelect";
 import { useLanguages } from "../voice/languages";
@@ -53,6 +54,7 @@ export function SessionStartPage({ api, onCreated }: { api: ApiClient; onCreated
   }
 
   return (
+    <div className="studio-split">
     <form className="card input-form" onSubmit={(e) => void submit(e)} aria-busy={busy}>
       <h1>A long listening session</h1>
       <p className="muted">
@@ -110,6 +112,13 @@ export function SessionStartPage({ api, onCreated }: { api: ApiClient; onCreated
         <a href={libraryHash}>Open the library</a>
       </div>
     </form>
+      <StudioBlueprint
+        title="Session blueprint"
+        minutes={minutes}
+        notesCharacters={characters}
+        steps={["The session is planned from your notes", "The first part is voiced; the next is made while you listen", "Your place is saved, so you can stop and continue"]}
+      />
+    </div>
   );
 }
 

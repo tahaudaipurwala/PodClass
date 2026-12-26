@@ -23,6 +23,7 @@ import { clearHistory } from "./quiz/history";
 import { AppNav } from "./ui/AppNav";
 import { MORE } from "./ui/nav";
 import { AppSidebar } from "./ui/AppSidebar";
+import { ContinueDock } from "./ui/ContinueDock";
 import { Faq, Metrics, SiteFooter, WorksWith, Workflow } from "./ui/Landing";
 import { QuizPage } from "./pages/QuizPage";
 import { SharedLessonPage } from "./pages/SharedLessonPage";
@@ -162,6 +163,7 @@ export function App() {
           void api.authLogout().finally(() => setAuth({ required: auth.required, user: null }));
         }}
       />
+      <ContinueDock api={api} page={route.page} />
       <AppSidebar current={(k) => (isCurrent(k as Parameters<typeof isCurrent>[0], route.page) ? { "aria-current": "page" } : {})} />
       <PwaBar pwa={pwa} />
       <main id="main" tabIndex={-1}>

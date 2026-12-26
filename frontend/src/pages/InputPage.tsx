@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { ApiError, type ApiClient } from "../api/client";
 import type { Level, VoiceList } from "../api/types";
 import type { AudioFactory } from "../player/usePlayer";
@@ -99,12 +99,49 @@ export function InputPage({ api, onCreated, store, createAudio, initialPreferenc
     }
   }
 
+  const formRef = useRef<HTMLFormElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [dropNote, setDropNote] = useState<string | null>(null);
+  /** Hands a dropped file to the existing photo or PDF importer (they keep all their own checks), or reads a text file straight in. */
+  function onDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file === undefined || busy) return;
+    const root = formRef.current;
+    const give = (accept: string) => {
+      const input = root?.querySelector<HTMLInputElement>(`input[type="file"][accept*="${accept}"]`);
+      if (!input) return false;
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    };
+    if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+      setDropNote(give("pdf") ? `Reading ${file.name}…` : "PDF import is not available here.");
+    } else if (file.type.startsWith("image/")) {
+      setDropNote(give("image") ? `Reading the photo ${file.name}…` : "Photo import is not available here.");
+    } else if (file.type.startsWith("text/") || /\.(txt|md)$/i.test(file.name)) {
+      void file.text().then((text) => { setNotes((cur) => (cur.trim() === "" ? text : `${cur.trimEnd()}\n\n${text}`)); setDropNote(`Added ${file.name}.`); });
+    } else {
+      setDropNote("Drop a PDF, a photo of a page, or a .txt file.");
+    }
+  }
+  const pick = (accept: string) => formRef.current?.querySelector<HTMLInputElement>(`input[type="file"][accept*="${accept}"]`)?.click();
+
   return (
     <>
-    <form className="card input-form" onSubmit={(e) => void submit(e)} aria-busy={busy}>
+    <form ref={formRef} className="card input-form" onSubmit={(e) => void submit(e)} aria-busy={busy}>
       <h1>Turn your notes into a lesson</h1>
       <p className="muted">Paste text from your notes or textbook. PodClass explains it step by step and reads it aloud.</p>
 
+      <div
+        className={`dropzone${dragging ? " is-over" : ""}`}
+        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+      >
       <label htmlFor={ids.notes}>Your notes</label>
       <textarea
         id={ids.notes}
@@ -120,6 +157,14 @@ export function InputPage({ api, onCreated, store, createAudio, initialPreferenc
         {characters.toLocaleString("en-US")} / {MAX_NOTES_CHARACTERS.toLocaleString("en-US")} characters
         {tooLong ? " — too long; please shorten it" : ""}
       </p>
+      <div className="drop-chips" aria-label="Ways to add notes">
+        <button type="button" className="chip-btn" disabled={busy} onClick={() => document.getElementById(ids.notes)?.focus()}>Paste text</button>
+        <button type="button" className="chip-btn" disabled={busy} onClick={() => pick("pdf")}>Import a PDF</button>
+        <button type="button" className="chip-btn" disabled={busy} onClick={() => pick("image")}>Add a page photo</button>
+        <span className="muted drop-hint">or drop a PDF, photo or .txt file here</span>
+      </div>
+      <p className="muted" role="status" aria-live="polite">{dropNote ?? ""}</p>
+      </div>
 
       <div className="import-grid">
       <PhotoNotes

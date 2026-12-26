@@ -78,7 +78,7 @@ export function usePointerEffects(): void {
     };
     const move = (e: PointerEvent) => {
       const t = e.target instanceof Element ? e.target : null;
-      const card = t?.closest<HTMLElement>(".card, .tile-link");
+      const card = t?.closest<HTMLElement>(".card, .tile-link, .lib-card, .suggestion");
       if (card) trackPointer({ currentTarget: card, clientX: e.clientX, clientY: e.clientY });
       const btn = t?.closest<HTMLElement>("button.primary:not(:disabled), a.primary-link, .hero-actions .button");
       if (btn !== magnet) reset();

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../api/client";
@@ -52,6 +52,25 @@ describe("countCharacters", () => {
     expect(countCharacters("  हिंदी  ")).toBe(5); // 5 code points
     expect(countCharacters("😀😀")).toBe(2); // 4 UTF-16 units
     expect(countCharacters("   ")).toBe(0);
+  });
+});
+
+describe("InputPage drop zone", () => {
+  it("adds a dropped text file to the notes and says so", async () => {
+    setup();
+    const zone = screen.getByLabelText("Your notes").closest(".dropzone") as HTMLElement;
+    const file = new File(["Ohm's law"], "notes.txt", { type: "text/plain" });
+    Object.defineProperty(file, "text", { value: () => Promise.resolve("Ohm's law") });
+    fireEvent.drop(zone, { dataTransfer: { files: [file] } });
+    await waitFor(() => expect(screen.getByLabelText("Your notes")).toHaveValue("Ohm's law"));
+    expect(screen.getByText("Added notes.txt.")).toBeInTheDocument();
+  });
+
+  it("tells the student what it can take when the file is something else", () => {
+    setup();
+    const zone = screen.getByLabelText("Your notes").closest(".dropzone") as HTMLElement;
+    fireEvent.drop(zone, { dataTransfer: { files: [new File(["x"], "a.exe", { type: "application/octet-stream" })] } });
+    expect(screen.getByText("Drop a PDF, a photo of a page, or a .txt file.")).toBeInTheDocument();
   });
 });
 

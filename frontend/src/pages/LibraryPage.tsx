@@ -1,6 +1,6 @@
 import { Icon } from "../ui/Icon";
 import { Loading } from "../ui/Skeleton";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 import { ApiError, type ApiClient } from "../api/client";
 import type { ItemKind, LibraryItem } from "../api/types";
 import { SavedOnDevice } from "../offline/OfflineControls";
@@ -36,6 +36,14 @@ function describe(item: LibraryItem): string {
   return parts.join(" · ");
 }
 
+/** A stable cover colour for an item, so the same lesson always looks the same. */
+function coverStyle(id: string): CSSProperties {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360;
+  return { "--cover-a": `hsl(${h} 70% 55%)`, "--cover-b": `hsl(${(h + 50) % 360} 70% 45%)` } as CSSProperties;
+}
+const KIND_ICON = { lesson: "lesson", podcast: "mic", session: "clock" } as const;
+
 function ItemList({ items, onDelete, confirming, setConfirming }: {
   items: LibraryItem[];
   onDelete: (item: LibraryItem) => void;
@@ -48,9 +56,16 @@ function ItemList({ items, onDelete, confirming, setConfirming }: {
         const key = `${item.kind}:${item.id}`;
         const title = item.title !== "" ? item.title : "Untitled";
         return (
-          <li key={key}>
+          <li key={key} className="lib-card" style={coverStyle(item.id)}>
+            <span className="lib-cover" aria-hidden="true">
+              <Icon name={KIND_ICON[item.kind]} size={22} />
+              <span className="lib-lang">{item.language.toUpperCase()}</span>
+            </span>
             <a href={itemHash(item)}>{title}</a>
             <span className="muted"> {describe(item)}</span>
+            {item.progress !== null && item.duration_ms > 0 && (
+              <span className="lib-progress" aria-hidden="true"><span style={{ width: `${item.progress.completed ? 100 : Math.min(100, Math.round((item.progress.offset_ms / item.duration_ms) * 100))}%` }} /></span>
+            )}
             {confirming === key ? (
               <span role="group" aria-label={`Delete ${title}?`}>
                 {" "}

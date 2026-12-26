@@ -13,6 +13,7 @@ import {
 } from "../api/types";
 import { podcastHash } from "../router";
 import { ROLE_LABEL, rolesOf } from "../podcast/roles";
+import { StudioBlueprint } from "../ui/StudioBlueprint";
 import { MAX_NOTES_CHARACTERS, countCharacters } from "./InputPage";
 
 export function podcastMessage(error: unknown): string {
@@ -85,6 +86,7 @@ export function PodcastStudioPage({ api, onCreated }: PodcastStudioPageProps) {
 
   return (
     <>
+      <div className="studio-split">
       <form className="card input-form" onSubmit={(e) => void submit(e)} aria-busy={busy}>
         <h1>Turn your notes into a podcast</h1>
         <p className="muted">
@@ -185,6 +187,14 @@ export function PodcastStudioPage({ api, onCreated }: PodcastStudioPageProps) {
           {busy ? "Starting…" : "Write the podcast"}
         </button>
       </form>
+      <StudioBlueprint
+        title="Episode blueprint"
+        minutes={minutes}
+        hosts={rolesOf(hosts).map((r) => ROLE_LABEL[r])}
+        notesCharacters={characters}
+        steps={["The hosts' script is written (usually under a minute)", "You can edit every line", "The episode is voiced; you can listen as parts are ready"]}
+      />
+      </div>
 
       {recent.length > 0 && (
         <section className="card" aria-labelledby="recent-podcasts">
