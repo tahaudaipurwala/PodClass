@@ -35,6 +35,7 @@ import { usePwa } from "./pwa/usePwa";
 import "./styles.css";
 import "./ui/ui.css";
 import { FeatureTiles, Hero, LanguageStrip } from "./ui/Hero";
+import { BlurFade } from "./ui/fx/BlurFade";
 import { Welcome } from "./ui/Welcome";
 import { usePageWipe, usePointerEffects, useScrollProgress, useScrollReveal, useVelocityCursor } from "./ui/motion";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
@@ -159,6 +160,7 @@ export function App() {
       <PwaBar pwa={pwa} />
       <main id="main" tabIndex={-1}>
         <ErrorBoundary resetKey={window.location.hash}>
+        <BlurFade key={route.page + ("id" in route ? `:${route.id}` : "")} y={10} blur={6} duration={0.4}>
         {route.page === "review" ? (
           <ReviewPage api={api} />
         ) : route.page === "agent" ? (
@@ -221,6 +223,7 @@ export function App() {
             <FeatureTiles />
           </>
         )}
+        </BlurFade>
         </ErrorBoundary>
       </main>
     </>

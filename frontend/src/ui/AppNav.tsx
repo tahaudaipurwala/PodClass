@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { motion } from "motion/react";
 import { Icon, LogoMark } from "./Icon";
 import { MORE, PRIMARY, type NavItem } from "./nav";
 import { ThemeToggle } from "./ThemeToggle";
@@ -68,6 +69,7 @@ export function AppNav({ current, moreIsCurrent, native, signedInAs, onSignOut }
 
   const link = (item: NavItem, extra = "") => (
     <a key={item.key} href={item.href} className={`nav-link ${extra}`.trim()} aria-label={item.label === item.short ? undefined : item.label} {...current(item.key)} onClick={() => setOpen(false)}>
+      {current(item.key)["aria-current"] === "page" && <motion.span layoutId="nav-pill" className="nav-pill" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
       <Icon name={item.icon} />
       <span className="nav-text">{item.short}</span>
     </a>

@@ -21,6 +21,8 @@ export default defineConfig({
     // A fake microphone (a steady beep) so the recording path can run without hardware or a permission prompt.
     launchOptions: { args: ["--mute-audio", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] },
     permissions: ["microphone"],
+    // Most tests run with motion off so they never catch a page mid-entrance; e2e/motion.spec.ts turns motion on and checks it.
+    reducedMotion: "reduce",
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

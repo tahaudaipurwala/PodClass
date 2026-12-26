@@ -741,3 +741,77 @@ blockquote { margin: 0 0 16px; padding: 16px 20px; border-radius: 16px; border: 
 .lchip:disabled { opacity: .4; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .listen-on::after { animation: none; } .listen-play { transition: none; } }
 @media (max-width: 520px) { .listen-play { width: 3.6rem; height: 3.6rem; } .listen-stage { gap: .8rem; } }
+
+/* ===== T50: design-engineering pass (Geist, hairlines, layered depth, tactile controls, choreographed motion) ===== */
+:root {
+  --font-sans: "Geist Variable", "Inter", system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans Devanagari", "Noto Naskh Arabic", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --hairline: color-mix(in srgb, var(--text) 10%, transparent);
+  --elev-1: 0 1px 0 color-mix(in srgb, #fff 55%, transparent) inset, 0 1px 2px rgba(40, 20, 10, .06), 0 8px 24px -12px rgba(40, 20, 10, .18);
+  --elev-2: 0 1px 0 color-mix(in srgb, #fff 60%, transparent) inset, 0 2px 4px rgba(40, 20, 10, .06), 0 24px 48px -20px rgba(194, 65, 12, .28);
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+}
+:root[data-theme="dark"], .dark { --elev-1: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px -14px rgba(0, 0, 0, .6); --elev-2: 0 1px 0 rgba(255, 255, 255, .07) inset, 0 2px 4px rgba(0, 0, 0, .4), 0 28px 56px -22px rgba(255, 111, 97, .22); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --elev-1: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px -14px rgba(0, 0, 0, .6); --elev-2: 0 1px 0 rgba(255, 255, 255, .07) inset, 0 2px 4px rgba(0, 0, 0, .4), 0 28px 56px -22px rgba(255, 111, 97, .22); } }
+
+body { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; text-rendering: optimizeLegibility; }
+h1, h2, h3 { letter-spacing: -0.025em; font-weight: 700; text-wrap: balance; }
+p, li { text-wrap: pretty; }
+.mono, code, kbd, .tag-mono { font-family: var(--font-mono); }
+.num, time, progress + *, .listen-chip, .vc-timer { font-variant-numeric: tabular-nums; }
+
+/* surfaces: 1px hairline + layered elevation, lifts slightly on hover */
+.card { border: 1px solid var(--hairline); box-shadow: var(--elev-1); transition: box-shadow .35s var(--ease-out), transform .35s var(--ease-out), border-color .35s; }
+.card:hover { box-shadow: var(--elev-2); border-color: color-mix(in srgb, var(--accent) 24%, var(--hairline)); }
+
+/* tactile controls: hover light-sweep, spring press, visible focus ring, loading state, 44px targets */
+button, .button, a.primary-link { min-height: 44px; transition: transform .16s var(--ease-out), box-shadow .25s, background .2s, border-color .2s, filter .2s; }
+button:not(:disabled):active, a.primary-link:active { transform: scale(.98); }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 3px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+button.primary, a.primary-link { position: relative; overflow: hidden; isolation: isolate; }
+button.primary::after, a.primary-link::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; transform: translateX(-120%) skewX(-18deg); width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .38), transparent); transition: transform .7s var(--ease-out);
+}
+button.primary:hover:not(:disabled)::after, a.primary-link:hover::after { transform: translateX(320%) skewX(-18deg); }
+button[aria-busy="true"] { position: relative; color: transparent !important; pointer-events: none; }
+button[aria-busy="true"]::before { content: ""; position: absolute; inset: 0; margin: auto; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .5); border-top-color: #fff; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* animated nav pill: one shape glides between tabs (motion layoutId) */
+.nav-link { position: relative; isolation: isolate; }
+.nav-link[aria-current="page"] { background: transparent; border-color: transparent; }
+.nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent); box-shadow: 0 6px 18px -8px var(--accent); }
+/* travelling border light */
+.beam { position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; overflow: hidden;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.beam-dot { position: absolute; aspect-ratio: 1; offset-path: rect(0 auto auto 0 round 24px); offset-anchor: 90% 50%; animation: beam-run linear infinite; }
+@keyframes beam-run { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+
+/* spotlight: light follows the pointer */
+.spot { position: relative; --mx: 50%; --my: 0%; }
+.spot::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(260px circle at var(--mx) var(--my), color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%); }
+.spot:hover::before { opacity: 1; }
+
+/* skeletons and empty states */
+.skeleton { border-radius: 12px; background: linear-gradient(100deg, color-mix(in srgb, var(--text) 6%, transparent) 30%, color-mix(in srgb, var(--text) 13%, transparent) 50%, color-mix(in srgb, var(--text) 6%, transparent) 70%); background-size: 220% 100%; animation: shimmer 1.4s linear infinite; min-height: 1rem; }
+@keyframes shimmer { to { background-position: -220% 0; } }
+.empty { display: grid; place-items: center; gap: .5rem; padding: 2.5rem 1rem; text-align: center; border: 1px dashed var(--hairline); border-radius: 20px; color: var(--muted, inherit); }
+
+/* long text never breaks a card */
+.card h1, .card h2, .card h3, .listen-text, .nav-text { overflow-wrap: anywhere; }
+@media (max-width: 640px) { input, select, textarea { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) {
+  button.primary::after, a.primary-link::after, .skeleton, .beam-dot { animation: none; transition: none; }
+}
+
+/* choreography: the blocks of a page rise in one after another (the page wrapper is a motion div, see App.tsx) */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+main > div > * { animation: rise .6s var(--ease-out) both; }
+main > div > *:nth-child(2) { animation-delay: .06s; } main > div > *:nth-child(3) { animation-delay: .12s; }
+main > div > *:nth-child(4) { animation-delay: .18s; } main > div > *:nth-child(5) { animation-delay: .24s; }
+main > div > *:nth-child(n+6) { animation-delay: .3s; }
+@media (prefers-reduced-motion: reduce) { main > div > * { animation: none; } }

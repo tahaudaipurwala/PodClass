@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Podcast } from "../api/types";
 import { Icon } from "../ui/Icon";
+import { BorderBeam } from "../ui/fx/BorderBeam";
+import { SpotlightCard } from "../ui/fx/SpotlightCard";
 import { ROLE_LABEL, voicedCount } from "./roles";
 import { defaultPlaybackDeps, usePodcastPlayback, type PlaybackDeps } from "./usePodcastPlayback";
 
@@ -59,7 +61,8 @@ export function ListenCard({
   useEffect(() => { live.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }, [p.index]);
 
   return (
-    <section className={`card listen ${p.playing ? "listen-on" : ""}`} aria-labelledby="listen-heading">
+    <SpotlightCard as="section" aria-labelledby="listen-heading" className={`card listen ${p.playing ? "listen-on" : ""}`}>
+      <BorderBeam active={p.playing} />
       <header className="listen-head">
         <h2 id="listen-heading">Listen now</h2>
         {rendering && (
@@ -124,6 +127,6 @@ export function ListenCard({
         </p>
       )}
       {device && <p className="muted engine-note">Your device's own voices are used, so quality depends on your browser and system. Nothing is uploaded.</p>}
-    </section>
+    </SpotlightCard>
   );
 }

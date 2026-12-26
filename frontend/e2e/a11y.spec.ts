@@ -21,6 +21,7 @@ const ROUTES: Array<{ name: string; hash: string; heading: RegExp }> = [
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
 async function scan(page: Page) {
+  await page.waitForTimeout(900); // entrance motion (blur-fade, stagger) must settle: axe reads contrast from the painted colours
   return (await new AxeBuilder({ page }).withTags(TAGS).analyze()).violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length}) ${v.nodes[0]?.target.join(" ")}`);
 }
 

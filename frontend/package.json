@@ -18,7 +18,10 @@
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
     "katex": "0.19.1",
+    "motion": "^15.0.3",
     "pdfjs-dist": "6.5.438",
     "pptxgenjs": "^4.0.1",
     "react": "19.3.1",
