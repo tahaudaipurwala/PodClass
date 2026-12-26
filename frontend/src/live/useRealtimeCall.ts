@@ -1,3 +1,4 @@
+import { HealthResponse, parseServerMessage } from "../schemas/live";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LiveReply, LiveTurnRecord } from "../api/types";
 import { createBrowserAudio, type AudioIO } from "./realtimeAudio";
@@ -44,8 +45,8 @@ export async function realtimeAvailable(fetcher: typeof fetch = fetch): Promise<
   try {
     const r = await fetcher("/api/live-call/health", { cache: "no-store" });
     if (!r.ok) return false;
-    const j = (await r.json()) as { available?: boolean };
-    return j.available === true;
+    const j = HealthResponse.safeParse(await r.json());
+    return j.success && j.data.available === true;
   } catch {
     return false;
   }
@@ -140,7 +141,7 @@ export function useRealtimeCall(deps: RealtimeDeps = defaultRealtimeDeps) {
     if (!t.done) turn.current = { text: "", done: false, ignore: true };
   }, [finishAnswer]);
 
-  const handleJson = useCallback((m: { type?: string; role?: string; text?: string; message?: string; model?: string; captionMs?: number | null; audioMs?: number | null }) => {
+  const handleJson = useCallback((m: { type?: string | undefined; role?: string | undefined; text?: string | undefined; message?: string | undefined; model?: string | undefined; captionMs?: number | null | undefined; audioMs?: number | null | undefined }) => {
     switch (m.type) {
       case "timing":
         setTiming({ captionMs: m.captionMs ?? null, audioMs: m.audioMs ?? null, model: modelRef.current });
@@ -216,7 +217,7 @@ export function useRealtimeCall(deps: RealtimeDeps = defaultRealtimeDeps) {
     };
     ws.onmessage = (e) => {
       if (typeof e.data === "string") {
-        try { handleJson(JSON.parse(e.data)); } catch { /* ignore a malformed message */ }
+        try { const m = parseServerMessage(JSON.parse(e.data)); if (m) handleJson(m); } catch { /* ignore a malformed message */ }
       } else if (e.data instanceof ArrayBuffer) onAudioChunk(e.data);
     };
     ws.onerror = () => { /* onclose follows */ };

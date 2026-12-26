@@ -1,3 +1,4 @@
+import { features } from "../config/features";
 import { Loading } from "../ui/Skeleton";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { ApiClient } from "../api/client";
@@ -69,7 +70,7 @@ export function LivePage({ api, speaker, recorderDeps, realtimeDeps, realtimePro
   const [stage, setStage] = useState<"orb" | "character">("orb");
   useEffect(() => {
     let live = true;
-    void (realtimeProbe ?? realtimeAvailable)().then((ok) => { if (live) setStreamOk(ok); });
+    void (features.liveStream ? (realtimeProbe ?? realtimeAvailable)() : Promise.resolve(false)).then((ok) => { if (live) setStreamOk(ok); });
     return () => { live = false; };
   }, [realtimeProbe]);
   // One microphone stream for the call: a real level for the "You" badge, and talking over the character stops it.

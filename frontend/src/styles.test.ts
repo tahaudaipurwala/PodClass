@@ -36,6 +36,8 @@ const PAIRS: Array<[string, string, number, string]> = [
   ["warn", "card", 4.5, "warning text"],
   ["accent", "bg", 3, "focus ring on page"],
   ["accent", "card", 3, "focus ring on cards"],
+  ["link", "card", 4.5, "link text on cards"],
+  ["link", "bg", 4.5, "link text on page"],
   ["control-border", "bg", 3, "control edge on page"],
   ["control-border", "card", 3, "control edge on cards"],
 ];
