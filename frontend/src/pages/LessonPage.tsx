@@ -16,6 +16,8 @@ import { mapHash, packHash, practiceHash, quizHash } from "../router";
 import { TutorPanel } from "../tutor/TutorPanel";
 import type { RecorderDeps } from "../voice/useRecorder";
 import { useTutor } from "../tutor/useTutor";
+import { useDeviceReader } from "../lesson/useDeviceReader";
+import type { SynthLike } from "../podcast/deviceVoice";
 
 /** Live "what is it doing, for how long" line, so a slow step is visible instead of a silent spinner. */
 function Elapsed({ api, lessonId }: { api: Pick<ApiClient, "getLesson">; lessonId: string }) {
@@ -78,8 +80,10 @@ const SegmentCard = memo(function SegmentCard({
   current,
   onPlay,
   audioNote,
+  deviceVoice,
 }: {
   audioNote: string | null;
+  deviceVoice: { canSpeak: boolean; reading: number | null; readFrom: (i: number) => void; stop: () => void } | null;
   segment: Segment;
   total: number | null;
   current: boolean;
@@ -105,7 +109,17 @@ const SegmentCard = memo(function SegmentCard({
         <p className="narration">{segment.spoken_text}</p>
       </details>
       {segment.audio_url === null ? (
-        <p className="muted">No audio for this part (text only).{audioNote !== null && ` ${audioNote}`}</p>
+        <>
+          <p className="muted">No audio for this part (text only).{audioNote !== null && ` ${audioNote}`}</p>
+          {deviceVoice !== null && deviceVoice.canSpeak && (
+            deviceVoice.reading === segment.index ? (
+              <button className="link-button" onClick={deviceVoice.stop}>Stop reading</button>
+            ) : (
+              <button className="link-button" onClick={() => deviceVoice.readFrom(segment.index)}>Read aloud with this device's voice</button>
+            )
+          )}
+          {deviceVoice !== null && !deviceVoice.canSpeak && <p className="muted">This device has no voice for this language.</p>}
+        </>
       ) : (
         <button className="link-button" onClick={() => onPlay(segment.index)}>
           Play from here
@@ -129,9 +143,11 @@ export interface LessonPageProps {
   store: LessonStore;
   /** Lessons kept on this device. Without it the page works as before. */
   offline?: OfflineLibrary | undefined;
+  /** Tests give a fake browser voice. */
+  synth?: SynthLike | null;
 }
 
-export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSource, createAudio, recorder, store, offline }: LessonPageProps) {
+export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSource, createAudio, recorder, store, offline, synth }: LessonPageProps) {
   const savedCopy = useMemo(() => (offline ? (id: string) => offline.get(id) : undefined), [offline]);
   const { lesson, connection, loadError, notFound, fromDevice } = useLesson(api, lessonId, createEventSource, savedCopy);
   const segments = lesson?.segments ?? NO_SEGMENTS;
@@ -148,6 +164,7 @@ export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSou
   const lessonDone = lesson !== null && lesson.status !== "generating";
   const tutorApi = useTutor(api, lessonId, lesson !== null);
   const snapshot = tutorApi.tutor;
+  const reader = useDeviceReader(segments, lesson?.language ?? "en", synth);
   const tutorOpen =
     snapshot !== null && (snapshot.state === "interrupted" || snapshot.state === "answering" || snapshot.state === "answer_playing");
 
@@ -266,6 +283,13 @@ export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSou
               Make another lesson
             </button>
           )}
+          {lesson.status === "completed" && reader.canSpeak && segments.some((x) => x.audio_url === null) && (
+            reader.reading !== null ? (
+              <button onClick={reader.stop}>Stop reading</button>
+            ) : (
+              <button onClick={() => reader.readFrom(0)}>Read the lesson aloud (this device's voice)</button>
+            )
+          )}
           {lesson.status === "completed" && (
             <a className="button" href={practiceHash(lessonId)}>
               Practise: viva and questions
@@ -305,6 +329,7 @@ export function LessonPage({ api, lessonId, onNew, onOpenPodcast, createEventSou
           key={segment.index}
           segment={segment}
           audioNote={lesson.audio_note ?? null}
+          deviceVoice={lesson.status === "completed" ? reader : null}
           total={total}
           current={player.currentIndex === segment.index}
           onPlay={(index) => {

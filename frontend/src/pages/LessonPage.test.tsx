@@ -1,3 +1,4 @@
+import type { SynthLike } from "../podcast/deviceVoice";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
@@ -15,7 +16,7 @@ let audio: FakeAudio;
 let store: MemoryStore;
 const audioFactory = () => audio;
 
-function setup(responses: Record<string, () => Response>) {
+function setup(responses: Record<string, () => Response>, synth?: SynthLike | null) {
   const fetchImpl = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const key = `${init?.method ?? "GET"} ${String(input)}`;
     const handler = responses[key];
@@ -24,7 +25,7 @@ function setup(responses: Record<string, () => Response>) {
   const api = createApiClient({ fetchImpl: fetchImpl as unknown as typeof fetch });
   const onNew = vi.fn();
   const onOpenPodcast = vi.fn();
-  const view = render(<LessonPage api={api} lessonId={ID} onNew={onNew} onOpenPodcast={onOpenPodcast} createEventSource={factory} createAudio={audioFactory} store={store} />);
+  const view = render(<LessonPage api={api} lessonId={ID} onNew={onNew} onOpenPodcast={onOpenPodcast} createEventSource={factory} createAudio={audioFactory} store={store} {...(synth !== undefined ? { synth } : {})} />);
   return { fetchImpl, onNew, onOpenPodcast, unmount: view.unmount };
 }
 
@@ -91,6 +92,30 @@ describe("LessonPage", () => {
         jsonResponse(200, lesson({ status: "completed", segments: [segment(0, { audio_url: null })] })),
     });
     expect(await screen.findByText(/No audio for this part/)).toBeInTheDocument();
+  });
+
+  it("reads a part with no audio aloud using the device voice, and can stop", async () => {
+    const spoken: string[] = [];
+    const synth: SynthLike = {
+      getVoices: () => [],
+      cancel: () => undefined,
+      speak: (u) => { spoken.push(u.text + "|" + u.lang); },
+    };
+    (globalThis as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = class { text: string; lang = ""; voice = null; pitch = 1; rate = 1; onend: (() => void) | null = null; onerror: (() => void) | null = null; constructor(t: string) { this.text = t; } };
+    setup({
+      [`GET /api/v1/lessons/${ID}`]: () => jsonResponse(200, lesson({ status: "completed", language: "bn", segments: [segment(0, { audio_url: null, spoken_text: "আমরা শুরু করি" })] })),
+    }, synth);
+    await userEvent.click(await screen.findByRole("button", { name: "Read aloud with this device's voice" }));
+    await waitFor(() => expect(spoken).toEqual(["আমরা শুরু করি|bn"]));
+    expect(screen.getAllByRole("button", { name: "Stop reading" }).length).toBeGreaterThan(0);
+  });
+
+  it("says so when the device has no voice for the language", async () => {
+    const synth: SynthLike = { getVoices: () => [{ lang: "en-US", localService: true } as SpeechSynthesisVoice], cancel: () => undefined, speak: () => undefined };
+    setup({
+      [`GET /api/v1/lessons/${ID}`]: () => jsonResponse(200, lesson({ status: "completed", language: "bn", segments: [segment(0, { audio_url: null })] })),
+    }, synth);
+    expect(await screen.findByText("This device has no voice for this language.")).toBeInTheDocument();
   });
 
   it("stops a running lesson", async () => {
