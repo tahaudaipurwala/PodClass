@@ -24,6 +24,9 @@ export function Particles({ count = 46 }: { count?: number }) {
     let colours = read();
     let w = 0, h = 0, raf = 0, visible = true;
     const dots: P[] = [];
+    // Phones and tablets get fewer dots, no filaments and no pointer glow: smoother scrolling and kinder to the battery.
+    const touch = typeof window.matchMedia === "function" && (window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768);
+    const mouse = { x: -999, y: -999, on: false };
     const size = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = canvas.clientWidth; h = canvas.clientHeight;
@@ -32,11 +35,23 @@ export function Particles({ count = 46 }: { count?: number }) {
     };
     const seed = () => {
       dots.length = 0;
-      const n = w < 600 ? Math.round(count * 0.6) : count;
+      const n = touch ? Math.round(count * 0.45) : count;
       for (let i = 0; i < n; i++) dots.push({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.25, vy: -0.08 - Math.random() * 0.22, r: 0.8 + Math.random() * 1.8, c: Math.random() < 0.72 ? 0 : 1 });
     };
     const draw = () => {
       ctx.clearRect(0, 0, w, h);
+      if (mouse.on && !touch) {
+        const g = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 180);
+        g.addColorStop(0, colours[0] + "30"); g.addColorStop(1, colours[0] + "00");
+        ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      }
+      if (!touch) {
+        ctx.lineWidth = 0.6; ctx.strokeStyle = colours[0];
+        for (let i = 0; i < dots.length; i++) for (let j = i + 1; j < dots.length; j++) {
+          const a = dots[i]!, b = dots[j]!; const dx = a.x - b.x, dy = a.y - b.y; const d2 = dx * dx + dy * dy;
+          if (d2 < 7000) { ctx.globalAlpha = (1 - d2 / 7000) * 0.22; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+        }
+      }
       for (const d of dots) {
         ctx.globalAlpha = 0.5;
         ctx.fillStyle = colours[d.c];
@@ -56,6 +71,12 @@ export function Particles({ count = 46 }: { count?: number }) {
     };
     const start = () => { if (!raf && !reduce && visible && !document.hidden) raf = requestAnimationFrame(tick); };
     const refresh = () => { colours = read(); draw(); };
+    const onMove = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouse.on = mouse.x >= 0 && mouse.y >= 0 && mouse.x <= r.width && mouse.y <= r.height;
+      if (reduce) draw();
+    };
+    if (!touch) window.addEventListener("pointermove", onMove, { passive: true });
     size(); seed(); draw(); start();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => { size(); seed(); draw(); }) : null;
     ro?.observe(canvas);
@@ -72,6 +93,7 @@ export function Particles({ count = 46 }: { count?: number }) {
       cancelAnimationFrame(raf); ro?.disconnect(); io?.disconnect(); theme.disconnect();
       scheme?.removeEventListener?.("change", refresh); mq?.removeEventListener?.("change", onMotion);
       document.removeEventListener("visibilitychange", start);
+      window.removeEventListener("pointermove", onMove);
     };
   }, [count]);
   return <canvas ref={ref} className="particles" aria-hidden="true" />;

@@ -4,7 +4,7 @@ import { Icon, LogoMark } from "./Icon";
 import { MORE, PRIMARY, type NavItem } from "./nav";
 import { ThemeToggle } from "./ThemeToggle";
 import { CommandPalette } from "./CommandPalette";
-import { SECTIONS, scrollToSection } from "./Landing";
+import { SECTIONS, scrollToSection, useScrollSpy } from "./Landing";
 import { useMediaQuery } from "./useMediaQuery";
 import { SIDEBAR_QUERY } from "./AppSidebar";
 
@@ -26,6 +26,7 @@ export function AppNav({ current, moreIsCurrent, native, signedInAs, onSignOut, 
   const [open, setOpen] = useState(false);
   const desktop = useMediaQuery("(min-width: 768px)");
   const wide = useMediaQuery(SIDEBAR_QUERY);
+  const spy = useScrollSpy(SECTIONS.map((x) => x.id), landing && wide);
   const [palette, setPalette] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); } };
@@ -98,7 +99,7 @@ export function AppNav({ current, moreIsCurrent, native, signedInAs, onSignOut, 
       </a>
       {landing && wide && (
         <nav aria-label="Sections" className="section-links">
-          {SECTIONS.map((x) => <button key={x.id} type="button" className="nav-link" onClick={() => scrollToSection(x.id)}>{x.label}</button>)}
+          {SECTIONS.map((x) => <button key={x.id} type="button" className="nav-link" aria-current={spy === x.id ? "true" : undefined} onClick={() => scrollToSection(x.id)}>{x.label}</button>)}
         </nav>
       )}
       <nav aria-label="Main" className="main-nav">

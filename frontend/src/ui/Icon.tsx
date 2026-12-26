@@ -50,8 +50,8 @@ export function LogoMark({ size = 30 }: { size?: number }) {
     <svg className="logo-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="lm-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ff8a4c" />
-          <stop offset="1" stopColor="#e11d48" />
+          <stop offset="0" style={{ stopColor: "var(--accent)" }} />
+          <stop offset="1" style={{ stopColor: "var(--accent-2)" }} />
         </linearGradient>
       </defs>
       <path d="M6 4h20a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-8l-7 5v-5H6a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z" fill="url(#lm-g)" />

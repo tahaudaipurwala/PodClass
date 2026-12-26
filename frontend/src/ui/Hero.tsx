@@ -11,18 +11,25 @@ function Scene() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || typeof window.matchMedia !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !window.matchMedia("(pointer: fine)").matches) return;
-    let frame = 0;
-    const move = (e: PointerEvent) => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const x = e.clientX / window.innerWidth - 0.5;
-        const y = e.clientY / window.innerHeight - 0.5;
-        el.style.setProperty("--ry", `${(x * 14).toFixed(1)}deg`);
-        el.style.setProperty("--rx", `${(-y * 10).toFixed(1)}deg`);
-      });
+    const mm = typeof window.matchMedia === "function" ? window.matchMedia.bind(window) : null;
+    // Pointer tilt only for a mouse on a wide screen, and never when motion is reduced (phones and tablets keep a still stage: cheaper, steadier scrolling).
+    if (!el || mm === null || mm("(prefers-reduced-motion: reduce)").matches || !mm("(pointer: fine)").matches || !mm("(min-width: 880px)").matches) return;
+    const LIMIT = 5; // degrees, both ways
+    let tx = 0, ty = 0, cx = 0, cy = 0, frame = 0;
+    const clamp = (v: number) => Math.max(-LIMIT, Math.min(LIMIT, v));
+    // Damped spring-like follow: each frame moves 9% of the way to the target, so the stage glides instead of snapping.
+    const step = () => {
+      cx += (tx - cx) * 0.09; cy += (ty - cy) * 0.09;
+      el.style.setProperty("--ry", `${cx.toFixed(2)}deg`);
+      el.style.setProperty("--rx", `${cy.toFixed(2)}deg`);
+      frame = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.01 ? requestAnimationFrame(step) : 0;
     };
-    window.addEventListener("pointermove", move);
+    const move = (e: PointerEvent) => {
+      tx = clamp((e.clientX / window.innerWidth - 0.5) * 2 * LIMIT);
+      ty = clamp(-(e.clientY / window.innerHeight - 0.5) * 2 * LIMIT);
+      if (frame === 0) frame = requestAnimationFrame(step);
+    };
+    window.addEventListener("pointermove", move, { passive: true });
     return () => {
       window.removeEventListener("pointermove", move);
       cancelAnimationFrame(frame);
@@ -43,6 +50,8 @@ function Scene() {
           </SafariFrame>
           <BorderBeam size={120} duration={7} />
         </div>
+        <span className="rig-badge rig-badge-a"><i />Live call</span>
+        <span className="rig-badge rig-badge-b">EN → HI</span>
         <div className="rig-phone">
           <Iphone15ProFrame>
             <div className="mini-call">

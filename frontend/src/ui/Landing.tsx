@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { ApiClient } from "../api/client";
 import { FALLBACK_LANGUAGES } from "../voice/languages";
 import { Icon } from "./Icon";
 import { BlurFade } from "./fx/BlurFade";
@@ -94,16 +95,44 @@ export function Metrics({ tiles }: { tiles: number }) {
 }
 
 const WORKS_WITH = ["Text", "PDF", "Photos", "Gemini", "Claude", "OpenAI", "Groq", "Ollama", "MP3 download", "ZIP download", "Offline library", "Android", "iPhone", "Web app"];
-/** A slow strip of what PodClass works with. Decorative; no invented quotes or logos. */
-export function WorksWith() {
-  const row = [...WORKS_WITH, ...WORKS_WITH];
+const MARQUEE_TWO = ["Podcast studio", "Live call", "Quiz", "Study planner", "Review cards", "Concept map", "Study pack", "Long sessions", "Claim check", "Your own voice", "Hindi", "German", "Arabic", "Japanese"];
+function MarqueeRow({ items, drift, reverse }: { items: string[]; drift: number; reverse?: boolean }) {
+  const row = [...items, ...items];
   const track = useRef<HTMLUListElement>(null);
-  useDragMarquee(track, 36);
+  useDragMarquee(track, drift);
   return (
-    <div className="marquee works" aria-hidden="true">
-      <ul className="marquee-track" ref={track}>{row.map((w, i) => <li key={i}>{w}</li>)}</ul>
+    <div className={`marquee works${reverse ? " marquee-rev" : ""}`}>
+      <ul className="marquee-track" ref={track}>{row.map((w, i) => <li key={i} aria-hidden={i >= items.length ? "true" : undefined}>{w}</li>)}</ul>
     </div>
   );
+}
+/** Two slow strips running in opposite directions: what PodClass works with, and what it can do. No invented quotes or logos. */
+export function WorksWith() {
+  return (
+    <div className="marquee-pair" role="group" aria-label="What PodClass works with and what it can do">
+      <MarqueeRow items={WORKS_WITH} drift={36} />
+      <MarqueeRow items={MARQUEE_TWO} drift={-30} reverse />
+    </div>
+  );
+}
+
+/** Which section is on screen, for the header's section links. Returns null when none is, and never throws. */
+export function useScrollSpy(ids: string[], enabled: boolean): string | null {
+  const [active, setActive] = useState<string | null>(null);
+  const key = ids.join("|");
+  useEffect(() => {
+    if (!enabled || typeof IntersectionObserver === "undefined") return;
+    const seen = new Map<string, number>();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.intersectionRatio : 0);
+      let best: string | null = null, top = 0;
+      for (const [id, r] of seen) if (r > top) { top = r; best = id; }
+      setActive(best);
+    }, { rootMargin: "-20% 0px -50% 0px", threshold: [0, 0.1, 0.3, 0.6, 1] });
+    for (const id of key.split("|")) { const el = document.getElementById(id); if (el) io.observe(el); }
+    return () => io.disconnect();
+  }, [key, enabled]);
+  return active;
 }
 
 const FAQ: Array<[string, string]> = [
@@ -129,7 +158,7 @@ export function Faq() {
                 <span>{q}</span><Icon name="chevron" size={18} />
               </button>
             </h3>
-            <div id={`${base}-p${i}`} className="faq-panel" hidden={open !== i}><p className="muted">{a}</p></div>
+            <div id={`${base}-p${i}`} className="faq-panel" aria-hidden={open !== i} inert={open !== i}><div><p className="muted">{a}</p></div></div>
           </div>
         ))}
       </div>
@@ -142,12 +171,30 @@ const FACTS: Array<[string, string[]]> = [
   ["Privacy", ["API keys stay on the server", "Uploaded files are treated as data", "Saved lessons can stay in your browser"]],
   ["Install", ["Web app in any modern browser", "Android app (Capacitor)", "iPhone app (needs a Mac to build)"]],
 ];
-export function SiteFooter() {
+type Health = "checking" | "ready" | "limited" | "offline";
+/** A small live badge: asks the server what it can do. Any failure just shows "not reachable"; it never throws. */
+function StatusBadge({ api }: { api: Pick<ApiClient, "getStatus"> | undefined }) {
+  const [health, setHealth] = useState<Health>(api === undefined ? "offline" : "checking");
+  useEffect(() => {
+    if (api === undefined) return;
+    const ctl = new AbortController();
+    api.getStatus(ctl.signal).then(
+      (st) => setHealth(st.llm.providers.length > 0 && (st.speech.on || st.speech.cloud) ? "ready" : "limited"),
+      () => { if (!ctl.signal.aborted) setHealth("offline"); },
+    );
+    return () => ctl.abort();
+  }, [api]);
+  const text: Record<Health, string> = { checking: "Checking the server…", ready: "Server ready: AI and voice are on", limited: "Server reachable: AI or voice is not set up (see Settings)", offline: "Server not reachable" };
+  return <p className={`status-badge status-${health}`} role="status"><span className="dot" aria-hidden="true" />{text[health]}</p>;
+}
+
+export function SiteFooter({ api }: { api?: Pick<ApiClient, "getStatus"> }) {
   return (
     <footer className="site-footer">
       <div className="footer-brand">
         <strong>PodClass</strong>
         <p className="muted">An AI audio tutor. Your notes become a class you can listen to, talk to and be quizzed on.</p>
+        <StatusBadge api={api} />
       </div>
       {FACTS.map(([title, lines]) => (
         <div key={title}>

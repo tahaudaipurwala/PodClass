@@ -185,7 +185,7 @@ export function useDragMarquee(track: { current: HTMLElement | null }, drift = 4
   useEffect(() => {
     const el = track.current;
     if (!el || reducedMotion()) return;
-    let x = 0, v = drift, dragging = false, lastX = 0, lastT = 0, frame = 0, visible = true;
+    let x = 0, v = drift, dragging = false, hover = false, lastX = 0, lastT = 0, frame = 0, visible = true;
     const half = () => el.scrollWidth / 2;
     const io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(([e]) => { visible = e?.isIntersecting ?? true; }) : null;
     io?.observe(el);
@@ -199,6 +199,10 @@ export function useDragMarquee(track: { current: HTMLElement | null }, drift = 4
       lastX = e.clientX; lastT = now;
     };
     const up = () => { dragging = false; };
+    const enter = (e: PointerEvent) => { if (e.pointerType === "mouse") hover = true; };
+    const leave = () => { hover = false; };
+    el.addEventListener("pointerenter", enter);
+    el.addEventListener("pointerleave", leave);
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
@@ -207,7 +211,7 @@ export function useDragMarquee(track: { current: HTMLElement | null }, drift = 4
     const tick = (t: number) => {
       const dt = Math.min(0.05, (t - prev) / 1000);
       prev = t;
-      if (visible && !dragging) {
+      if (visible && !dragging && !hover) {
         v = damp(v, -drift, 2.2, dt); // glide back to the slow drift (leftwards)
         x += v * dt;
       }
@@ -221,6 +225,8 @@ export function useDragMarquee(track: { current: HTMLElement | null }, drift = 4
     return () => {
       cancelAnimationFrame(frame);
       io?.disconnect();
+      el.removeEventListener("pointerenter", enter);
+      el.removeEventListener("pointerleave", leave);
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);

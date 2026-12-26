@@ -232,7 +232,7 @@ export function App() {
             <FeatureTiles />
             <WorksWith />
             <Faq />
-            <SiteFooter />
+            <SiteFooter api={api} />
           </>
         )}
         </BlurFade>
