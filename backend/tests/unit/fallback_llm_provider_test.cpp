@@ -47,9 +47,28 @@ TEST_F(Chain, UnavailableAndTimeoutAlsoFallThrough) {
     EXPECT_TRUE(make().complete(req, {}));
 }
 
+TEST_F(Chain, ARejectedOrUnusableAnswerRollsToTheNextProvider) {
+    // e.g. Groq answers HTTP 400 "failed_generation" for a strict JSON schema: the local model or Gemini should take over.
+    for (auto code : {ErrorCode::InvalidArgument, ErrorCode::ParseError}) {
+        first->push_error(Error{code, "groq HTTP 400: request rejected"});
+        second->push_text("from the next provider");
+        const auto r = make().complete(req, {});
+        ASSERT_TRUE(r);
+        EXPECT_EQ(r->text, "from the next provider");
+    }
+}
+
+TEST_F(Chain, EveryoneRejectingReportsAProviderProblemNotABadRequest) {
+    first->push_error(Error{ErrorCode::InvalidArgument, "a"});
+    second->push_error(Error{ErrorCode::InvalidArgument, "b"});
+    const auto r = make().complete(req, {});
+    ASSERT_FALSE(r);
+    EXPECT_EQ(r.error().code, ErrorCode::ProviderUnavailable);
+    EXPECT_NE(r.error().message.find("a"), std::string::npos);
+}
+
 TEST_F(Chain, OtherErrorsStopTheChain) {
-    for (auto code : {ErrorCode::InvalidArgument, ErrorCode::ContentBlocked, ErrorCode::ParseError,
-                      ErrorCode::Cancelled}) {
+    for (auto code : {ErrorCode::ContentBlocked, ErrorCode::Cancelled}) {
         first->push_error(Error{code, "x"});
         const auto r = make().complete(req, {});
         ASSERT_FALSE(r);

@@ -24,3 +24,6 @@ Then restart: `.\scripts\run-dev.ps1`. The `.env` file is ignored by Git.
 - Racing a slow provider can spend a little quota on both.
 - Voices (TTS) have their own chain; this page is only about text models.
 - Not tested against the real Claude/OpenAI/Groq/Ollama services here (no keys, no network); only against fakes.
+
+## When a provider rejects a request (T55)
+The chain moves on not only when a provider is busy (429), down or slow, but also when it **rejects this request** (HTTP 400, for example Groq's "failed_generation: Generated JSON does not match the expected schema") or returns an unusable answer. The next provider (Gemini, Claude, OpenAI or your local model) then takes over, so one provider that cannot do a task never stops the agent. A safety-filter block still stops the chain on purpose. If every provider fails, the error names each one.

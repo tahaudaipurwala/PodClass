@@ -11,8 +11,12 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
+// Which failures should hand the request to the next provider. Besides "busy" and "down", this includes a provider
+// rejecting this particular request (HTTP 400, e.g. Groq cannot satisfy a strict JSON schema) or answering with
+// something unusable (ParseError): another provider may well handle it. A safety block and a cancel stop the chain.
 bool worth_trying_next(ErrorCode code) {
-    return code == ErrorCode::RateLimited || code == ErrorCode::ProviderUnavailable || code == ErrorCode::Timeout;
+    return code == ErrorCode::RateLimited || code == ErrorCode::ProviderUnavailable || code == ErrorCode::Timeout ||
+           code == ErrorCode::InvalidArgument || code == ErrorCode::ParseError;
 }
 
 // What the attempts share. Lives in a shared_ptr so a late thread never touches freed memory.
@@ -119,7 +123,8 @@ Result<LlmResponse> FallbackLlmProvider::complete(const LlmRequest& request, std
                 note_failure(index, e);
                 lock.lock();
                 if (worth_trying_next(e.code)) {
-                    race->last_code = e.code;
+                    // "All providers failed" is the server's problem, not a bad request from the caller.
+                    race->last_code = e.code == ErrorCode::InvalidArgument ? ErrorCode::ProviderUnavailable : e.code;
                     race->trail += (race->trail.empty() ? "" : "; ") + std::string(provider->name()) + ": " + e.message;
                     race->failed_since_last_launch = true;
                 } else if (!race->fatal) {
