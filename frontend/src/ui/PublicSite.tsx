@@ -13,6 +13,7 @@ type View = "home" | "signin" | "signup";
 export function viewFromHash(hash: string): View {
   if (hash === "#/signin") return "signin";
   if (hash === "#/signup") return "signup";
+  // "#/welcome" and anything else: the landing page itself.
   return "home";
 }
 
@@ -46,7 +47,7 @@ export function PublicSite({ api, onSignedIn }: { api: Pick<ApiClient, "authLogi
     <>
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="site-header public-header">
-        <a href="#/" className="brand" aria-label="PodClass home">
+        <a href="#/welcome" className="brand" aria-label="PodClass home">
           <LogoMark />
           <span className="brand-name">PodClass</span>
         </a>
@@ -89,7 +90,7 @@ export function PublicSite({ api, onSignedIn }: { api: Pick<ApiClient, "authLogi
           <SiteFooter status={false} />
         </main>
       ) : (
-        <LoginPage api={api} onSignedIn={signedIn} initialMode={view === "signup" ? "register" : "login"} backHref="#/" />
+        <LoginPage api={api} onSignedIn={signedIn} initialMode={view === "signup" ? "register" : "login"} backHref="#/welcome" />
       )}
     </>
   );

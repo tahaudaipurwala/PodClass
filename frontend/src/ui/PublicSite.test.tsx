@@ -51,6 +51,6 @@ describe("PublicSite", () => {
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
     expect(await screen.findByRole("heading", { name: "Sign in to PodClass" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Back to the home page/ })).toHaveAttribute("href", "#/");
+    expect(screen.getByRole("link", { name: /Back to the home page/ })).toHaveAttribute("href", "#/welcome");
   });
 });

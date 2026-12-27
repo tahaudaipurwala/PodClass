@@ -4,6 +4,8 @@ This is the route chosen for the first release: only people you invite can use P
 
 > **Honest status.** The sign-in, invite code, cookie session and per-user ownership are built and tested in the repository (`PODCLASS_AUTH=required`). The public landing page that signed-out visitors see is built and tested in a browser against a mock server. **Not verified:** the Tailscale steps below (written from Tailscale's documented behaviour, not run), the Docker files in `deploy/` (never built), and anything on a real phone.
 
+**See the landing page without changing anything:** open `http://localhost:5173/#/welcome`.
+
 ## 1. Turn sign-in on (backend)
 In `backend\.env` (never committed) add:
 ```

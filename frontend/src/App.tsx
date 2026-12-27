@@ -133,6 +133,11 @@ export function App() {
   // A shared link opens without sign-in and without the app's menu.
   if (route.page === "shared") return <SharedLessonPage api={api} token={route.token} />;
 
+  // The public landing page (and its sign-up / sign-in forms) opens without waiting for the server's answer.
+  if (route.page === "welcome") {
+    return <PublicSite api={api} onSignedIn={setAuth} />;
+  }
+
   if (auth === null) {
     return (
       <main id="main" tabIndex={-1}>

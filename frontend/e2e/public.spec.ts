@@ -36,6 +36,12 @@ test("a signed-out visitor sees the landing page, signs up, and lands in the app
   expect(errors).toEqual([]);
 });
 
+test("the landing page can be previewed on a server that does not ask for sign-in", async ({ page }) => {
+  await page.goto("/#/welcome");
+  await expect(page.getByRole("heading", { name: "Built to be trusted" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Create your account" }).first()).toBeVisible();
+});
+
 test("sign in is reachable directly and has a way back", async ({ page }) => {
   await page.route("**/api/v1/auth/me", (r) => r.fulfill({ json: ME_SIGNED_OUT }));
   await page.goto("/#/signin");
