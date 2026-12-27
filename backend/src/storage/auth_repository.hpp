@@ -33,6 +33,13 @@ public:
     virtual Result<std::optional<std::string>> session_user(const std::string& token_hash, std::int64_t now) = 0;
     virtual Result<void> delete_session(const std::string& token_hash) = 0;
     virtual Result<void> purge_expired(std::int64_t now) = 0;
+    // New password (fresh salt and hash) for an existing account.
+    virtual Result<void> update_password(const std::string& user_id, const std::string& salt_hex, const std::string& hash_hex,
+                                         int iterations) = 0;
+    // Ends every session of this person except the one whose token hash is `keep_token_hash` (empty: end them all).
+    virtual Result<void> delete_sessions_of_user(const std::string& user_id, const std::string& keep_token_hash) = 0;
+    // Sessions of this person that have not expired (devices and browsers currently signed in).
+    virtual Result<int> count_sessions(const std::string& user_id, std::int64_t now) = 0;
 };
 
 }  // namespace podclass::storage

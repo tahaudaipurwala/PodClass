@@ -2,6 +2,9 @@ import { Icon, LogoMark } from "../ui/Icon";
 import { useState, type FormEvent } from "react";
 import type { ApiClient } from "../api/client";
 import type { AuthState } from "../api/types";
+import { MIN_PASSWORD, passwordStrength } from "./AccountPage";
+
+const STRENGTH = ["", "Too short", "Okay", "Good", "Strong"];
 
 /** Sign in or create an account. Shown only when the server asks for sign-in. */
 export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: { api: Pick<ApiClient, "authLogin" | "authRegister">; onSignedIn: (state: AuthState) => void; initialMode?: "login" | "register"; backHref?: string }) {
@@ -12,6 +15,8 @@ export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: 
   const [error, setError] = useState<string | null>(null);
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [caps, setCaps] = useState(false);
+  const strength = passwordStrength(password);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -36,6 +41,10 @@ export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: 
           <li><Icon name="live" size={20} /> Talk to a character and practise out loud</li>
           <li><Icon name="quiz" size={20} /> Quizzes and a study plan that fit your exam</li>
         </ul>
+        <div className="auth-why">
+          <strong>Why an account?</strong>
+          <span>Your library is private to you, and it is there on every device you sign in on.</span>
+        </div>
         <span className="auth-wave"><i /><i /><i /><i /><i /><i /><i /><i /><i /></span>
       </aside>
       <section className="card auth-card">
@@ -44,7 +53,7 @@ export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: 
         <p className="muted">{mode === "login" ? "Welcome back. Your lessons are waiting." : "It takes a minute. Your lessons stay private to you."}</p>
         <form onSubmit={(e) => void submit(e)}>
           <label htmlFor="username">Username</label>
-          <input id="username" name="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} />
+          <input id="username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} />
           <label htmlFor="password">Password</label>
           <div className="password-box">
             <input
@@ -54,6 +63,8 @@ export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: 
               autoComplete={mode === "login" ? "current-password" : "new-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              onKeyUp={(e) => setCaps(e.getModifierState("CapsLock"))}
+              onBlur={() => setCaps(false)}
               required
               minLength={mode === "register" ? 10 : 1}
               maxLength={200}
@@ -62,6 +73,15 @@ export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: 
               {show ? "Hide" : "Show"}<span className="visually-hidden"> the password</span>
             </button>
           </div>
+          {caps && <p className="notice" role="status">Caps Lock is on.</p>}
+          {mode === "register" && password.length > 0 && (
+            <>
+              <div className="strength" aria-hidden="true">
+                {[1, 2, 3, 4].map((i) => <span key={i} className={i <= strength ? `on s${strength}` : ""} />)}
+              </div>
+              <p className="muted" aria-live="polite">{STRENGTH[strength]}. {password.length >= MIN_PASSWORD ? "Long enough." : `${MIN_PASSWORD - password.length} more characters needed.`}</p>
+            </>
+          )}
           {mode === "register" && (
             <>
               <p className="muted">At least 10 characters. The first account on a new server needs no invite code; after that, ask the owner for one.</p>
@@ -78,6 +98,9 @@ export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: 
             {mode === "login" ? "Sign in" : "Create account"}
           </button>
         </form>
+        <p className="auth-fine muted">
+          To make your lessons, the text you give PodClass is sent to the AI service the server's owner has chosen. Your password is stored only as a salted hash and is never shown to anyone.
+        </p>
         <p className="auth-switch">
           <button type="button" className="link-button" onClick={() => setMode(mode === "login" ? "register" : "login")}>
             {mode === "login" ? "I need an account" : "I already have an account"}

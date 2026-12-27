@@ -64,6 +64,10 @@ public:
     Result<std::optional<std::string>> session_user(const std::string& token_hash, std::int64_t now) override;
     Result<void> delete_session(const std::string& token_hash) override;
     Result<void> purge_expired(std::int64_t now) override;
+    Result<void> update_password(const std::string& user_id, const std::string& salt_hex, const std::string& hash_hex,
+                                 int iterations) override;
+    Result<void> delete_sessions_of_user(const std::string& user_id, const std::string& keep_token_hash) override;
+    Result<int> count_sessions(const std::string& user_id, std::int64_t now) override;
 
     // IReviewRepository
     Result<int> sync_lesson(const std::string& lesson_id, std::int64_t now) override;

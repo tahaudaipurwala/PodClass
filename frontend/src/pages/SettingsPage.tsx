@@ -1,4 +1,6 @@
 import { useToast } from "../ui/Toast";
+import { useAuth } from "../auth/AuthContext";
+import { initialOf } from "../ui/AccountMenu";
 import { useCallback, useEffect, useState } from "react";
 import { YourAiCard } from "./YourAiCard";
 import type { ApiClient } from "../api/client";
@@ -31,6 +33,7 @@ function languageDetail(codes: string[], hindi: boolean): string {
 
 export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "testLlm"> & Partial<Pick<ApiClient, "getRecentCalls" | "getUsage" | "diagnose" | "getConnection" | "saveConnection" | "removeConnection" | "testConnection">> }) {
   const toast = useToast();
+  const { auth, signOut } = useAuth();
   const [status, setStatus] = useState<ServerStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   type Check = { step: string; label: string; state: "wait" | "run" | "done"; result?: DiagnoseStep };
@@ -115,6 +118,30 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
     <div className="settings">
       <header className="settings-head">
         <h1>Settings</h1>
+        {auth !== null && (
+          <section className="card settings-account" aria-label="Your account">
+            {auth.user !== null ? (
+              <>
+                <span className="avatar big" aria-hidden="true">{initialOf(auth.user.username)}</span>
+                <div className="settings-account-text">
+                  <strong>{auth.user.username}</strong>
+                  <span className="muted">Signed in on this device</span>
+                </div>
+                <a className="button" href="#/account">Manage account</a>
+                <button type="button" className="button" onClick={signOut}>Sign out</button>
+              </>
+            ) : (
+              <>
+                <div className="settings-account-text">
+                  <strong>Not signed in</strong>
+                  <span className="muted">Sign in to keep your own library and use PodClass on your other devices.</span>
+                </div>
+                <a className="button primary" href="#/signin">Sign in</a>
+                <a className="button" href="#/signup">Create account</a>
+              </>
+            )}
+          </section>
+        )}
         <p className="muted">
           What this server can do right now, and how to change it. Changes go in <code>backend/.env</code>, then restart the server. Keys stay on the
           server and are never shown here.

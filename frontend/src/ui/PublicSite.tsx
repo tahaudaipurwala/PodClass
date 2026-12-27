@@ -7,6 +7,7 @@ import { Hero, TILES } from "./Hero";
 import { Icon, LogoMark } from "./Icon";
 import { Faq, Metrics, SECTIONS, SiteFooter, WorksWith, Workflow, scrollToSection } from "./Landing";
 import { ThemeToggle } from "./ThemeToggle";
+import { Tour, WhoFor } from "./Tour";
 
 type View = "home" | "signin" | "signup";
 
@@ -65,9 +66,11 @@ export function PublicSite({ api, onSignedIn }: { api: Pick<ApiClient, "authLogi
       {view === "home" ? (
         <main id="main" tabIndex={-1} className="public-main">
           <Hero onStart={() => undefined} actions={{ primary: { label: "Create your account", href: "#/signup" }, secondary: { label: "Sign in", href: "#/signin" } }} />
+          <Tour />
           <Bento liveHref="#/signup" liveLabel="Try a live call: create your account" />
           <Workflow />
           <Metrics tiles={TILES.length} />
+          <WhoFor />
           <section className="promises" aria-label="Privacy and safety">
             <h2>Built to be trusted</h2>
             <ul>

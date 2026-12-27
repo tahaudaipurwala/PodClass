@@ -2126,4 +2126,46 @@ Result<void> SqliteLessonRepository::purge_expired(std::int64_t now) {
     }
 }
 
+Result<void> SqliteLessonRepository::update_password(const std::string& user_id, const std::string& salt_hex,
+                                                     const std::string& hash_hex, int iterations) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "UPDATE users SET salt_hex = ?, hash_hex = ?, iterations = ? WHERE id = ?");
+        q.bind(1, salt_hex);
+        q.bind(2, hash_hex);
+        q.bind(3, iterations);
+        q.bind(4, user_id);
+        q.exec();
+        return {};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<void> SqliteLessonRepository::delete_sessions_of_user(const std::string& user_id, const std::string& keep_token_hash) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "DELETE FROM auth_sessions WHERE user_id = ? AND token_hash <> ?");
+        q.bind(1, user_id);
+        q.bind(2, keep_token_hash);  // empty string matches no real hash, so every session goes
+        q.exec();
+        return {};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<int> SqliteLessonRepository::count_sessions(const std::string& user_id, std::int64_t now) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement q(*impl_->db, "SELECT COUNT(*) FROM auth_sessions WHERE user_id = ? AND expires_at > ?");
+        q.bind(1, user_id);
+        q.bind(2, now);
+        q.executeStep();
+        return q.getColumn(0).getInt();
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
 }  // namespace podclass::storage

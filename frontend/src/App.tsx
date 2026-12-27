@@ -32,6 +32,8 @@ import { StudyPackPage } from "./pages/StudyPackPage";
 import { ConceptMapPage } from "./pages/ConceptMapPage";
 import { ReviewPage } from "./pages/ReviewPage";
 import { PublicSite } from "./ui/PublicSite";
+import { AuthContext } from "./auth/AuthContext";
+import { AccountPage } from "./pages/AccountPage";
 import type { AuthState } from "./api/types";
 import { PwaBar } from "./pwa/PwaBar";
 import { usePwa } from "./pwa/usePwa";
@@ -121,6 +123,17 @@ export function App() {
   const goNew = () => {
     window.location.hash = "";
   };
+  const signOut = () => {
+    // What this browser remembers about studying belongs to the person who signed out.
+    clearPlan();
+    clearHistory();
+    void api.authLogout().finally(() => setAuth((a) => ({ required: a?.required ?? false, user: null })));
+  };
+  const endedHere = () => {
+    clearPlan();
+    clearHistory();
+    setAuth((a) => ({ required: a?.required ?? false, user: null }));
+  };
 
   if (native && (address === null || route.page === "server")) {
     return (
@@ -150,7 +163,7 @@ export function App() {
   }
 
   return (
-    <>
+    <AuthContext.Provider value={{ auth, signOut, endedHere }}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -161,12 +174,7 @@ export function App() {
         landing={route.page === "new"}
         onStart={() => document.getElementById("lesson-form")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         signedInAs={auth.user !== null ? auth.user.username : null}
-        onSignOut={() => {
-          // What this browser remembers about studying belongs to the person who signed out.
-          clearPlan();
-          clearHistory();
-          void api.authLogout().finally(() => setAuth({ required: auth.required, user: null }));
-        }}
+        onSignOut={signOut}
       />
       <ContinueDock api={api} page={route.page} />
       <AppSidebar current={(k) => (isCurrent(k as Parameters<typeof isCurrent>[0], route.page) ? { "aria-current": "page" } : {})} />
@@ -194,6 +202,8 @@ export function App() {
           <LivePage api={api} />
         ) : route.page === "my-voice" ? (
           <MyVoicePage api={api} />
+        ) : route.page === "account" ? (
+          <AccountPage api={api} />
         ) : route.page === "settings" ? (
           <SettingsPage api={api} />
         ) : route.page === "library" ? (
@@ -245,6 +255,6 @@ export function App() {
         </BlurFade>
         </ErrorBoundary>
       </main>
-    </>
+    </AuthContext.Provider>
   );
 }

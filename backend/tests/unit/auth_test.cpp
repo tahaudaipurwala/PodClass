@@ -222,3 +222,50 @@ TEST(AuthGate, WrongLoginIs401WithNoCookie) {
 }
 
 }  // namespace
+
+TEST(AuthAccount, ChangingThePasswordNeedsTheCurrentOneAndSignsOtherDevicesOut) {
+    Fixture f;
+    const auto phone = f.auth.register_user("alice", "first-password-123", "");
+    ASSERT_TRUE(phone.has_value());
+    const auto laptop = f.auth.login("alice", "first-password-123");
+    ASSERT_TRUE(laptop.has_value());
+
+    // Wrong current password, and a too-short new one, change nothing.
+    EXPECT_FALSE(f.auth.change_password(phone->token, "not-the-password", "second-password-456").has_value());
+    EXPECT_FALSE(f.auth.change_password(phone->token, "first-password-123", "short").has_value());
+    EXPECT_TRUE(f.auth.login("alice", "first-password-123").has_value());
+
+    ASSERT_TRUE(f.auth.change_password(phone->token, "first-password-123", "second-password-456").has_value());
+    EXPECT_FALSE(f.auth.login("alice", "first-password-123").has_value());
+    EXPECT_TRUE(f.auth.login("alice", "second-password-456").has_value());
+    // This device stays signed in; the other one is signed out.
+    EXPECT_TRUE(f.auth.authenticate(phone->token).value().has_value());
+    EXPECT_FALSE(f.auth.authenticate(laptop->token).value().has_value());
+}
+
+TEST(AuthAccount, GuessingTheCurrentPasswordIsLockedLikeSignIn) {
+    Fixture f;
+    const auto s = f.auth.register_user("alice", "first-password-123", "");
+    ASSERT_TRUE(s.has_value());
+    for (int i = 0; i < 5; ++i) EXPECT_FALSE(f.auth.change_password(s->token, "guess", "second-password-456").has_value());
+    // Even the right password is refused while locked.
+    const auto locked = f.auth.change_password(s->token, "first-password-123", "second-password-456");
+    ASSERT_FALSE(locked.has_value());
+    EXPECT_EQ(locked.error().code, ErrorCode::RateLimited);
+}
+
+TEST(AuthAccount, SignOutEverywhereEndsEverySessionAndTheyAreCounted) {
+    Fixture f;
+    const auto a = f.auth.register_user("alice", "first-password-123", "");
+    ASSERT_TRUE(a.has_value());
+    const auto b = f.auth.login("alice", "first-password-123");
+    ASSERT_TRUE(b.has_value());
+    EXPECT_EQ(f.auth.active_sessions(a->user_id).value(), 2);
+    ASSERT_TRUE(f.auth.logout_everywhere(a->token).has_value());
+    EXPECT_EQ(f.auth.active_sessions(a->user_id).value(), 0);
+    EXPECT_FALSE(f.auth.authenticate(a->token).value().has_value());
+    EXPECT_FALSE(f.auth.authenticate(b->token).value().has_value());
+    // A token that is not signed in is simply ignored.
+    EXPECT_TRUE(f.auth.logout_everywhere(a->token).has_value());
+}
+

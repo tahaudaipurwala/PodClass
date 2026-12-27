@@ -23,3 +23,8 @@ Restart the backend. The **first** account created on a fresh server needs no in
 
 ## 3. Later: a public server
 When you want strangers to reach it, follow `docs/DEPLOYMENT.md` (Docker, a domain and HTTPS) and keep `PODCLASS_AUTH=required` plus the invite code, otherwise anyone can spend your AI key's quota. The mobile apps need `PODCLASS_CORS_ORIGINS=https://localhost,capacitor://localhost` as well, and an https server address.
+
+## Accounts: what a signed-in person can do (T60)
+`#/account` (also the avatar at the top right, and Settings): see who is signed in, since when and on how many devices; change the password (needs the current one, is rate-limited like sign-in, and signs every other device out); sign out here or on all devices; choose Light / Device / Dark.
+
+**Not built, on purpose:** "forgot my password" (there is no e-mail sending, so a reset link cannot be delivered; the server's owner can reset a password by hand), and "delete my account" (it must also delete the person's lessons, podcasts, voices and files, and a half-done version would leave their data visible to everyone because ownerless items are public to signed-in people). **Phones:** use the web address as a home-screen app (PWA). The Capacitor apps cannot sign in to a remote server until a token-based sign-in exists.

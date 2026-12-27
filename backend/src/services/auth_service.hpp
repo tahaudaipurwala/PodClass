@@ -43,6 +43,14 @@ public:
     [[nodiscard]] Result<void> logout(const std::string& token);
     // The signed-in user for this token, if the session is valid.
     [[nodiscard]] Result<std::optional<storage::User>> authenticate(const std::string& token);
+    // Change the password of the person this session belongs to. Needs the current password (a stolen session alone is
+    // not enough), is rate-limited like sign-in, and ends every OTHER session so a stolen device is signed out.
+    [[nodiscard]] Result<void> change_password(const std::string& token, const std::string& current_password,
+                                               const std::string& new_password);
+    // Ends every session of this person, including this one ("sign out everywhere").
+    [[nodiscard]] Result<void> logout_everywhere(const std::string& token);
+    // Browsers and devices currently signed in as this person.
+    [[nodiscard]] Result<int> active_sessions(const std::string& user_id);
 
 private:
     Result<SignedIn> start_session(const storage::User& user);

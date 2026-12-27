@@ -21,7 +21,8 @@ export type Route =
   | { page: "pack"; id: string }
   | { page: "sessions" }
   | { page: "session"; id: string }
-  | { page: "welcome" };
+  | { page: "welcome" }
+  | { page: "account" };
 
 const LESSON_ID = /^lsn_[0-9a-f]{16}$/;
 const PODCAST_ID = /^pod_[0-9a-f]{16}$/;
@@ -31,6 +32,7 @@ const SESSION_ID = /^ses_[0-9a-f]{16}$/;
 export function parseHash(hash: string): Route {
   // The public landing page and its sign-up / sign-in forms. Always reachable, so it can be previewed on a server that does not require sign-in.
   if (hash === "#/welcome" || hash === "#/signin" || hash === "#/signup") return { page: "welcome" };
+  if (hash === "#/account") return { page: "account" };
   if (hash === "#/server") return { page: "server" };
   if (hash === "#/settings") return { page: "settings" };
   if (hash === "#/agent") return { page: "agent" };

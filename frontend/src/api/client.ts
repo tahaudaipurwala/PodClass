@@ -773,8 +773,11 @@ function parseMastery(raw: unknown): MasterySummary {
 function parseAuthState(raw: unknown): AuthState {
   const o = isObject(raw) ? raw : {};
   const u = isObject(o["user"]) ? o["user"] : null;
-  const user = u !== null && typeof u["id"] === "string" && typeof u["username"] === "string" ? { id: u["id"], username: u["username"] } : null;
-  return { required: o["auth_required"] === true, user };
+  const user =
+    u !== null && typeof u["id"] === "string" && typeof u["username"] === "string"
+      ? { id: u["id"], username: u["username"], ...(typeof u["created_at"] === "number" ? { createdAt: u["created_at"] } : {}) }
+      : null;
+  return { required: o["auth_required"] === true, user, ...(typeof o["sessions"] === "number" ? { sessions: o["sessions"] } : {}) };
 }
 
 export interface ApiClient {
@@ -784,6 +787,10 @@ export interface ApiClient {
   /** The invite code is the one the server's owner set (PODCLASS_INVITE_CODE); the very first account needs none. */
   authRegister(username: string, password: string, inviteCode: string, signal?: AbortSignal): Promise<AuthState>;
   authLogout(signal?: AbortSignal): Promise<void>;
+  /** Needs the current password. The server signs every other device out. */
+  authChangePassword(currentPassword: string, newPassword: string, signal?: AbortSignal): Promise<void>;
+  /** Ends every session of this person, including this one. */
+  authLogoutAll(signal?: AbortSignal): Promise<void>;
   /** Makes review cards from a lesson's teaching segments (only the missing ones). */
   makeReviewCards(lessonId: string, signal?: AbortSignal): Promise<{ added: number; total: number }>;
   getDueCards(limit?: number, signal?: AbortSignal): Promise<ReviewCard[]>;
@@ -1038,6 +1045,12 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
     async authLogout(signal) {
       await request("/api/v1/auth/logout", { ...json({}), ...(signal ? { signal } : {}) });
+    },
+    async authChangePassword(currentPassword, newPassword, signal) {
+      await request("/api/v1/auth/password", { ...json({ current_password: currentPassword, new_password: newPassword }), ...(signal ? { signal } : {}) });
+    },
+    async authLogoutAll(signal) {
+      await request("/api/v1/auth/logout-all", { ...json({}), ...(signal ? { signal } : {}) });
     },
     async makeReviewCards(lessonId, signal) {
       if (!LESSON_ID_RE.test(lessonId)) bad("lesson id");

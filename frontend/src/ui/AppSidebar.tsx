@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "../auth/AuthContext";
+import { initialOf } from "./AccountMenu";
 import { Icon } from "./Icon";
 import { MORE, PRIMARY, type NavItem } from "./nav";
 import { useMediaQuery } from "./useMediaQuery";
@@ -16,6 +18,7 @@ function read(): boolean {
  */
 export function AppSidebar({ current }: { current: (key: string) => { "aria-current"?: "page" } }) {
   const wide = useMediaQuery(SIDEBAR_QUERY);
+  const { auth, signOut } = useAuth();
   const [collapsed, setCollapsed] = useState(read);
   const toggle = useCallback(() => {
     setCollapsed((c) => {
@@ -50,6 +53,15 @@ export function AppSidebar({ current }: { current: (key: string) => { "aria-curr
         <hr />
         <ul>{MORE.map(item)}</ul>
       </nav>
+      {auth !== null && auth.user !== null && (
+        <div className="side-user">
+          <a href="#/account" className="side-user-link" title={collapsed ? auth.user.username : undefined} aria-label={`Account: ${auth.user.username}`}>
+            <span className="avatar" aria-hidden="true">{initialOf(auth.user.username)}</span>
+            <span className="side-text"><strong>{auth.user.username}</strong><small className="muted">Account</small></span>
+          </a>
+          <button type="button" className="side-signout" aria-label="Sign out" title="Sign out" onClick={signOut}><Icon name="logout" size={18} /></button>
+        </div>
+      )}
       <button type="button" className="side-toggle" aria-expanded={!collapsed} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggle}>
         <Icon name="more" />
         <span className="side-text">Collapse</span>

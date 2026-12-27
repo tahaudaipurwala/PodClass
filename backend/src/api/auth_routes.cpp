@@ -28,7 +28,11 @@ std::string set_cookie(const std::string& value, int max_age, bool secure) {
            (secure ? "; Secure" : "");
 }
 
-json user_json(const std::string& id, const std::string& username) { return {{"id", id}, {"username", username}}; }
+json user_json(const std::string& id, const std::string& username, std::int64_t created_at = 0) {
+    json j = {{"id", id}, {"username", username}};
+    if (created_at > 0) j["created_at"] = created_at;
+    return j;
+}
 
 bool open_path(const std::string& path) {
     return path == "/api/v1/health" || path.starts_with("/api/v1/auth/") || path.starts_with("/api/v1/shared/");
@@ -41,9 +45,13 @@ void register_auth_routes(Router& router, std::shared_ptr<services::AuthService>
                          json user = nullptr;
                          const auto token = cookie_value(request.header("cookie"), kCookie);
                          if (const auto found = auth->authenticate(token); found && found->has_value()) {
-                             user = user_json((*found)->id, (*found)->username);
+                             user = user_json((*found)->id, (*found)->username, (*found)->created_at);
                          }
-                         auto r = json_response(200, {{"auth_required", options.required}, {"user", user}});
+                         json out = {{"auth_required", options.required}, {"user", user}};
+                         if (!user.is_null()) {
+                             if (const auto n = auth->active_sessions(user["id"].get<std::string>()); n) out["sessions"] = *n;
+                         }
+                         auto r = json_response(200, out);
                          r.headers.emplace_back("Cache-Control", "no-store");
                          return r;
                      }});
@@ -81,6 +89,25 @@ void register_auth_routes(Router& router, std::shared_ptr<services::AuthService>
                          auto s = auth->login(u, p);
                          if (!s) return error_response(s.error(), request.request_id);
                          return signed_in(*s);
+                     }});
+    router.add(Route{Method::Post, "/api/v1/auth/password", [auth](const ApiRequest& request) {
+                         const json body = json::parse(request.body, nullptr, false);
+                         if (!body.is_object() || !body.contains("current_password") || !body["current_password"].is_string() ||
+                             !body.contains("new_password") || !body["new_password"].is_string()) {
+                             return error_response(400, "invalid_argument", "send {\"current_password\", \"new_password\"}", false, request.request_id);
+                         }
+                         const auto token = cookie_value(request.header("cookie"), kCookie);
+                         const auto done = auth->change_password(token, body["current_password"].get<std::string>(), body["new_password"].get<std::string>());
+                         if (!done) return error_response(done.error(), request.request_id);
+                         auto r = json_response(200, {{"ok", true}});
+                         r.headers.emplace_back("Cache-Control", "no-store");
+                         return r;
+                     }});
+    router.add(Route{Method::Post, "/api/v1/auth/logout-all", [auth, options](const ApiRequest& request) {
+                         (void)auth->logout_everywhere(cookie_value(request.header("cookie"), kCookie));
+                         auto r = json_response(200, {{"ok", true}});
+                         r.headers.emplace_back("Set-Cookie", set_cookie("", 0, options.cookie_secure));
+                         return r;
                      }});
     router.add(Route{Method::Post, "/api/v1/auth/logout", [auth, options](const ApiRequest& request) {
                          (void)auth->logout(cookie_value(request.header("cookie"), kCookie));

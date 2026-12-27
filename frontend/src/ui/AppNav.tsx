@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { Icon, LogoMark } from "./Icon";
 import { MORE, PRIMARY, type NavItem } from "./nav";
 import { ThemeToggle } from "./ThemeToggle";
+import { AccountMenu } from "./AccountMenu";
 import { CommandPalette } from "./CommandPalette";
 import { SECTIONS, scrollToSection, useScrollSpy } from "./Landing";
 import { useMediaQuery } from "./useMediaQuery";
@@ -122,6 +123,7 @@ export function AppNav({ current, moreIsCurrent, native, signedInAs, onSignOut, 
         <span>Search</span> <kbd>Ctrl K</kbd>
       </button>
       {desktop && <ThemeToggle />}
+      <AccountMenu />
       {landing && wide && onStart && <button type="button" className="primary shimmer header-cta" onClick={onStart}>Make a lesson</button>}
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <div className="sheet-backdrop" hidden={!open} onClick={() => setOpen(false)} aria-hidden="true" />
@@ -131,9 +133,12 @@ export function AppNav({ current, moreIsCurrent, native, signedInAs, onSignOut, 
         <div className="more-foot">
           {!desktop && <ThemeToggle />}
           {signedInAs !== null && (
-            <button type="button" className="link-button" onClick={onSignOut}>
-              Sign out ({signedInAs})
-            </button>
+            <>
+              <a className="link-button" href="#/account">Account</a>
+              <button type="button" className="link-button" onClick={onSignOut}>
+                Sign out ({signedInAs})
+              </button>
+            </>
           )}
         </div>
       </div>

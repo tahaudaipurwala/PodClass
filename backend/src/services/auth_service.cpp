@@ -102,6 +102,56 @@ Result<void> AuthService::logout(const std::string& token) {
     return repo_->delete_session(util::sha256_text_hex(token));
 }
 
+Result<void> AuthService::change_password(const std::string& token, const std::string& current_password,
+                                          const std::string& new_password) {
+    auto who = authenticate(token);
+    if (!who) return who.error();
+    if (!who->has_value()) return Error{ErrorCode::Unauthorized, "sign in first"};
+    const auto& user = **who;
+    if (new_password.size() < 10 || new_password.size() > 200) {
+        return Error{ErrorCode::InvalidArgument, "the new password must be 10 to 200 characters"};
+    }
+    if (lower(new_password) == lower(user.username)) {
+        return Error{ErrorCode::InvalidArgument, "the password must not be the username"};
+    }
+    const auto key = lower(user.username);
+    const auto now = now_();
+    {
+        const std::lock_guard lock(mutex_);
+        const auto it = failures_.find(key);
+        if (it != failures_.end() && it->second.locked_until > now) {
+            const auto minutes = (it->second.locked_until - now + 59) / 60;
+            return Error{ErrorCode::RateLimited, "too many wrong passwords; try again in " + std::to_string(minutes) + " minute(s)"};
+        }
+    }
+    const auto computed = util::pbkdf2_sha256_hex(current_password, user.salt_hex, user.iterations);
+    const bool ok = util::constant_time_equals(computed, user.hash_hex);
+    {
+        const std::lock_guard lock(mutex_);
+        auto& f = failures_[key];
+        if (ok) {
+            failures_.erase(key);
+        } else if (++f.count >= options_.max_failures) {
+            f.count = 0;
+            f.locked_until = now + options_.lockout_seconds;
+        }
+    }
+    if (!ok) return Error{ErrorCode::Unauthorized, "the current password is not right"};
+    const auto salt = util::secure_random_hex(16);
+    const auto hash = util::pbkdf2_sha256_hex(new_password, salt, options_.iterations);
+    if (auto updated = repo_->update_password(user.id, salt, hash, options_.iterations); !updated) return updated.error();
+    return repo_->delete_sessions_of_user(user.id, util::sha256_text_hex(token));
+}
+
+Result<void> AuthService::logout_everywhere(const std::string& token) {
+    auto who = authenticate(token);
+    if (!who) return who.error();
+    if (!who->has_value()) return {};
+    return repo_->delete_sessions_of_user((*who)->id, "");
+}
+
+Result<int> AuthService::active_sessions(const std::string& user_id) { return repo_->count_sessions(user_id, now_()); }
+
 Result<std::optional<storage::User>> AuthService::authenticate(const std::string& token) {
     if (token.size() != 64) return std::optional<storage::User>{};
     auto id = repo_->session_user(util::sha256_text_hex(token), now_());
