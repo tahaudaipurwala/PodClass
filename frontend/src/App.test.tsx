@@ -40,7 +40,17 @@ describe("App routing", () => {
     expect(await screen.findByRole("heading", { name: "Turn your notes into a lesson" })).toBeInTheDocument();
   });
 
-  it("shows the sign-in page, and nothing else, when the server requires sign-in", async () => {
+  it("shows the public landing page, and none of the app, when the server requires sign-in", async () => {
+    window.location.hash = "";
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(jsonResponse(200, { auth_required: true, user: null }))));
+    render(<App />);
+    expect((await screen.findAllByRole("link", { name: "Create your account" })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: "Library" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Turn your notes into a lesson" })).not.toBeInTheDocument();
+  });
+
+  it("opens the sign-in form from the landing page", async () => {
+    window.location.hash = "#/signin";
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(jsonResponse(200, { auth_required: true, user: null }))));
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Sign in to PodClass" })).toBeInTheDocument();

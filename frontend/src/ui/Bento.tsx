@@ -7,7 +7,8 @@ import { PipelineBeam } from "./fx/AnimatedBeam";
 import { SpotlightCard } from "./fx/SpotlightCard";
 
 /** How it fits together, as an asymmetric bento. Every number is read from the code (not typed in), so it cannot drift from the product. */
-export function Bento() {
+/** `liveHref`/`liveLabel`: the public page points the live-call card at sign-up instead of the app. */
+export function Bento({ liveHref = "#/live", liveLabel = "Start a live call" }: { liveHref?: string; liveLabel?: string } = {}) {
   return (
     <section className="bento" id="features" aria-labelledby="bento-title">
       <h2 id="bento-title" className="tiles-title">One set of notes, every way to learn</h2>
@@ -40,7 +41,7 @@ export function Bento() {
           <SpotlightCard className="card bento-card">
             <h3>Talk, don't just read</h3>
             <p className="muted">A live call where the character greets you out loud, answers as you speak, and you can interrupt or type at any time.</p>
-            <a className="button" href="#/live"><Icon name="live" size={18} /> Start a live call</a>
+            <a className="button" href={liveHref}><Icon name="live" size={18} /> {liveLabel}</a>
           </SpotlightCard>
         </BlurFade>
       </div>

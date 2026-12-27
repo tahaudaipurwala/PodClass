@@ -31,7 +31,7 @@ import { PlanPage } from "./pages/PlanPage";
 import { StudyPackPage } from "./pages/StudyPackPage";
 import { ConceptMapPage } from "./pages/ConceptMapPage";
 import { ReviewPage } from "./pages/ReviewPage";
-import { LoginPage } from "./pages/LoginPage";
+import { PublicSite } from "./ui/PublicSite";
 import type { AuthState } from "./api/types";
 import { PwaBar } from "./pwa/PwaBar";
 import { usePwa } from "./pwa/usePwa";
@@ -141,7 +141,7 @@ export function App() {
     );
   }
   if (auth.required && auth.user === null) {
-    return <LoginPage api={api} onSignedIn={setAuth} />;
+    return <PublicSite api={api} onSignedIn={setAuth} />;
   }
 
   return (

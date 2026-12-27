@@ -4,8 +4,8 @@ import type { ApiClient } from "../api/client";
 import type { AuthState } from "../api/types";
 
 /** Sign in or create an account. Shown only when the server asks for sign-in. */
-export function LoginPage({ api, onSignedIn }: { api: Pick<ApiClient, "authLogin" | "authRegister">; onSignedIn: (state: AuthState) => void }) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: { api: Pick<ApiClient, "authLogin" | "authRegister">; onSignedIn: (state: AuthState) => void; initialMode?: "login" | "register"; backHref?: string }) {
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [invite, setInvite] = useState("");
@@ -39,6 +39,7 @@ export function LoginPage({ api, onSignedIn }: { api: Pick<ApiClient, "authLogin
         <span className="auth-wave"><i /><i /><i /><i /><i /><i /><i /><i /><i /></span>
       </aside>
       <section className="card auth-card">
+        {backHref !== undefined && <a className="auth-back" href={backHref}>← Back to the home page</a>}
         <h1>{mode === "login" ? "Sign in to PodClass" : "Create your account"}</h1>
         <p className="muted">{mode === "login" ? "Welcome back. Your lessons are waiting." : "It takes a minute. Your lessons stay private to you."}</p>
         <form onSubmit={(e) => void submit(e)}>

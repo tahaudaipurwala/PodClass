@@ -1169,3 +1169,28 @@ button:active, a.button:active, .nav-link:active { transition-duration: .08s; }
 .welcome-fine { flex: 0 1 auto; order: 0; margin: 0; font-size: .75rem; }
 @media (max-width: 767px) { .welcome-bar { grid-template-columns: 1fr; } .welcome-bar .welcome-ok { grid-column: 1; grid-row: auto; justify-self: start; } }
 .theme-opt[aria-pressed="true"]:hover { background: var(--accent); color: var(--accent-text); }
+
+/* ===== T58: public landing page for signed-out visitors ===== */
+.public-header .public-signin { min-height: 44px; display: inline-flex; align-items: center; }
+.public-header .public-cta { display: inline-flex; align-items: center; margin-left: 0; }
+.public-main { max-width: 1120px; margin: 0 auto; padding: 0 16px 48px; display: grid; gap: 28px; }
+.promises h2, .final-cta h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); margin: 0 0 14px; }
+.promises ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.promises li { display: grid; gap: 6px; align-content: start; }
+.promises h3 { margin: 4px 0 0; font-size: 1.05rem; }
+.promises p { margin: 0; }
+.final-cta { text-align: center; padding: 40px 20px; border-radius: 24px; border: 1px solid var(--line); background: radial-gradient(60% 120% at 50% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent), var(--card); display: grid; gap: 8px; justify-items: center; }
+.final-cta .button { min-height: 48px; padding: 0 28px; display: inline-flex; align-items: center; }
+.auth-back { display: inline-block; margin-bottom: 8px; font-size: .9rem; color: var(--link); min-height: 44px; line-height: 44px; }
+@media (max-width: 767px) { .public-header .public-signin { display: none; } }
+.public-header .public-cta { background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 700; padding: 0 18px; }
+.public-header { flex-wrap: nowrap; }
+.public-header .public-signin, .public-header .public-cta { white-space: nowrap; }
+@media (max-width: 767px) {
+  .public-header { gap: 8px; padding-left: 14px; padding-right: 14px; }
+  .public-header .section-links { display: none; }
+  .public-header .brand { margin-right: auto; }
+  .public-header .theme-opt span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .public-header .theme-opt { padding: 0; width: 40px; justify-content: center; }
+  .public-header .public-cta { padding: 0 14px; }
+}

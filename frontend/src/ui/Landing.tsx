@@ -179,7 +179,11 @@ function StatusBadge({ api }: { api: Pick<ApiClient, "getStatus"> | undefined })
     if (api === undefined) return;
     const ctl = new AbortController();
     api.getStatus(ctl.signal).then(
-      (st) => setHealth(st.llm.providers.length > 0 && (st.speech.on || st.speech.cloud) ? "ready" : "limited"),
+      (st) => {
+        // An unexpected reply must never throw out of here.
+        const llm = st?.llm?.providers;
+        setHealth(Array.isArray(llm) && llm.length > 0 && (st.speech?.on === true || st.speech?.cloud === true) ? "ready" : "limited");
+      },
       () => { if (!ctl.signal.aborted) setHealth("offline"); },
     );
     return () => ctl.abort();
@@ -188,13 +192,14 @@ function StatusBadge({ api }: { api: Pick<ApiClient, "getStatus"> | undefined })
   return <p className={`status-badge status-${health}`} role="status"><span className="dot" aria-hidden="true" />{text[health]}</p>;
 }
 
-export function SiteFooter({ api }: { api?: Pick<ApiClient, "getStatus"> }) {
+/** `status={false}`: no server-status line (the public page cannot ask; the status endpoint is behind sign-in). */
+export function SiteFooter({ api, status = true }: { api?: Pick<ApiClient, "getStatus">; status?: boolean }) {
   return (
     <footer className="site-footer">
       <div className="footer-brand">
         <strong>PodClass</strong>
         <p className="muted">An AI audio tutor. Your notes become a class you can listen to, talk to and be quizzed on.</p>
-        <StatusBadge api={api} />
+        {status && <StatusBadge api={api} />}
       </div>
       {FACTS.map(([title, lines]) => (
         <div key={title}>

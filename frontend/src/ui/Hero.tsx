@@ -77,7 +77,13 @@ function MaskWord({ children, i, grad }: { children: string; i: number; grad?: b
   );
 }
 
-export function Hero({ onStart }: { onStart: () => void }) {
+export interface HeroActions {
+  primary: { label: string; href: string };
+  secondary: { label: string; href: string };
+}
+
+/** `actions` turns the two buttons into plain links; the public site uses it so signed-out visitors go to sign-up, not into the app. */
+export function Hero({ onStart, actions }: { onStart: () => void; actions?: HeroActions }) {
   return (
     <section className="hero" aria-label="Welcome">
       <Particles />
@@ -89,8 +95,17 @@ export function Hero({ onStart }: { onStart: () => void }) {
         </p>
         <p className="hero-sub">Paste your notes, a photo or a PDF. Get a spoken class, then turn it into a podcast, a live chat with a character, a quiz and a study plan.</p>
         <div className="hero-actions">
-          <button type="button" className="primary shimmer" onClick={onStart}>Make a lesson</button>
-          <a className="button" href={studioHash}>Make an episode</a>
+          {actions !== undefined ? (
+            <>
+              <a className="button primary shimmer" href={actions.primary.href}>{actions.primary.label}</a>
+              <a className="button" href={actions.secondary.href}>{actions.secondary.label}</a>
+            </>
+          ) : (
+            <>
+              <button type="button" className="primary shimmer" onClick={onStart}>Make a lesson</button>
+              <a className="button" href={studioHash}>Make an episode</a>
+            </>
+          )}
         </div>
       </div>
       <Scene />
