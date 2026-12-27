@@ -94,7 +94,8 @@ Result<LlmResponse> parse_response(int status, std::string_view body_text,
                              prefix + ": API key missing, invalid or not permitted" + suffix};
             case 404:
                 return Error{ErrorCode::ProviderUnavailable,
-                             prefix + ": model or endpoint not found" + suffix};
+                             prefix + ": model or endpoint not found" + suffix +
+                                 (who == "local" ? ". Run `ollama list` and set PODCLASS_LOCAL_LLM_MODEL in backend\\.env to a model it shows" : "")};
             case 429:
                 return Error{ErrorCode::RateLimited, prefix + ": rate limit reached" + suffix};
             case 504:

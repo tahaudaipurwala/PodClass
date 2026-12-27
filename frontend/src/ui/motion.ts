@@ -3,6 +3,7 @@
  * reduced motion, and nothing changes colour or hides text (only position), so reading never depends on it.
  */
 import { useEffect } from "react";
+import { features } from "../config/features";
 
 const SELECTOR = "main .card, main .tile-link, main .segment";
 
@@ -243,7 +244,7 @@ export function useDragMarquee(track: { current: HTMLElement | null }, drift = 4
  */
 export function useVelocityCursor(): void {
   useEffect(() => {
-    if (reducedMotion() || typeof window.matchMedia !== "function" || !window.matchMedia(FINE_HOVER).matches) return;
+    if (!features.cursorRing || reducedMotion() || typeof window.matchMedia !== "function" || !window.matchMedia(FINE_HOVER).matches) return;
     const ring = document.createElement("div");
     ring.className = "cursor-ring";
     ring.setAttribute("aria-hidden", "true");

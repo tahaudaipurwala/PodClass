@@ -50,7 +50,7 @@ a { color: var(--link); }
 .more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .more-link { border-radius: 14px !important; justify-content: flex-start; }
 .more-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-.theme-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border-radius: 999px; padding: 0 14px; background: transparent; }
+.theme-toggle { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 5%, transparent); }
 
 /* On a phone the menu is a tab bar at the bottom, where a thumb reaches. */
 @media (max-width: 767px) {
@@ -1137,3 +1137,35 @@ button:active, a.button:active, .nav-link:active { transition-duration: .08s; }
 @media (max-width: 767px) { .continue-dock { bottom: calc(88px + env(safe-area-inset-bottom)); } }
 @media (min-width: 1360px) { .continue-dock { left: calc(50% + 130px); } }
 @media (prefers-reduced-motion: reduce) { .continue-eq i { animation: none; transform: scaleY(.7); } }
+
+
+/* ===== T57: three-way theme switch, calmer library cards, tidy welcome bar ===== */
+.theme-opt { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: .82rem; font-weight: 600; cursor: pointer; }
+.theme-opt:hover { color: var(--text); }
+.theme-opt[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: transparent; box-shadow: 0 1px 6px color-mix(in srgb, var(--accent) 40%, transparent); }
+@media (max-width: 1500px) and (min-width: 768px) { .site-header .theme-opt span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .site-header .theme-opt { padding: 0 10px; } }
+
+.library-list { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.library-list .lib-card { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; padding: 0 0 14px; border: 1px solid var(--line); border-radius: 16px; }
+.library-list .lib-card > * { margin-left: 16px; margin-right: 16px; }
+
+.library-list .lib-card > a { min-height: 0; margin-top: 6px; color: var(--text); text-decoration: none; font-size: 1.02rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.library-list .lib-card > a:hover { color: var(--link); text-decoration: underline; }
+.library-list .lib-card > .muted { font-size: .82rem; margin-top: -2px; padding-right: 52px; }
+.library-list .lib-card > .lib-del { position: absolute; right: 8px; bottom: 6px; margin: 0; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; border: 1px solid transparent; background: transparent; color: var(--muted); }
+.library-list .lib-card > .lib-del:hover { color: #f43f5e; background: color-mix(in srgb, #f43f5e 12%, transparent); }
+.library-list .lib-card > [role="group"] { display: flex; gap: 8px; margin-top: 4px; }
+.library-list .lib-card > * { flex: none; }
+.library-list .lib-card { position: relative; overflow: hidden; }
+.library-list .lib-card > .lib-cover { height: 72px; margin: 0 0 6px; padding: 12px 16px; border-radius: 0; }
+.library-list .lib-card > .lib-progress { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; height: 4px; border-radius: 0; }
+.library-list .lib-card > a { padding-bottom: 1px; }
+
+.welcome-bar { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 16px; padding: 14px 16px 14px 20px; border-radius: 20px; }
+.welcome-bar h2 { grid-column: 1; font-size: 1rem; }
+.welcome-bar .welcome-ok { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: 0; min-height: 44px; padding: 0 22px; border-radius: 999px; border: 1px solid var(--line); background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); font-weight: 700; box-shadow: none; }
+.welcome-bar .welcome-ok:hover { border-color: var(--accent); }
+.welcome-row { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.welcome-fine { flex: 0 1 auto; order: 0; margin: 0; font-size: .75rem; }
+@media (max-width: 767px) { .welcome-bar { grid-template-columns: 1fr; } .welcome-bar .welcome-ok { grid-column: 1; grid-row: auto; justify-self: start; } }
+.theme-opt[aria-pressed="true"]:hover { background: var(--accent); color: var(--accent-text); }

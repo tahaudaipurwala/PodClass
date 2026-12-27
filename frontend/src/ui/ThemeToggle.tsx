@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
-type Theme = "auto" | "light" | "dark";
+export type Theme = "auto" | "light" | "dark";
 const KEY = "podclass.theme";
 
 export function readTheme(): Theme {
@@ -19,27 +19,36 @@ export function applyTheme(theme: Theme): void {
   else root.setAttribute("data-theme", theme);
 }
 
-/** Light, dark, or follow the device. The choice is remembered in this browser only. */
+const CHOICES: { value: Theme; label: string; icon: IconName }[] = [
+  { value: "light", label: "Light", icon: "sun" },
+  { value: "auto", label: "Device", icon: "auto" },
+  { value: "dark", label: "Dark", icon: "moon" },
+];
+
+/**
+ * Three clear choices instead of one button that cycles: "Light", "Device" (follow the computer's setting) and "Dark".
+ * The choice is remembered in this browser only.
+ */
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(readTheme);
   useEffect(() => applyTheme(theme), [theme]);
-  const next: Theme = theme === "auto" ? "light" : theme === "light" ? "dark" : "auto";
+  const choose = (next: Theme) => {
+    setTheme(next);
+    try {
+      if (next === "auto") window.localStorage.removeItem(KEY);
+      else window.localStorage.setItem(KEY, next);
+    } catch {
+      /* the choice just is not remembered */
+    }
+  };
   return (
-    <button
-      type="button"
-      className="theme-toggle"
-      onClick={() => {
-        setTheme(next);
-        try {
-          if (next === "auto") window.localStorage.removeItem(KEY);
-          else window.localStorage.setItem(KEY, next);
-        } catch {
-          /* the choice just is not remembered */
-        }
-      }}
-    >
-      <Icon name={theme === "dark" ? "moon" : "sun"} size={18} />
-      <span>Theme: {theme === "auto" ? "same as device" : theme}</span>
-    </button>
+    <div className="theme-toggle" role="group" aria-label="Theme">
+      {CHOICES.map((c) => (
+        <button key={c.value} type="button" className="theme-opt" aria-pressed={theme === c.value} title={c.value === "auto" ? "Same as this device" : c.label} onClick={() => choose(c.value)}>
+          <Icon name={c.icon} size={16} />
+          <span>{c.label}</span>
+        </button>
+      ))}
+    </div>
   );
 }

@@ -40,7 +40,7 @@ function describe(item: LibraryItem): string {
 function coverStyle(id: string): CSSProperties {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360;
-  return { "--cover-a": `hsl(${h} 70% 55%)`, "--cover-b": `hsl(${(h + 50) % 360} 70% 45%)` } as CSSProperties;
+  return { "--cover-a": `hsl(${h} 42% 40%)`, "--cover-b": `hsl(${(h + 40) % 360} 46% 28%)` } as CSSProperties;
 }
 const KIND_ICON = { lesson: "lesson", podcast: "mic", session: "clock" } as const;
 
@@ -73,8 +73,8 @@ function ItemList({ items, onDelete, confirming, setConfirming }: {
                 <button onClick={() => setConfirming(null)}>Keep it</button>
               </span>
             ) : (
-              <button onClick={() => setConfirming(key)} aria-label={`Delete ${title}`}>
-                🗑
+              <button className="lib-del" onClick={() => setConfirming(key)} aria-label={`Delete ${title}`}>
+                <Icon name="trash" size={18} />
               </button>
             )}
           </li>

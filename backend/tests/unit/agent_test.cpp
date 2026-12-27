@@ -71,6 +71,17 @@ TEST(Agent, ReadOnlyToolRunsWithoutApprovalThenAnswers) {
     EXPECT_TRUE(saw_result);
 }
 
+TEST(Agent, AnEmptyToolNameMeansJustAnswering) {
+    // Strict-mode providers (Groq) must send "call" every time, so "no tool" arrives as an empty tool name.
+    Fixture f;
+    f.llm->answers = {call("An apple pie is a dessert.", "", json::object())};
+    const auto s = f.agent.send(f.id, "what do you mean by an apple pie", {});
+    ASSERT_TRUE(s.has_value());
+    EXPECT_EQ(s->state, "idle");
+    EXPECT_EQ(s->events.back().text, "An apple pie is a dessert.");
+    for (const auto& e : s->events) EXPECT_NE(e.kind, "tool_result");  // no "unknown tool" noise
+}
+
 TEST(Agent, CreatingALessonWaitsForApprovalAndNeverRunsWithoutIt) {
     Fixture f;
     f.llm->answers = {call("I will make it.", "create_lesson", {{"notes", "Ohm's law"}, {"language", "en"}})};
