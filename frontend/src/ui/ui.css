@@ -978,8 +978,12 @@ button.primary.shimmer::after {
   html[data-sidebar] .main-nav { display: none; }
   html[data-sidebar="expanded"] body { padding-left: 260px; } html[data-sidebar="collapsed"] body { padding-left: 72px; }
   html[data-sidebar] body { transition: padding-left .25s var(--ease-out); }
-  html[data-sidebar="expanded"] .site-header { margin-left: -260px; padding-left: calc(260px + 24px); }
-  html[data-sidebar="collapsed"] .site-header { margin-left: -72px; padding-left: calc(72px + 24px); }
+  /* the header runs the full width; the logo sits above the sidebar it belongs to, the links start at the content edge */
+  html[data-sidebar="expanded"] .site-header { margin-left: -260px; padding-left: 24px; }
+  html[data-sidebar="collapsed"] .site-header { margin-left: -72px; padding-left: 24px; }
+  html[data-sidebar="expanded"] .site-header .brand { min-width: 212px; }
+  html[data-sidebar="collapsed"] .site-header .brand { min-width: 48px; }
+  html[data-sidebar="collapsed"] .site-header .brand-name { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .flow-pulse, .mini-wave i, .sidebar, .rig, html[data-sidebar] body { animation: none; transition: none; }
@@ -1034,14 +1038,14 @@ button:active, a.button:active, .nav-link:active { transition-duration: .08s; }
 @media (prefers-reduced-motion: reduce) { .char-art::before, .char-art::after { animation: none !important; } .char-card[aria-pressed="true"] .char-art::after { opacity: .5; transform: scale(1); } }
 
 /* ===== T56: compact welcome bar and the drop zone on the notes form ===== */
-.welcome-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; padding: 8px 8px 8px 16px; border-radius: 999px; border: 1px solid var(--glass-line); background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.welcome-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; padding: 10px 10px 10px 16px; border-radius: 20px; border: 1px solid var(--glass-line); background: var(--glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .welcome-bar h2 { margin: 0; font-size: .95rem; }
 .welcome-pills { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .welcome-pills li { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 3px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 10%, transparent); font-size: .8rem; font-weight: 600; }
 .welcome-pills b { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-size: .7rem; }
-.welcome-fine { margin: 0; font-size: .75rem; flex: 1 1 14rem; } @media (max-width: 1500px) { .welcome-fine { display: none; } }
-.welcome-bar button { min-height: 44px; border-radius: 999px; margin-left: auto; }
-@media (max-width: 767px) { .welcome-bar { border-radius: 22px; padding: 12px; } .welcome-fine { display: none; } }
+.welcome-fine { margin: 0; font-size: .75rem; flex: 1 1 100%; order: 3; }
+.welcome-bar button { min-height: 44px; border-radius: 999px; margin-left: auto; order: 2; }
+@media (max-width: 767px) { .welcome-bar { padding: 12px; } }
 
 .dropzone { position: relative; padding: 14px; margin: 0 -14px 4px; border: 2px dashed transparent; border-radius: 20px; transition: border-color .2s, background .2s; }
 .dropzone.is-over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
