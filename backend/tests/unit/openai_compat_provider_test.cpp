@@ -169,3 +169,35 @@ TEST(OpenAiCompatProvider, CancelledTokenMeansNoCallAndErrorsHideTheKey) {
 }
 
 }  // namespace
+
+TEST(OpenAiCompatProvider, EmptyModelAsksTheServerWhichModelsItHasAndUsesTheFirst) {
+    auto http = std::make_shared<FakeHttpClient>();
+    OpenAiCompatConfig c = groq();
+    c.require_api_key = false;
+    c.provider_name = "local";
+    c.base_url = "http://127.0.0.1:11434/v1";
+    c.model.clear();
+    http->push_response(200, R"({"data":[{"id":"qwen2.5:3b"},{"id":"llama3.2"}]})");
+    http->push_response(200, kOk);
+    http->push_response(200, kOk);
+    OpenAiCompatProvider local(c, http);
+    ASSERT_TRUE(local.complete(request_with_schema(), {}));
+    ASSERT_EQ(http->requests.size(), 2U);
+    EXPECT_EQ(http->requests.at(0).url, "http://127.0.0.1:11434/v1/models");
+    EXPECT_NE(http->requests.at(1).body.find("qwen2.5:3b"), std::string::npos);
+    ASSERT_TRUE(local.complete(request_with_schema(), {}));  // remembered: no second lookup
+    EXPECT_EQ(http->requests.size(), 3U);
+}
+
+TEST(OpenAiCompatProvider, NoModelInstalledOrServerOffGivesAHelpfulError) {
+    auto http = std::make_shared<FakeHttpClient>();
+    OpenAiCompatConfig c = groq();
+    c.require_api_key = false;
+    c.provider_name = "local";
+    c.model.clear();
+    http->push_response(200, R"({"data":[]})");
+    auto r = OpenAiCompatProvider(c, http).complete(request_with_schema(), {});
+    ASSERT_FALSE(r);
+    EXPECT_EQ(r.error().code, ErrorCode::ProviderUnavailable);
+    EXPECT_NE(r.error().message.find("ollama pull"), std::string::npos);
+}

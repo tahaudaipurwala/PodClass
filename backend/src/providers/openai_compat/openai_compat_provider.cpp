@@ -141,6 +141,37 @@ OpenAiCompatProvider::OpenAiCompatProvider(OpenAiCompatConfig config,
                                            std::shared_ptr<IHttpClient> http)
     : config_(std::move(config)), http_(std::move(http)) {}
 
+// With no model named, ask the server (GET {base}/models) and use the first one it lists. Not cached on failure,
+// so installing a model after the server started works on the next request.
+Result<std::string> OpenAiCompatProvider::resolve_model(std::stop_token token) {
+    {
+        const std::lock_guard lock(model_mutex_);
+        if (!resolved_model_.empty()) return resolved_model_;
+    }
+    HttpRequest list;
+    list.method = "GET";
+    list.url = config_.base_url + "/models";
+    list.timeout = std::chrono::seconds(5);
+    auto response = http_->send(list, token);
+    if (!response) {
+        return Error{ErrorCode::ProviderUnavailable,
+                     config_.provider_name + " is not running. Install Ollama (https://ollama.com), start it, and run `ollama pull llama3.2`"};
+    }
+    const json body = json::parse(response->body, nullptr, false);
+    if (response->status >= 200 && response->status < 300 && body.is_object() && body.contains("data") &&
+        body["data"].is_array()) {
+        for (const auto& m : body["data"]) {
+            if (m.is_object() && m.contains("id") && m["id"].is_string()) {
+                const std::lock_guard lock(model_mutex_);
+                resolved_model_ = m["id"].get<std::string>();
+                return resolved_model_;
+            }
+        }
+    }
+    return Error{ErrorCode::ProviderUnavailable,
+                 config_.provider_name + " has no model installed. Run `ollama pull llama3.2`, then try again"};
+}
+
 Result<LlmResponse> OpenAiCompatProvider::complete(const LlmRequest& request,
                                                    std::stop_token token) {
     if (token.stop_requested()) {
@@ -158,7 +189,13 @@ Result<LlmResponse> OpenAiCompatProvider::complete(const LlmRequest& request,
     if (!config_.api_key.empty()) {
         http_request.headers.emplace_back("Authorization", "Bearer " + config_.api_key);
     }
-    http_request.body = build_request_body(config_, request).dump();
+    OpenAiCompatConfig effective = config_;
+    if (effective.model.empty()) {
+        auto model = resolve_model(token);
+        if (!model) return std::move(model).error();
+        effective.model = std::move(model).value();
+    }
+    http_request.body = build_request_body(effective, request).dump();
 
     auto response = http_->send(http_request, token);
     if (!response) {
@@ -168,7 +205,11 @@ Result<LlmResponse> OpenAiCompatProvider::complete(const LlmRequest& request,
         return Error{ErrorCode::Cancelled,
                      "cancelled while " + config_.provider_name + " answered"};
     }
-    return parse_response(response->status, response->body, config_.provider_name, config_.model);
+    if (response->status == 404 && config_.model.empty()) {  // the model we found was removed: look again next time
+        const std::lock_guard lock(model_mutex_);
+        resolved_model_.clear();
+    }
+    return parse_response(response->status, response->body, config_.provider_name, effective.model);
 }
 
 }  // namespace podclass::providers::openai_compat

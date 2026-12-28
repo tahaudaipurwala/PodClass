@@ -34,6 +34,8 @@ const PATHS: Record<string, ReactNode> = {
   copy: <><rect x="8" y="8" width="11" height="12" rx="2.5" /><path d="M5 15V6a2 2 0 0 1 2-2h8" /></>,
   play: <path d="M8 5.5v13l11-6.5-11-6.5Z" />,
   user: <><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></>,
+  download: <><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" /><path d="M5 19h14" /></>,
+  key: <><circle cx="8" cy="15" r="3.5" /><path d="m10.5 12.5 8-8M15.5 7.5l2 2M13.5 9.5l1.5 1.5" /></>,
   arrow: <path d="M5 12h14m-5-5 5 5-5 5" />,
 };
 

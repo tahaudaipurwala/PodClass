@@ -1,3 +1,4 @@
+import { AiSetupNote } from "../ui/AiSetup";
 import { Icon, LogoMark } from "../ui/Icon";
 import { useState, type FormEvent } from "react";
 import type { ApiClient } from "../api/client";
@@ -98,6 +99,7 @@ export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: 
             {mode === "login" ? "Sign in" : "Create account"}
           </button>
         </form>
+        {mode === "register" && <AiSetupNote />}
         <p className="auth-fine muted">
           To make your lessons, the text you give PodClass is sent to the AI service the server's owner has chosen. Your password is stored only as a salted hash and is never shown to anyone.
         </p>

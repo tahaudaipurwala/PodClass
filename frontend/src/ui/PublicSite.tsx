@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ApiClient } from "../api/client";
 import type { AuthState } from "../api/types";
 import { LoginPage } from "../pages/LoginPage";
+import { AiSetup } from "./AiSetup";
 import { Bento } from "./Bento";
 import { Hero, TILES } from "./Hero";
 import { Icon, LogoMark } from "./Icon";
@@ -83,6 +84,7 @@ export function PublicSite({ api, onSignedIn }: { api: Pick<ApiClient, "authLogi
               ))}
             </ul>
           </section>
+          <AiSetup />
           <WorksWith />
           <Faq />
           <section className="final-cta" aria-label="Get started">

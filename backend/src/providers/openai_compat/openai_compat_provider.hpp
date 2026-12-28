@@ -4,6 +4,7 @@
 #pragma once
 
 #include <memory>
+#include <mutex>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
@@ -19,6 +20,7 @@ struct OpenAiCompatConfig {
     std::string api_key;          // from GROQ_API_KEY; never logged
     bool require_api_key = true;  // false for a local llama-server
     // Free-tier model that supports strict structured output (Groq docs, 2026-12-06).
+    // An empty model means "ask the server which models it has and use the first" (Ollama / LM Studio).
     std::string model = "openai/gpt-oss-120b";
 };
 
@@ -42,7 +44,11 @@ public:
     Result<LlmResponse> complete(const LlmRequest& request, std::stop_token token) override;
 
 private:
+    Result<std::string> resolve_model(std::stop_token token);
+
     OpenAiCompatConfig config_;
+    std::mutex model_mutex_;
+    std::string resolved_model_;
     std::shared_ptr<IHttpClient> http_;
 };
 

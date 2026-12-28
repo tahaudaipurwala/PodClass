@@ -137,6 +137,7 @@ export function useScrollSpy(ids: string[], enabled: boolean): string | null {
 
 const FAQ: Array<[string, string]> = [
   ["Is it free?", "PodClass itself is open source. The AI and voice services you connect have their own limits and prices. Some have a free tier, and Ollama runs on your own computer."],
+  ["Do I need Ollama?", "Yes. Install Ollama and run one command to download a model. It is the backup that runs on your own computer, so PodClass still answers when a cloud AI runs out of credit. A Groq or Gemini key on top makes it faster and better."],
   ["Where do my keys go?", "Only into the server's own settings file. They are never put in the website or the phone app."],
   ["Can it speak in my voice?", "Only if you record a sample and say you agree. Voices of real people are never copied without their consent."],
   ["Which languages work?", `The app is written for ${FALLBACK_LANGUAGES.length} languages. Which ones can be spoken depends on the voices your server has installed; Settings shows the list.`],

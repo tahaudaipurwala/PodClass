@@ -111,7 +111,7 @@ LlmChain make_llm_chain(const config::Settings& settings,
         return nullptr;
     };
     std::vector<std::string> order = settings.llm_order;
-    for (const char* id : {"gemini", "claude", "openai", "groq", "local"}) {  // anything not named goes last, in this order
+    for (const char* id : {"groq", "gemini", "openai", "claude", "local"}) {  // default order when PODCLASS_LLM_ORDER is unset; Ollama ("local") is always the last resort
         if (std::find(order.begin(), order.end(), id) == order.end()) order.emplace_back(id);
     }
     std::vector<std::string> used;

@@ -234,8 +234,11 @@ Settings load_settings(const EnvLookup& env) {
         const int n = std::atoi(h->c_str());
         if (n >= 3 && n <= 120) s.llm_hedge_seconds = n;
     }
-    s.local_llm_url = non_empty(env, "PODCLASS_LOCAL_LLM_URL").value_or("");
-    s.local_llm_model = non_empty(env, "PODCLASS_LOCAL_LLM_MODEL").value_or("local");
+    // Ollama is the permanent last resort: it is in the chain unless the person writes PODCLASS_LOCAL_LLM_URL=off.
+    // An empty model means "use whatever model Ollama has installed" (looked up when needed).
+    s.local_llm_url = non_empty(env, "PODCLASS_LOCAL_LLM_URL").value_or("http://127.0.0.1:11434/v1");
+    if (s.local_llm_url == "off") s.local_llm_url.clear();
+    s.local_llm_model = non_empty(env, "PODCLASS_LOCAL_LLM_MODEL").value_or("");
     s.stt_model_dir = non_empty(env, "PODCLASS_STT_MODEL_DIR").value_or("");
     s.tts_model_dir = non_empty(env, "PODCLASS_TTS_MODEL_DIR").value_or("");
     s.data_dir = non_empty(env, "PODCLASS_DATA_DIR").value_or("data");
