@@ -6,6 +6,8 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 
 ### Phase 12 — v2 features (in progress; see docs/ADVANCED_ROADMAP.md)
 
+- **T63 — Professional README.** Rewritten: feature tables, 14 screenshots in `docs/screenshots/` (made from the production build against the stand-in test server, and labelled so), architecture diagram, AI failover, quick start, security, quality evidence and an honest limitations list. Corrected old text (per-user libraries now exist; Tesseract is planned, not built).
+
 - **T62 — Automatic AI failover with Ollama as the permanent last resort.** Default order is now Groq, Gemini, OpenAI, Claude, Ollama (override with `PODCLASS_LLM_ORDER`). Ollama is always in the chain at `127.0.0.1:11434` (turn off with `PODCLASS_LOCAL_LLM_URL=off`) and, with no model named, uses the first model Ollama has installed. A service that is out of credit or rejects its key rests briefly and is retried, so it takes over again when it recovers. Landing page gets an "AI setup" section and an FAQ entry; sign-up gets a short "install Ollama" note. Two new backend tests (model auto-detect, helpful error). Not verified against a real Ollama or real provider limits.
 
 - **T61 — Polish and release readiness.** Settings: account card moved out of the heading row so the title and intro line up. Review: a server without the review route now shows a plain message instead of "no such route". New `docs/RELEASE_CHECKLIST.md` (web, Android, iOS, honest limits). Android and iOS source checks pass; no device run.

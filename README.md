@@ -1,67 +1,263 @@
+<div align="center">
+
+<img src="frontend/public/icons/icon-192.png" alt="PodClass logo" width="88" height="88" />
+
 # PodClass
 
-**AI-Powered Interactive Audio Tutor and Multilingual Learning Platform**
+**An AI audio tutor. Paste notes, a PDF or a photo of a page, and get a spoken class you can interrupt, a podcast, a live call with a character, a quiz and a study plan.**
 
-PodClass converts textbooks, lecture notes, photographs of handwritten or printed pages, and spoken questions into conversational, structured audio lessons. Unlike a passive text-to-speech screen reader, PodClass acts as an interactive university tutor — breaking complex concepts into intuitive analogies, step-by-step mathematical walkthroughs, worked numerical examples, and multi-host educational podcasts that students can interrupt at any moment.
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+![C++20](https://img.shields.io/badge/backend-C%2B%2B20-00599C)
+![React + TypeScript](https://img.shields.io/badge/frontend-React%20%2B%20TypeScript-3178C6)
+![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20PWA%20%7C%20Android%20%7C%20iOS-6165f0)
 
----
+[Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Quick start](#quick-start) · [AI providers](#ai-providers-and-automatic-failover) · [Security](#security-and-privacy) · [Quality](#quality-and-evidence) · [Limitations](#known-limitations) · [Docs](#documentation)
 
-## Project Status
+<img src="docs/screenshots/landing-hero.png" alt="PodClass landing page" width="900" />
 
-**All twelve build phases (0–11) are implemented and reviewed. This is a feature-complete, automatically well-tested project that has *not* been proven with real users, a real phone or a live production model**: see [Known limitations](#known-limitations) before relying on it. The C++20 backend turns notes, photos or speech into validated lessons, multi-host podcasts and 20+ minute sessions (Gemini → Groq → local fallback; offline Kokoro voices; Whisper speech input) and serves them over a REST + Server-Sent Events API; the React web app (installable as a PWA, offline lessons, interrupt-and-ask tutor) and Capacitor Android/iOS projects sit on top. Automated evidence on Linux: 562 backend unit + 26 integration tests (AddressSanitizer, UBSan and ThreadSanitizer clean), 323 web unit tests and 57 Chromium browser tests. Set up a Windows 11 machine with [docs/setup/windows-11.md](docs/setup/windows-11.md). Live tracker: [PROJECT_STATUS.md](PROJECT_STATUS.md); per-phase results: `docs/PHASE_*_REVIEW.md`; test evidence: [docs/testing/](docs/testing/).
-
----
-
-## Core Product Philosophy
-
-1. **Teach, Do Not Merely Read:** Raw academic text is transformed into structured teaching segments that separate visual content (`display_text`, such as LaTeX equations and code) from natural spoken narration (`spoken_text`).
-2. **Interruptible Conversation:** Students can pause or interrupt an explanation mid-sentence, ask follow-up questions by text or voice, request simpler analogies or deeper mathematical proofs, and resume right where they left off.
-3. **C++-Centred Core Architecture:** Core orchestration, AI provider integration, speech/audio pipelines, security validation, and persistence are engineered in **Modern C++20**, paired with a reusable **React + TypeScript** frontend for Web, PWA, Android, and iOS.
-4. **Free-First & Verifiable:** Built prioritising open-source tools, offline-capable local inference where practical, and free-tier APIs — with explicit licence tracking and zero unverified claims.
+</div>
 
 ---
 
-## Functional Modules
+## Why PodClass
 
-| Module | Name | Capability Summary |
-| :--- | :--- | :--- |
-| **A** | **Paste-and-Listen Explainer** | Converts pasted text or uploaded notes into level- and style-adapted spoken lessons. |
-| **B** | **Interactive AI Tutor** | Supports mid-lesson interruption, context-aware Q&A, simplification, formulas, numericals, and quizzes. |
-| **C** | **Synthetic Voice Library** | Original synthetic teacher personas with configurable speed, tone, and language (no celebrity cloning). |
-| **D** | **Multilingual Learning** | Independent input, explanation, and voice languages (starting with English & Hindi/Hinglish; expanding after quality verification). |
-| **E** | **Photo-to-Notes** | Extracts text from printed/handwritten note photos and exposes uncertain OCR/math regions for user correction. |
-| **F** | **Voice Input & STT** | Records spoken questions via microphone, displays editable transcripts, and responds aloud. |
-| **G** | **Podcast Generator** | Generates 2-host and 3-host conversational episodes with editable scripts and independent speaker voices. |
-| **H** | **Long-Form Listening** | Topic-aware chunking and incremental audio queuing for 20+ minute sessions with crash/refresh recovery. |
-| **I** | **Lesson Library** | Relational persistence for saved lessons, transcripts, podcasts, bookmarks, and playback progress. |
+Reading is slow and text-to-speech is passive. PodClass acts like a tutor: it rewrites your material into short spoken parts (an idea, an intuition, a worked example, a recap), keeps the equations on screen while the narration says them in plain words, and lets you stop at any moment to ask a question and then carry on from the same place.
+
+It is built free-first. Every cloud AI service is optional, and an AI model on your own computer ([Ollama](https://ollama.com)) is the permanent backup, so the app keeps answering when a free quota runs out.
+
+> **Status, stated plainly.** PodClass is feature-complete and heavily tested by automated checks. It has **not** yet been run with real users, on a real phone, or against every live AI provider. The [Known limitations](#known-limitations) section lists exactly what is and is not proven.
 
 ---
 
-## System Overview
+## Features
 
-```text
-[ Student: Web / PWA / Android / iOS (React + TypeScript) ]
-                         │
-                         ▼  REST / Streaming (JSON + Audio)
-[ Core Application Server (Modern C++20) ]
-   ├── API & Security Layer (Validation, Rate Limiting, Secret Isolation)
-   ├── Explanation Engine (Structured JSON Lesson Segmentation)
-   ├── Interactive Tutor State Machine (Context & Cancellation)
-   ├── Storage Layer (SQLite -> PostgreSQL migration path)
-   └── Provider Abstractions:
-         ├── ILLMProvider  ──► Cloud Free-Tier APIs / Optional Local LLM
-         ├── ITTSEngine    ──► Local C++ TTS / Browser Web Speech Fallback
-         ├── ISTTEngine    ──► Local C++ STT / Browser Speech Recognition
-         └── IOCREngine    ──► Local OCR / Cloud Vision (Photo-to-Notes)
+### Learn
+
+| Feature | What it does |
+| :--- | :--- |
+| **Paste, PDF or photo to lesson** | Turns text, PDFs and photos of printed or handwritten pages into a structured lesson: introduction, intuition, definition, equation walkthrough, worked example, recap. Doubtful words in a photo are flagged so you can correct them before the lesson is made. |
+| **Teaches, not just reads** | Each part has `display_text` (equations, code) and separate `spoken_text` (natural narration). Equations are typeset on screen, never read as symbols. |
+| **Interruptible tutor** | Stop mid-sentence, ask by typing or speaking, ask for a simpler analogy or a deeper proof, then resume from the same part. |
+| **Level and language** | Choose the level (school, college and so on). Input, explanation and voice language are independent; the app is written for 44 languages, and the ones you can *hear* depend on the voices installed on your server. |
+| **Quizzes, viva and concept map** | Multiple-choice quiz, spoken "viva" practice questions and a concept map made from the lesson. |
+| **Study pack** | Exports a PDF or PowerPoint summary of a lesson. |
+| **Claim checker** | Lists the claims in your text with a verdict and the quote from your own source that backs each one. |
+
+### Listen
+
+| Feature | What it does |
+| :--- | :--- |
+| **Podcast studio** | Two- or three-host episodes (presenter, expert, curious student). The script is editable and each host has its own voice. Download as MP3 or a ZIP of every part (encoded in your browser). |
+| **Live call** | Talk out loud with an original character (Mira, Arjun, Zed the robot and Nana Lou). Interrupt naturally; the face is an illustration that follows the loudness of the voice. Practise-a-language mode corrects you gently. |
+| **Long sessions** | A 20+ minute listening plan split by topic, with audio prepared in the background and recovery after a refresh or crash. |
+| **My voice** | Record your own voice, with an explicit consent step, and have lessons read in it. Needs the optional voice add-on. Real-person voice cloning without documented consent is prohibited. |
+
+### Remember and organise
+
+| Feature | What it does |
+| :--- | :--- |
+| **Library** | Saved lessons, podcasts and sessions with search, filters, bookmarks and listening progress. |
+| **Review cards** | Spaced-repetition cards made from lessons. |
+| **Study planner** | Turns an exam date into a daily plan with rest days. |
+| **PodClass Agent** | Looks at your lessons and server, then makes lessons or podcasts for you. It asks before it uses your AI quota. |
+| **Read-only sharing** | Share one lesson through a link that anyone can read and listen to without an account. Turn it off at any time. |
+| **Offline** | Lessons saved in the browser play without a connection (web and PWA). |
+
+### Accounts and polish
+
+| Feature | What it does |
+| :--- | :--- |
+| **Real accounts** | Sign up and sign in with a username and password, an invite code if the owner sets one, change password, sign out here or on every device. Each person only sees their own library. |
+| **Dark and light themes** | "Studio Midnight" (dark) and "Editorial Paper" (light), or follow the device. |
+| **Accessible by design** | Keyboard operable, visible focus, reduced-motion support, axe checks in the browser tests. |
+| **Installable** | PWA from the browser; Android and iOS projects built from the same code with Capacitor. |
+
+---
+
+## Screenshots
+
+Captured from the production build of the web app. The AI, voice and server behind them are a **stand-in test server** (the one the browser tests use), so lessons are fixed sample text, not live model output.
+
+### The public site
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/landing-tour.png" alt="Product tour on the landing page" /><br /><sub><b>Product tour.</b> Lessons, live call and podcast studio, each with a small preview.</sub></td>
+<td width="50%"><img src="docs/screenshots/landing-ai-setup.png" alt="AI setup section showing the failover order" /><br /><sub><b>AI setup.</b> The failover order, with Ollama required as the permanent backup.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/landing-trust.png" alt="Built to be trusted section" /><br /><sub><b>Built to be trusted.</b> Per-person libraries, keys that never reach the browser, consent-only voices.</sub></td>
+<td width="50%"><img src="docs/screenshots/sign-up.png" alt="Sign-up page" /><br /><sub><b>Sign-up.</b> Password strength, invite code, and a reminder to install Ollama.</sub></td>
+</tr>
+</table>
+
+### The app
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/home-dark.png" alt="Home: create a lesson" /><br /><sub><b>Home.</b> Paste notes, add a PDF or photo, pick level, language and voice.</sub></td>
+<td width="50%"><img src="docs/screenshots/lesson-dark.png" alt="A lesson with parts, Listen button and actions" /><br /><sub><b>Lesson.</b> Parts appear as they are written; Listen, Ask, speed control, quiz, concept map, study pack, share.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/podcast-studio.png" alt="Podcast studio with editable script and voices" /><br /><sub><b>Podcast studio.</b> Editable script, a voice per host, progress while the episode is voiced.</sub></td>
+<td width="50%"><img src="docs/screenshots/live-call.png" alt="Live call character picker" /><br /><sub><b>Live call.</b> Choose a character, "just talk" or "practise a language". Shown here with real-time voice switched off, which is the honest fallback state.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/library.png" alt="Library" /><br /><sub><b>Library.</b> Search and filter everything you made.</sub></td>
+<td width="50%"><img src="docs/screenshots/settings.png" alt="Settings and server status" /><br /><sub><b>Settings.</b> What this server can do right now, and which AI services are on.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/lesson-light.png" alt="A lesson in the light theme" /><br /><sub><b>Light theme.</b> Editorial Paper.</sub></td>
+<td width="50%" align="center"><img src="docs/screenshots/phone-lesson.png" alt="A lesson on a phone" width="240" /> <img src="docs/screenshots/phone-landing.png" alt="Landing page on a phone" width="240" /><br /><sub><b>On a phone</b> (390 px wide).</sub></td>
+</tr>
+</table>
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Client["Client: React + TypeScript (Web, PWA, Capacitor Android and iOS)"]
+        UI["Pages: lesson, podcast, live call, library, planner, agent"]
+        PLAYER["Audio player and queue"]
+        SW["Service worker: offline lessons"]
+    end
+    subgraph Server["Server: Modern C++20"]
+        API["REST + Server-Sent Events API"]
+        AUTH["Accounts, sessions, rate limits"]
+        ENGINE["Lesson engine, tutor state machine, podcast writer, planner, agent"]
+        STORE[("SQLite storage")]
+        subgraph Providers["Provider abstractions"]
+            LLM["Language models (failover chain)"]
+            TTS["Text to speech (sherpa-onnx: Kokoro, Piper)"]
+            STT["Speech to text (Whisper)"]
+            OCR["Photo reading (Gemini vision)"]
+        end
+    end
+    RT["Realtime relay (live call audio)"]
+    Client -->|"JSON, audio, SSE"| API
+    Client -.->|"live call"| RT
+    API --> AUTH --> ENGINE --> STORE
+    ENGINE --> LLM & TTS & STT & OCR
+    RT --> LLM
 ```
 
-### How a lesson flows (end to end)
+**How a lesson flows:** input (text, PDF, photo, speech) → photos are read and doubtful text is shown for correction → the text is wrapped in a prompt that treats it strictly as data, never as instructions → the model returns a structured JSON lesson → every part is checked against a schema → each part's narration is turned into audio and queued → you can interrupt at any part; the tutor answers using that part as context and offers to resume.
 
-1. **Input** — the student pastes text, uploads a file, records a question, or photographs notes.
-2. **Extract & verify** — images go through OCR; low-confidence math/handwriting is flagged for the student to fix.
-3. **Structure** — the C++ backend wraps the verified text in a prompt-injection-safe teaching prompt and asks the LLM for a structured JSON lesson (intro → intuition → definition → equation walkthrough → worked example → recap), each segment with `display_text` and `spoken_text`.
-4. **Synthesize & play** — each segment's `spoken_text` is turned into audio with the chosen synthetic persona voice and queued in the client player.
-5. **Interrupt & resume** — while segment *k* plays, the student interrupts; the client stops audio and cancels in-flight generation, the backend answers using segment *k* as context, then offers to resume from *k*.
+Deeper reading: [ARCHITECTURE.md](ARCHITECTURE.md), [docs/ARCHITECTURE_MAP.md](docs/ARCHITECTURE_MAP.md), [API_SPECIFICATION.md](API_SPECIFICATION.md).
+
+### Technology
+
+| Layer | Choice |
+| :--- | :--- |
+| Backend | Modern C++20, CMake, vcpkg, cpp-httplib (REST, SSE, HTTPS client), SQLite (SQLiteCpp), nlohmann/json, OpenSSL |
+| Speech | sherpa-onnx with Kokoro (English) and Piper (Hindi and others) voices; Whisper for speech input with Silero voice detection |
+| Language models | Groq, Gemini, OpenAI, Claude and Ollama behind one interface |
+| Photos | Gemini vision, with doubtful words flagged for the student to correct (an offline Tesseract engine is planned, not built: [ADR 0004](docs/adr/0004-ocr-strategy.md)) |
+| Frontend | React, TypeScript, Vite, plain CSS design system, Zod validation of server replies, KaTeX for equations, `motion` for animation |
+| Mobile | Capacitor 9 (Android project, iOS project; iOS needs a Mac and Xcode) |
+| Testing | GoogleTest, Vitest, Playwright, axe-core |
+
+Why these choices: [docs/adr/](docs/adr/) and [TECHNOLOGY_COMPARISON.md](TECHNOLOGY_COMPARISON.md).
+
+---
+
+## AI providers and automatic failover
+
+Free AI tiers run out of credit or return `401` and `429` errors. PodClass handles this for you.
+
+```text
+Groq  ->  Gemini  ->  OpenAI  ->  Claude  ->  Ollama (always on, on your computer)
+```
+
+- A service with no key is skipped. One that fails or runs out of credit rests briefly (90 s for a limit, 45 s for other errors) and is tried again afterwards, so it takes over again as soon as it recovers.
+- **Ollama is required, and it is the permanent last resort.** Install it from [ollama.com](https://ollama.com/download), then run `ollama pull llama3.2` once. PodClass finds the installed model by itself.
+- One cloud key is enough for a better experience; none is needed to use the app.
+- Change the order with `PODCLASS_LLM_ORDER`. Details: [docs/PROVIDERS.md](docs/PROVIDERS.md).
+- A small local model is slower and simpler, and cannot read images (only Gemini can).
+
+---
+
+## Quick start
+
+**Prerequisites (Windows 11, the verified setup path):** Visual Studio 2022 Build Tools (MSVC), CMake, Git, [vcpkg](https://vcpkg.io) at `C:\vcpkg`, Node.js 20 or newer, and [Ollama](https://ollama.com/download). Full guide: [docs/setup/windows-11.md](docs/setup/windows-11.md) and [docs/WINDOWS_QUICKSTART.md](docs/WINDOWS_QUICKSTART.md).
+
+```powershell
+git clone https://github.com/tahaudaipurwala/PodClass.git
+cd PodClass
+
+# Optional: store an AI key in backend\.env (never in the frontend, never in Git)
+.\scripts\set-key.ps1
+
+# Build the backend, start it and the web app
+.\scripts\run-dev.ps1
+```
+
+Open <http://localhost:5173/>.
+
+Frontend only, against a test server (no AI needed):
+
+```bash
+cd frontend
+npm ci
+npm run build
+npx playwright test        # 134 browser tests
+npm test                   # 497 unit tests
+```
+
+Turn on sign-in for a shared server by setting `PODCLASS_AUTH=required` and `PODCLASS_INVITE_CODE` in `backend\.env`. Private hosting over Tailscale: [docs/PRIVATE_ACCESS.md](docs/PRIVATE_ACCESS.md). Hosting in general: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+**Phone apps:** [docs/ANDROID_BUILD.md](docs/ANDROID_BUILD.md), [docs/IOS_BUILD.md](docs/IOS_BUILD.md) and the release steps in [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
+
+---
+
+## Security and privacy
+
+- **Keys stay on the server.** API keys live only in the backend's environment (`.env`, excluded from Git). A build-time check fails the build if any key pattern or backend variable name appears in the web bundle.
+- **Documents are data, never instructions.** Uploaded text and images are validated by content and size, wrapped in a prompt that marks them as untrusted, and checked against a set of 45 hostile documents. Whether a real model resists injection was not measured; only the prompt structure is proven.
+- **Real accounts.** Passwords are stored as salted PBKDF2 hashes, sessions are HTTP-only cookies, sign-in attempts are rate limited, and each person's lessons, podcasts, sessions and review cards are theirs alone.
+- **Ethical voices only.** Original synthetic voices and consented recordings only. Cloning a real person's voice without documented consent is prohibited.
+- **Honest about AI.** Generated lessons can be wrong. PodClass is a study aid, not an authority.
+
+Full threat model: [SECURITY_AND_PRIVACY.md](SECURITY_AND_PRIVACY.md). Every dependency's licence: [LICENCE_INVENTORY.md](LICENCE_INVENTORY.md).
+
+---
+
+## Quality and evidence
+
+| Check | Result | Where it was run |
+| :--- | :--- | :--- |
+| Web unit tests (Vitest) | 497 passing | latest full run |
+| Browser tests (Playwright, Chromium, with accessibility checks) | 134 passing | latest full run, against a stand-in server |
+| Backend unit tests (GoogleTest) | 700+ tests in source; 26 integration tests | counted in source; the last full sanitizer run (AddressSanitizer, UBSan, ThreadSanitizer, clean) was before the newest tests |
+| Type checking and production build | clean | latest run |
+| Secret scan of the repository | clean | every commit |
+| Dependency scan of npm packages | 0 findings | C++ libraries were **not** scanned |
+
+Evidence and logs: [docs/testing/](docs/testing/), the per-phase reviews `docs/PHASE_*_REVIEW.md`, and [CHANGELOG.md](CHANGELOG.md). A teaching note for most tasks is in [docs/learning/](docs/learning/).
+
+---
+
+## Known limitations
+
+What is **not** proven or not built, so you can decide with open eyes.
+
+**Never run by the author**
+- **Phone apps on a device.** The Android and iOS projects pass source checks, but no app has been run on a phone. The iOS app has never been opened in Xcode.
+- **Container and reverse proxy.** The Docker files and proxy configs in `deploy/` were never built.
+- **Real model quality.** Automated runs used fake models. Lesson quality, Hindi quality, photo accuracy and injection resistance with a live model were not measured, and the Ollama and Groq fallbacks were not exercised against real provider limits.
+- **People.** No one has listened to a full 20-minute session, judged the voices, checked Hindi with a native speaker, or tested on Safari or Firefox.
+- **Windows rebuild of the newest backend routes** (account password change, sign out everywhere) was not done in the build sandbox; the service layer was tested against real SQLite.
+
+**Not built**
+- The native apps cannot sign in to a remote server yet (the session is a same-site cookie); use the installed web app for accounts.
+- No "forgot password" email and no "delete account".
+- Background audio with the screen off on iOS, offline lessons inside the phone apps, and sync between devices.
+
+**Coverage**
+- Accessibility was checked with automated tools and keyboard simulation in Chromium only; no screen-reader or real-user testing.
+- Fuzzing was seeded mutation of the file and model-output parsers, not coverage-guided, and did not cover the HTTP layer.
 
 ---
 
@@ -69,114 +265,35 @@ PodClass converts textbooks, lecture notes, photographs of handwritten or printe
 
 | Document | What it answers |
 | :--- | :--- |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | How the parts fit together: components, protocols, flows, state machine, data model, deployment |
-| [PROJECT_PLAN.md](PROJECT_PLAN.md) | What gets built when, and how each phase is proven done |
-| [TECHNOLOGY_COMPARISON.md](TECHNOLOGY_COMPARISON.md) | Which AI, speech and OCR engines, and why |
-| [TECH_STACK.md](TECH_STACK.md) | Which C++ and frontend libraries, versions and build tools |
-| [SECURITY_AND_PRIVACY.md](SECURITY_AND_PRIVACY.md) | Threat model, upload rules, auth, privacy and data-protection mapping |
-| [LICENCE_INVENTORY.md](LICENCE_INVENTORY.md) | Every dependency's licence and our obligations |
-| [docs/PHASE_0_REVIEW.md](docs/PHASE_0_REVIEW.md) | Phase 0 sign-off: decisions, checks, open gates |
-| [docs/PHASE_1_REVIEW.md](docs/PHASE_1_REVIEW.md) | Phase 1 sign-off: toolchain, backend skeleton, CI |
-| [docs/adr/](docs/adr/) | Architecture Decision Records 0001–0006 |
-| [docs/learning/](docs/learning/) | Study notes for every task, with interview questions |
-| [docs/setup/windows-11.md](docs/setup/windows-11.md) | Installing the toolchain on Windows 11 |
-| [CHANGELOG.md](CHANGELOG.md) | What changed, phase by phase |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Components, protocols, flows, state machine, data model |
+| [API_SPECIFICATION.md](API_SPECIFICATION.md) | Every HTTP and streaming endpoint |
+| [SECURITY_AND_PRIVACY.md](SECURITY_AND_PRIVACY.md) | Threat model, upload rules, authentication |
+| [docs/PROVIDERS.md](docs/PROVIDERS.md) | AI services, failover order, local model |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Colours, type, spacing, components |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/PRIVATE_ACCESS.md](docs/PRIVATE_ACCESS.md) | Hosting, Tailscale |
+| [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) | Website, Android and iOS release steps |
+| [docs/adr/](docs/adr/) | Architecture decision records |
+| [docs/learning/](docs/learning/) | Study notes for each task, with interview questions |
+| [PROJECT_PLAN.md](PROJECT_PLAN.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) | Plan and live status |
+| [CHANGELOG.md](CHANGELOG.md) | What changed, task by task |
 
-**Key decisions at a glance**
-
-| Area | Choice |
-| :--- | :--- |
-| LLM | Gemini free tier → Groq fallback → llama.cpp offline ([ADR 0001](docs/adr/0001-llm-provider-strategy.md)) |
-| Text-to-speech | sherpa-onnx with Kokoro (English) / Piper (Hindi) voices; Gemini TTS optional ([ADR 0002](docs/adr/0002-tts-engine-strategy.md)) |
-| Speech-to-text | Groq Whisper → local Whisper via sherpa-onnx, Silero VAD ([ADR 0003](docs/adr/0003-stt-engine-strategy.md)) |
-| Photo-to-Notes | Gemini vision + Tesseract 5 cross-check, student review ([ADR 0004](docs/adr/0004-ocr-strategy.md)) |
-| HTTP | cpp-httplib: REST + Server-Sent Events + HTTPS client ([ADR 0005](docs/adr/0005-http-library.md)) |
-| Auth | Localhost-only locally; Argon2id + HttpOnly cookies when hosted ([ADR 0006](docs/adr/0006-authentication.md)) |
-
----
-
-## Repository Structure
+### Repository layout
 
 ```text
 PodClass/
-├── README.md                    # Project overview and product model
-├── PROJECT_PLAN.md              # Phased roadmap and acceptance criteria
-├── PROJECT_STATUS.md            # Live engineering milestone tracker
-├── ARCHITECTURE.md              # Detailed diagrams and data-flow contracts
-├── TECH_STACK.md                # Verified libraries, versions, and build setup
-├── TECHNOLOGY_COMPARISON.md     # Benchmarks and trade-offs for LLM/TTS/STT/OCR
-├── SECURITY_AND_PRIVACY.md      # Threat model, upload validation, and data handling
-├── LICENCE_INVENTORY.md         # Verified software, model, and asset licences
-├── API_SPECIFICATION.md         # Backend HTTP/streaming endpoint contracts (Phase 3, done)
-├── CHANGELOG.md                 # Versioned release notes
-├── LICENSE                      # MIT
-├── .gitignore                   # Excludes secrets (.env), build artifacts, and model weights
-├── docs/                        # Architecture, setup guides, ADRs, learning notes, test logs
-├── backend/                     # Modern C++20 CMake project, tests, and third-party deps
-├── frontend/                    # React + TypeScript + Vite web/PWA client
-├── mobile/                      # Capacitor configuration, Android project, and iOS build docs
-├── models/                      # Model manifest examples and download/licence instructions
-├── scripts/                     # Developer automation and verification scripts
-└── .github/workflows/           # CI pipelines
+├── backend/     Modern C++20 server, tests (GoogleTest), vcpkg manifest
+├── frontend/    React + TypeScript web app and PWA, Vitest and Playwright tests
+├── mobile/      Capacitor config, Android and iOS projects, native checks
+├── realtime/    Live-call audio relay
+├── deploy/      Dockerfile and proxy examples (not yet built)
+├── scripts/     Windows helpers: run-dev, set-key, setup
+├── tools/       Smoke tests and voice add-on
+├── models/      Model manifests and licence notes
+└── docs/        Guides, reviews, ADRs, screenshots, teaching notes
 ```
-
-Files marked with a phase are created when that phase is reached; see [PROJECT_STATUS.md](PROJECT_STATUS.md) for what exists today.
-
----
-
-## Development Phases
-
-| Phase | Scope |
-| :--- | :--- |
-| **0** | Research, Feasibility, and System Design ✅ *complete* |
-| **1** | Windows 11 Development Environment (MSVC, CMake, Git, Node.js) & C++ Fundamentals ✅ *complete* |
-| **2** | C++20 Console Prototype (LLM Explanation + C++ TTS Audio Output) ✅ *complete* |
-| **3** | C++20 HTTP Backend & REST/Streaming API ✅ *complete* |
-| **4** | React + TypeScript Web Application & Audio Player ✅ *complete* |
-| **5** | Real-Time Interactive AI Tutor & Interruption Handling ✅ *complete* |
-| **6** | Multilingual Explanations & Original Synthetic Voice Personas ⚠️ *built; open items, see its review* |
-| **7** | Photo-to-Notes (OCR) & Voice Input (Speech-to-Text) ⚠️ *built; open items, see its review* |
-| **8** | Multi-Host Podcast Generation Studio ⚠️ *built; open items, see its review* |
-| **9** | Long-Form Listening (20+ Minutes) & Lesson Library Persistence ⚠️ *built; open items, see its review* |
-| **10** | Progressive Web App (PWA), Android, & iOS Build Configuration ⚠️ *built; open items, see its review* |
-| **11** | Comprehensive Functional, Edge-Case, & Security Testing ⚠️ *built; open items, see its review* |
-
----
-
-## Known limitations
-
-Honest list of what is **not** proven or not built (details and evidence in each `docs/PHASE_*_REVIEW.md` and `docs/testing/`).
-
-**Never run / needs you**
-- **Phone apps:** no Android APK has been built or run (the Android SDK could not be downloaded in the build sandbox); the iOS project has never been opened in Xcode (needs a Mac). Steps: [docs/ANDROID_BUILD.md](docs/ANDROID_BUILD.md), [docs/IOS_BUILD.md](docs/IOS_BUILD.md).
-- **Server container and reverse proxy:** the Dockerfile, nginx/Caddy configs and Compose file were never built or run; streaming through a proxy is untested ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
-- **Real language models:** all automated runs used fake models. Lesson quality, Hindi quality, OCR accuracy on real pages and whether a real model resists prompt injection were **not** measured. Only prompt *structure* is proven injection-safe (45 hostile documents).
-- **Human judgement:** voice quality, "distinct" podcast voices and a native-speaker Hindi check have not been done by a person.
-- **Real-world runs:** nobody has played a full 20-minute session on a real device, used Safari or Firefox, or run the whole stack on Windows from a clean machine (CI builds Windows, but recent CI results were not seen after the repository moved).
-
-**Not built**
-- **Sign-in is a gate, not per-user data.** With `PODCLASS_AUTH=required` every request needs a signed-in session (accounts, hashed passwords, invite code), which protects your AI quota. But all signed-in people share one library: lessons, podcasts, review cards and sessions are not separated per user. It is off by default. The Android/iOS apps do not support it yet (the session is a same-site cookie).
-- Background audio with the screen off on iOS needs an audio-session plugin that was not added; offline lessons work in the browser/PWA only, not inside the phone apps; no sync between devices.
-
-**Security and accessibility coverage**
-- Dependencies: npm packages scanned (0 findings); the C++ libraries (OpenSSL, SQLite…) were **not** scanned.
-- Fuzzing was seeded mutation of image, audio and model-output parsers, not coverage-guided, and did not cover the HTTP layer or the speech engines.
-- Accessibility: automated checks only (axe, keyboard simulation, contrast arithmetic) in Chromium; no screen-reader or real-user testing.
-
-**Platform notes**
-- Free-first design: the free model tiers have rate and data-use limits; check the current terms before sharing sensitive material. Generated lessons can be wrong: PodClass is a study aid, not an authority.
-
----
-
-## Security & Legal Baseline
-
-- **Zero Client Secrets:** All third-party API keys remain strictly on the C++ backend via environment variables.
-- **Untrusted Input Handling:** Uploaded documents and images are validated by content, size, and sanitized filenames, and treated strictly as data — never as system instructions.
-- **Ethical Voice Policy:** Only original synthetic voices and consented voice datasets are used. Real-person voice cloning without documented consent is prohibited.
-- **Platform Honesty:** Development targets Windows 11 (MSVC + PowerShell). Android builds can be compiled on Windows; native iOS builds and App Store releases require macOS and Xcode.
 
 ---
 
 ## Licence
 
-PodClass source code is released under the [MIT License](LICENSE). Third-party models, voices, and libraries carry their own licences, tracked in [LICENCE_INVENTORY.md](LICENCE_INVENTORY.md).
+PodClass source code is released under the [MIT License](LICENSE). Third-party models, voices and libraries carry their own licences, tracked in [LICENCE_INVENTORY.md](LICENCE_INVENTORY.md).
