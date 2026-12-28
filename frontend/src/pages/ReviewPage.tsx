@@ -34,7 +34,8 @@ export function ReviewPage({ api }: { api: ReviewApi }) {
       setShown(false);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load your review cards.");
+      const m = e instanceof Error ? e.message : "";
+      setError(m !== "" && !/no such route/i.test(m) ? m : "Review cards are not available on this server yet. Update and restart the backend, then try again.");
     }
   }, [api]);
 

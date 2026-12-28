@@ -118,6 +118,14 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
     <div className="settings">
       <header className="settings-head">
         <h1>Settings</h1>
+        <p className="muted">
+          What this server can do right now, and how to change it. Changes go in <code>backend/.env</code>, then restart the server. Keys stay on the
+          server and are never shown here.
+        </p>
+        <button type="button" onClick={() => void load()}>
+          Refresh
+        </button>
+      </header>
         {auth !== null && (
           <section className="card settings-account" aria-label="Your account">
             {auth.user !== null ? (
@@ -142,14 +150,6 @@ export function SettingsPage({ api }: { api: Pick<ApiClient, "getStatus" | "test
             )}
           </section>
         )}
-        <p className="muted">
-          What this server can do right now, and how to change it. Changes go in <code>backend/.env</code>, then restart the server. Keys stay on the
-          server and are never shown here.
-        </p>
-        <button type="button" onClick={() => void load()}>
-          Refresh
-        </button>
-      </header>
       {error !== null && (
         <p role="alert" className="error">
           {error}
