@@ -1,21 +1,33 @@
 <div align="center">
 
-<img src="frontend/public/icons/icon-192.png" alt="PodClass logo" width="88" height="88" />
-
-# PodClass
+<img src="docs/banner.png" alt="PodClass: learn by listening, not just reading" width="100%" />
 
 **An AI audio tutor. Paste notes, a PDF or a photo of a page, and get a spoken class you can interrupt, a podcast, a live call with a character, a quiz and a study plan.**
+
+[**Live site**](https://podclass-app.netlify.app) · [**Source on GitHub**](https://github.com/tahaudaipurwala/PodClass) · [**Watch the demo video**](docs/demo/PodClass-demo.mp4)
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![C++20](https://img.shields.io/badge/backend-C%2B%2B20-00599C)
 ![React + TypeScript](https://img.shields.io/badge/frontend-React%20%2B%20TypeScript-3178C6)
 ![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20PWA%20%7C%20Android%20%7C%20iOS-6165f0)
+![Hosted on Netlify](https://img.shields.io/badge/site-Netlify-00C7B7)
 
-[Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Quick start](#quick-start) · [AI providers](#ai-providers-and-automatic-failover) · [Security](#security-and-privacy) · [Quality](#quality-and-evidence) · [Limitations](#known-limitations) · [Docs](#documentation)
-
-<img src="docs/screenshots/landing-hero.png" alt="PodClass landing page" width="900" />
+[Live site](#live-site) · [Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Quick start](#quick-start) · [AI providers](#ai-providers-and-automatic-failover) · [Security](#security-and-privacy) · [Quality](#quality-and-evidence) · [Limitations](#known-limitations) · [Docs](#documentation)
 
 </div>
+
+---
+
+## Live site
+
+**<https://podclass-app.netlify.app>** (open `#/welcome` for the public landing page: <https://podclass-app.netlify.app/#/welcome>)
+
+> **What the live link shows today.** The web app is hosted on Netlify, so the landing page, design and theme switch work. (Install-as-app should work too, but I have not tested it on the live address.) Signing up, making lessons, podcasts and live calls need the PodClass C++ server, which is not hosted publicly yet, so those buttons will not complete on the live link. To try the full product, run it yourself with the [Quick start](#quick-start) below. This note will be removed once the server is online.
+
+<a id="demo"></a>
+### Demo video
+
+A 1 minute 36 second narrated walkthrough (AI voice) of the app, the AI failover and the engineering behind it. Open [`docs/demo/PodClass-demo.mp4`](docs/demo/PodClass-demo.mp4) (GitHub plays it in the page). The screens in it come from the production build against a stand-in test server, not live AI output.
 
 ---
 

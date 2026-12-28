@@ -6,6 +6,8 @@ All notable changes to PodClass. The format follows [Keep a Changelog](https://k
 
 ### Phase 12 — v2 features (in progress; see docs/ADVANCED_ROADMAP.md)
 
+- **T64 — README banner and live link.** New `docs/banner.png` at the top of the README, a "Live site" section (https://podclass-app.netlify.app, with an honest note that sign-up and lessons need the server, which is not hosted yet) and a 720p demo video in `docs/demo/`.
+
 - **T63 — Professional README.** Rewritten: feature tables, 14 screenshots in `docs/screenshots/` (made from the production build against the stand-in test server, and labelled so), architecture diagram, AI failover, quick start, security, quality evidence and an honest limitations list. Corrected old text (per-user libraries now exist; Tesseract is planned, not built).
 
 - **T62 — Automatic AI failover with Ollama as the permanent last resort.** Default order is now Groq, Gemini, OpenAI, Claude, Ollama (override with `PODCLASS_LLM_ORDER`). Ollama is always in the chain at `127.0.0.1:11434` (turn off with `PODCLASS_LOCAL_LLM_URL=off`) and, with no model named, uses the first model Ollama has installed. A service that is out of credit or rejects its key rests briefly and is retried, so it takes over again when it recovers. Landing page gets an "AI setup" section and an FAQ entry; sign-up gets a short "install Ollama" note. Two new backend tests (model auto-detect, helpful error). Not verified against a real Ollama or real provider limits.
