@@ -307,3 +307,11 @@ describe("podcast endpoints", () => {
     await expect(refused.api.savePodcastScript(ID, { title: "", language: "en", turns: [] })).rejects.toMatchObject({ status: 422, code: "invalid_script", message: "the presenter must speak first" });
   });
 });
+
+describe("a static host with no PodClass server behind it", () => {
+  it("explains that no server is connected instead of showing HTTP 404", async () => {
+    const fetchMock = vi.fn(async () => new Response("<html>Not Found</html>", { status: 404, headers: { "content-type": "text/html" } }));
+    const api = createApiClient({ fetchImpl: fetchMock as unknown as typeof fetch });
+    await expect(api.authLogin("a", "b")).rejects.toThrow(/not connected to a PodClass server/);
+  });
+});

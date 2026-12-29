@@ -53,6 +53,10 @@ import type {
 } from "./types";
 import { HOST_ROLES } from "./types";
 
+/** A static host (for example the Netlify demo site) answers /api with a plain 404 page: there is no PodClass server behind it. */
+export const NO_SERVER_MESSAGE =
+  "This website is not connected to a PodClass server yet, so accounts and lessons cannot be made here. The project page on GitHub explains how to run the full app.";
+
 /** Every failure of the API layer: HTTP errors (status > 0), network and shape errors (status 0). */
 export class ApiError extends Error {
   constructor(
@@ -953,7 +957,9 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
             : envelope["message"]
           : envelope === null && (response.status === 502 || response.status === 503 || response.status === 504)
             ? "The PodClass server is not running or cannot be reached. Start the backend (podclass_server.exe --port 8080), then try again."
-            : `HTTP ${response.status}`,
+            : envelope === null && (response.status === 404 || response.status === 405)
+              ? NO_SERVER_MESSAGE
+              : `HTTP ${response.status}`,
         typeof envelope?.["retryable"] === "boolean" ? envelope["retryable"] : response.status >= 500,
         typeof envelope?.["request_id"] === "string" ? envelope["request_id"] : null,
       );
