@@ -315,3 +315,22 @@ describe("a static host with no PodClass server behind it", () => {
     await expect(api.authLogin("a", "b")).rejects.toThrow(/not connected to a PodClass server/);
   });
 });
+
+describe("email sign-up and password reset calls", () => {
+  it("sends the email on sign-up and posts forgot and reset to the right places", async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), body: JSON.parse(String(init?.body ?? "{}")) });
+      return jsonResponse(200, { ok: true, user: { id: "usr_0123456789abcdef", username: "alice", email: "alice@example.com" } });
+    });
+    const api = createApiClient({ fetchImpl: fetchMock as unknown as typeof fetch });
+    const state = await api.authRegister("alice", "a-long-enough-password", "", "alice@example.com");
+    expect(state.user).toEqual({ id: "usr_0123456789abcdef", username: "alice", email: "alice@example.com" });
+    await api.authForgot("alice@example.com");
+    await api.authReset("t".repeat(64), "brand-new-password-9");
+    expect(calls.map((c) => c.url.replace(/^.*\/api/, "/api"))).toEqual(["/api/v1/auth/register", "/api/v1/auth/forgot", "/api/v1/auth/reset"]);
+    expect(calls[0]?.body).toEqual({ username: "alice", password: "a-long-enough-password", invite_code: "", email: "alice@example.com" });
+    expect(calls[1]?.body).toEqual({ email: "alice@example.com" });
+    expect(calls[2]?.body).toEqual({ token: "t".repeat(64), new_password: "brand-new-password-9" });
+  });
+});

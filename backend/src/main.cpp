@@ -40,6 +40,7 @@
 #include "providers/switchable_llm_provider.hpp"
 #include "util/call_log.hpp"
 #include "services/auth_service.hpp"
+#include "services/mailer.hpp"
 #include "services/review_service.hpp"
 #include <ctime>
 #include "domain/languages.hpp"
@@ -258,8 +259,22 @@ int main(int argc, char** argv) {
     });
     podclass::services::AuthOptions auth_options;
     auth_options.invite_code = settings.invite_code;
+    auth_options.open_registration = settings.open_signup;
+    auth_options.max_users = settings.max_users;
+    auth_options.public_url = settings.public_url;
+    std::shared_ptr<podclass::services::IMailer> mailer;
+    if (!settings.brevo_api_key.empty() && !settings.mail_from.empty()) {
+        mailer = std::make_shared<podclass::services::BrevoMailer>(
+            podclass::app::make_http_client(settings),
+            podclass::services::BrevoConfig{settings.brevo_api_key, settings.mail_from, settings.mail_from_name});
+        std::cout << "Email: password-reset links are sent through Brevo from " << settings.mail_from << "\n";
+    } else {
+        mailer = std::make_shared<podclass::services::ConsoleMailer>();
+        std::cout << "Email: no mail service set (BREVO_API_KEY + PODCLASS_MAIL_FROM), so reset links are printed in this window\n";
+    }
+    if (settings.open_signup) std::cout << "Sign-up is OPEN: anyone who can reach this server may create an account\n";
     auto auth = std::make_shared<podclass::services::AuthService>(
-        sqlite, [] { return static_cast<std::int64_t>(std::time(nullptr)); }, auth_options);
+        sqlite, [] { return static_cast<std::int64_t>(std::time(nullptr)); }, auth_options, mailer);
     podclass::api::register_auth_routes(router, auth, {settings.auth_required, settings.cookie_secure});
     connection_deps.username_of = [sqlite](const std::string& id) {
         const auto found = sqlite->find_user_by_id(id);

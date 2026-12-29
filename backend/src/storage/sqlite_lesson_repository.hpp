@@ -59,6 +59,10 @@ public:
     Result<void> create_user(const User& user) override;
     Result<std::optional<User>> find_user(const std::string& username) override;
     Result<std::optional<User>> find_user_by_id(const std::string& id) override;
+    Result<std::optional<User>> find_user_by_login(const std::string& login) override;
+    Result<std::optional<User>> find_user_by_email(const std::string& email) override;
+    Result<void> put_reset(const std::string& token_hash, const std::string& user_id, std::int64_t expires_at) override;
+    Result<std::optional<std::string>> take_reset(const std::string& token_hash, std::int64_t now) override;
     Result<void> put_session(const std::string& token_hash, const std::string& user_id, std::int64_t created_at,
                              std::int64_t expires_at) override;
     Result<std::optional<std::string>> session_user(const std::string& token_hash, std::int64_t now) override;

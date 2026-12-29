@@ -74,6 +74,12 @@ struct Settings {
     std::string admin_user;         // PODCLASS_ADMIN_USER: with sign-in on, the only account that may change the AI connection
     std::string secret_key;         // PODCLASS_SECRET_KEY: passphrase that encrypts saved keys (default: a random file in the data folder)
     std::string invite_code;        // PODCLASS_INVITE_CODE: needed to register. Empty = only the very first account may register.
+    bool open_signup = false;       // PODCLASS_OPEN_SIGNUP=1: anyone may create an account (an invite code, if set, is still needed)
+    int max_users = 0;              // PODCLASS_MAX_USERS: stop new sign-ups at this many accounts (0 = no limit)
+    std::string public_url;         // PODCLASS_PUBLIC_URL: the web address people use, for links in emails (e.g. https://podclass-app.netlify.app)
+    std::string brevo_api_key;      // BREVO_API_KEY: sends the "forgot password" email (free plan). Empty = the link is printed in the server window
+    std::string mail_from;          // PODCLASS_MAIL_FROM: the verified sender address in Brevo
+    std::string mail_from_name = "PodClass";  // PODCLASS_MAIL_FROM_NAME
     bool cookie_secure = false;     // PODCLASS_COOKIE_SECURE=1: mark the session cookie Secure (set when served over HTTPS)
     std::vector<std::string> cors_invalid;   // entries that were not a plain origin (the server refuses to start)
 

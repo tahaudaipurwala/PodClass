@@ -31,7 +31,7 @@ const SESSION_ID = /^ses_[0-9a-f]{16}$/;
 /** "#/lesson/lsn_…" → lesson page; anything else (including a malformed id) → the input page. */
 export function parseHash(hash: string): Route {
   // The public landing page and its sign-up / sign-in forms. Always reachable, so it can be previewed on a server that does not require sign-in.
-  if (hash === "#/welcome" || hash === "#/signin" || hash === "#/signup") return { page: "welcome" };
+  if (hash === "#/welcome" || hash === "#/signin" || hash === "#/signup" || hash === "#/forgot" || hash.startsWith("#/reset")) return { page: "welcome" };
   if (hash === "#/account") return { page: "account" };
   if (hash === "#/server") return { page: "server" };
   if (hash === "#/settings") return { page: "settings" };

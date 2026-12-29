@@ -486,7 +486,7 @@ export interface AuthState {
   /** The server was started with PODCLASS_AUTH=required. */
   required: boolean;
   /** The signed-in person, or null. */
-  user: { id: string; username: string; createdAt?: number } | null;
+  user: { id: string; username: string; email?: string; createdAt?: number } | null;
   /** Browsers and devices currently signed in as this person (only /auth/me says). */
   sessions?: number;
 }

@@ -11,8 +11,11 @@ const STRENGTH = ["", "Too short", "Okay", "Good", "Strong"];
 export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: { api: Pick<ApiClient, "authLogin" | "authRegister">; onSignedIn: (state: AuthState) => void; initialMode?: "login" | "register"; backHref?: string }) {
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [invite, setInvite] = useState("");
+  // The invite field stays tucked away: most servers do not ask for one. It opens by itself when the server says it is needed.
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -24,9 +27,11 @@ export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: 
     setBusy(true);
     setError(null);
     try {
-      onSignedIn(mode === "login" ? await api.authLogin(username, password) : await api.authRegister(username, password, invite));
+      onSignedIn(mode === "login" ? await api.authLogin(username, password) : await api.authRegister(username, password, invite, email.trim()));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not sign in.");
+      const message = e instanceof Error ? e.message : "Could not sign in.";
+      if (/invite/i.test(message)) setInviteOpen(true);
+      setError(message);
     } finally {
       setBusy(false);
     }
@@ -53,8 +58,15 @@ export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: 
         <h1>{mode === "login" ? "Sign in to PodClass" : "Create your account"}</h1>
         <p className="muted">{mode === "login" ? "Welcome back. Your lessons are waiting." : "It takes a minute. Your lessons stay private to you."}</p>
         <form onSubmit={(e) => void submit(e)}>
-          <label htmlFor="username">Username</label>
-          <input id="username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={40} />
+          <label htmlFor="username">{mode === "login" ? "Email or username" : "Username"}</label>
+          <input id="username" name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={mode === "login" ? 254 : 40} {...(mode === "register" ? { pattern: "[A-Za-z0-9_.\\-]{3,40}", title: "3 to 40 letters, digits, dots, dashes or underscores" } : {})} />
+          {mode === "register" && (
+            <>
+              <label htmlFor="email">Email</label>
+              <input id="email" name="email" type="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={254} />
+              <p className="muted">Used to sign in and to reset your password if you forget it. Never shown to anyone.</p>
+            </>
+          )}
           <label htmlFor="password">Password</label>
           <div className="password-box">
             <input
@@ -74,6 +86,7 @@ export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: 
               {show ? "Hide" : "Show"}<span className="visually-hidden"> the password</span>
             </button>
           </div>
+          {mode === "login" && <p className="auth-forgot"><a href="#/forgot">Forgot password?</a></p>}
           {caps && <p className="notice" role="status">Caps Lock is on.</p>}
           {mode === "register" && password.length > 0 && (
             <>
@@ -85,9 +98,12 @@ export function LoginPage({ api, onSignedIn, initialMode = "login", backHref }: 
           )}
           {mode === "register" && (
             <>
-              <p className="muted">At least 10 characters. The first account on a new server needs no invite code; after that, ask the owner for one.</p>
-              <label htmlFor="invite">Invite code (if the owner set one)</label>
-              <input id="invite" name="invite" autoComplete="off" value={invite} onChange={(e) => setInvite(e.target.value)} />
+              <p className="muted">At least 10 characters.</p>
+              <details className="auth-invite" open={inviteOpen} onToggle={(e) => setInviteOpen((e.currentTarget as HTMLDetailsElement).open)}>
+                <summary>I have an invite code</summary>
+                <label htmlFor="invite">Invite code (if the owner set one)</label>
+                <input id="invite" name="invite" autoComplete="off" value={invite} onChange={(e) => setInvite(e.target.value)} />
+              </details>
             </>
           )}
           {error !== null && (

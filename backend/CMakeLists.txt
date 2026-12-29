@@ -84,6 +84,7 @@ add_library(podclass_core STATIC
     src/services/review_service.cpp
     src/services/grounding.cpp
     src/services/auth_service.cpp
+    src/services/mailer.cpp
     src/api/auth_routes.cpp
     src/api/ownership.cpp
     src/util/crypto.cpp

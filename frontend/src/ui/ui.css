@@ -1294,3 +1294,10 @@ button:active, a.button:active, .nav-link:active { transition-duration: .08s; }
 .ai-steps h3 { margin: 8px 0 6px; }
 .ai-steps p { margin: 0; }
 .ai-note { font-size: .9rem; margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--line); }
+
+/* T65: email sign-up, forgot password */
+.auth-forgot { margin: 6px 0 0; text-align: right; font-size: .9rem; }
+.auth-forgot a { color: var(--link); min-height: 44px; display: inline-flex; align-items: center; }
+.auth-invite { margin: 10px 0 4px; }
+.auth-invite summary { cursor: pointer; color: var(--link); font-size: .9rem; min-height: 44px; display: flex; align-items: center; }
+.auth-invite[open] summary { margin-bottom: 4px; }

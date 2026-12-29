@@ -14,7 +14,7 @@ namespace {
 
 // Migrations: index i upgrades the database from version i to version i+1.
 // NEVER edit a migration that has shipped; append a new one.
-constexpr std::array<const char*, 12> kMigrations = {
+constexpr std::array<const char*, 13> kMigrations = {
     // v1: lessons and their segments
     R"SQL(
     CREATE TABLE lessons (
@@ -245,7 +245,18 @@ constexpr std::array<const char*, 12> kMigrations = {
         reference_text TEXT NOT NULL,
         sample_ms      INTEGER NOT NULL
     );
-    )SQL"
+    )SQL",
+    // 13: an email address per account (sign in with it; "forgot password" mails a link) and one-time reset tokens
+    // (only a hash of each token is stored; a token works once and expires).
+    R"SQL(
+    ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT '';
+    CREATE UNIQUE INDEX users_email ON users (email COLLATE NOCASE) WHERE email <> '';
+    CREATE TABLE password_resets (
+        token_hash TEXT PRIMARY KEY,
+        user_id    TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        expires_at INTEGER NOT NULL
+    );
+    )SQL",
 };
 
 Error db_error(const std::exception& e) {
@@ -1922,13 +1933,19 @@ Result<void> SqliteLessonRepository::create_user(const User& u) {
         SQLite::Statement taken(*impl_->db, "SELECT 1 FROM users WHERE username = ?");
         taken.bind(1, u.username);
         if (taken.executeStep()) return Error{ErrorCode::Conflict, "that username is already taken"};
-        SQLite::Statement q(*impl_->db, "INSERT INTO users (id, username, salt_hex, hash_hex, iterations, created_at) VALUES (?, ?, ?, ?, ?, ?)");
+        if (!u.email.empty()) {
+            SQLite::Statement mail(*impl_->db, "SELECT 1 FROM users WHERE email = ?");
+            mail.bind(1, u.email);
+            if (mail.executeStep()) return Error{ErrorCode::Conflict, "an account with that email already exists"};
+        }
+        SQLite::Statement q(*impl_->db, "INSERT INTO users (id, username, salt_hex, hash_hex, iterations, created_at, email) VALUES (?, ?, ?, ?, ?, ?, ?)");
         q.bind(1, u.id);
         q.bind(2, u.username);
         q.bind(3, u.salt_hex);
         q.bind(4, u.hash_hex);
         q.bind(5, u.iterations);
         q.bind(6, u.created_at);
+        q.bind(7, u.email);
         q.exec();
         return {};
     } catch (const std::exception& e) {
@@ -1945,6 +1962,7 @@ User read_user(SQLite::Statement& q) {
     u.hash_hex = q.getColumn(3).getString();
     u.iterations = q.getColumn(4).getInt();
     u.created_at = q.getColumn(5).getInt64();
+    u.email = q.getColumn(6).getString();
     return u;
 }
 }  // namespace
@@ -1952,7 +1970,7 @@ User read_user(SQLite::Statement& q) {
 Result<std::optional<User>> SqliteLessonRepository::find_user(const std::string& username) {
     const std::lock_guard lock(impl_->mutex);
     try {
-        SQLite::Statement q(*impl_->db, "SELECT id, username, salt_hex, hash_hex, iterations, created_at FROM users WHERE username = ?");
+        SQLite::Statement q(*impl_->db, "SELECT id, username, salt_hex, hash_hex, iterations, created_at, email FROM users WHERE username = ?");
         q.bind(1, username);
         if (!q.executeStep()) return std::optional<User>{};
         return std::optional<User>{read_user(q)};
@@ -1961,10 +1979,67 @@ Result<std::optional<User>> SqliteLessonRepository::find_user(const std::string&
     }
 }
 
+Result<std::optional<User>> SqliteLessonRepository::find_user_by_email(const std::string& email) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        if (email.empty()) return std::optional<User>{};
+        SQLite::Statement q(*impl_->db, "SELECT id, username, salt_hex, hash_hex, iterations, created_at, email FROM users WHERE email = ?");
+        q.bind(1, email);
+        if (!q.executeStep()) return std::optional<User>{};
+        return std::optional<User>{read_user(q)};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::optional<User>> SqliteLessonRepository::find_user_by_login(const std::string& login) {
+    auto by_name = find_user(login);
+    if (!by_name) return by_name.error();
+    if (by_name->has_value()) return by_name;
+    return find_user_by_email(login);
+}
+
+Result<void> SqliteLessonRepository::put_reset(const std::string& token_hash, const std::string& user_id, std::int64_t expires_at) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        SQLite::Statement drop(*impl_->db, "DELETE FROM password_resets WHERE user_id = ?");
+        drop.bind(1, user_id);
+        drop.exec();
+        SQLite::Statement q(*impl_->db, "INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)");
+        q.bind(1, token_hash);
+        q.bind(2, user_id);
+        q.bind(3, expires_at);
+        q.exec();
+        return {};
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
+Result<std::optional<std::string>> SqliteLessonRepository::take_reset(const std::string& token_hash, std::int64_t now) {
+    const std::lock_guard lock(impl_->mutex);
+    try {
+        std::optional<std::string> user;
+        {
+            SQLite::Statement q(*impl_->db, "SELECT user_id FROM password_resets WHERE token_hash = ? AND expires_at > ?");
+            q.bind(1, token_hash);
+            q.bind(2, now);
+            if (q.executeStep()) user = q.getColumn(0).getString();
+        }
+        SQLite::Statement del(*impl_->db, "DELETE FROM password_resets WHERE token_hash = ? OR expires_at <= ?");
+        del.bind(1, token_hash);
+        del.bind(2, now);
+        del.exec();
+        return user;
+    } catch (const std::exception& e) {
+        return db_error(e);
+    }
+}
+
 Result<std::optional<User>> SqliteLessonRepository::find_user_by_id(const std::string& id) {
     const std::lock_guard lock(impl_->mutex);
     try {
-        SQLite::Statement q(*impl_->db, "SELECT id, username, salt_hex, hash_hex, iterations, created_at FROM users WHERE id = ?");
+        SQLite::Statement q(*impl_->db, "SELECT id, username, salt_hex, hash_hex, iterations, created_at, email FROM users WHERE id = ?");
         q.bind(1, id);
         if (!q.executeStep()) return std::optional<User>{};
         return std::optional<User>{read_user(q)};

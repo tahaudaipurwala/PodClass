@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ApiClient } from "../api/client";
 import type { AuthState } from "../api/types";
 import { LoginPage } from "../pages/LoginPage";
+import { ForgotPasswordPage, ResetPasswordPage, tokenFromHash } from "../pages/ResetPages";
 import { AiSetup } from "./AiSetup";
 import { Bento } from "./Bento";
 import { Hero, TILES } from "./Hero";
@@ -10,11 +11,13 @@ import { Faq, Metrics, SECTIONS, SiteFooter, WorksWith, Workflow, scrollToSectio
 import { ThemeToggle } from "./ThemeToggle";
 import { Tour, WhoFor } from "./Tour";
 
-type View = "home" | "signin" | "signup";
+type View = "home" | "signin" | "signup" | "forgot" | "reset";
 
 export function viewFromHash(hash: string): View {
   if (hash === "#/signin") return "signin";
   if (hash === "#/signup") return "signup";
+  if (hash === "#/forgot") return "forgot";
+  if (hash === "#/reset" || hash.startsWith("#/reset?")) return "reset";
   // "#/welcome" and anything else: the landing page itself.
   return "home";
 }
@@ -30,7 +33,7 @@ const PROMISES: { icon: "lesson" | "voice" | "claims"; title: string; text: stri
  * then the real sign-up / sign-in form (the same one the app always used). Nothing here pretends to be an account:
  * the server creates the account, keeps the session in an HTTP-only cookie, and decides who gets in.
  */
-export function PublicSite({ api, onSignedIn }: { api: Pick<ApiClient, "authLogin" | "authRegister">; onSignedIn: (state: AuthState) => void }) {
+export function PublicSite({ api, onSignedIn }: { api: Pick<ApiClient, "authLogin" | "authRegister" | "authForgot" | "authReset">; onSignedIn: (state: AuthState) => void }) {
   const [view, setView] = useState<View>(() => viewFromHash(window.location.hash));
   useEffect(() => {
     const onHash = () => {
@@ -94,6 +97,10 @@ export function PublicSite({ api, onSignedIn }: { api: Pick<ApiClient, "authLogi
           </section>
           <SiteFooter status={false} />
         </main>
+      ) : view === "forgot" ? (
+        <ForgotPasswordPage api={api} />
+      ) : view === "reset" ? (
+        <ResetPasswordPage api={api} token={tokenFromHash(window.location.hash)} />
       ) : (
         <LoginPage api={api} onSignedIn={signedIn} initialMode={view === "signup" ? "register" : "login"} backHref="#/welcome" />
       )}

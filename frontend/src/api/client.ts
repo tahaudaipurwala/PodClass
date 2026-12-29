@@ -779,7 +779,7 @@ function parseAuthState(raw: unknown): AuthState {
   const u = isObject(o["user"]) ? o["user"] : null;
   const user =
     u !== null && typeof u["id"] === "string" && typeof u["username"] === "string"
-      ? { id: u["id"], username: u["username"], ...(typeof u["created_at"] === "number" ? { createdAt: u["created_at"] } : {}) }
+      ? { id: u["id"], username: u["username"], ...(typeof u["email"] === "string" && u["email"] !== "" ? { email: u["email"] } : {}), ...(typeof u["created_at"] === "number" ? { createdAt: u["created_at"] } : {}) }
       : null;
   return { required: o["auth_required"] === true, user, ...(typeof o["sessions"] === "number" ? { sessions: o["sessions"] } : {}) };
 }
@@ -787,9 +787,14 @@ function parseAuthState(raw: unknown): AuthState {
 export interface ApiClient {
   /** Who is signed in, and whether this server asks for sign-in at all. */
   authMe(signal?: AbortSignal): Promise<AuthState>;
+  /** `username` is the username or the email address. */
   authLogin(username: string, password: string, signal?: AbortSignal): Promise<AuthState>;
   /** The invite code is the one the server's owner set (PODCLASS_INVITE_CODE); the very first account needs none. */
-  authRegister(username: string, password: string, inviteCode: string, signal?: AbortSignal): Promise<AuthState>;
+  authRegister(username: string, password: string, inviteCode: string, email?: string, signal?: AbortSignal): Promise<AuthState>;
+  /** "Forgot password": the server emails a one-time link if the address has an account. It answers the same either way. */
+  authForgot(email: string, signal?: AbortSignal): Promise<void>;
+  /** Sets a new password from the emailed link's token. */
+  authReset(token: string, newPassword: string, signal?: AbortSignal): Promise<void>;
   authLogout(signal?: AbortSignal): Promise<void>;
   /** Needs the current password. The server signs every other device out. */
   authChangePassword(currentPassword: string, newPassword: string, signal?: AbortSignal): Promise<void>;
@@ -1045,9 +1050,18 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       const body = await request("/api/v1/auth/login", { ...json({ username, password }), ...(signal ? { signal } : {}) });
       return { required: true, user: parseAuthState(body).user };
     },
-    async authRegister(username, password, inviteCode, signal) {
-      const body = await request("/api/v1/auth/register", { ...json({ username, password, invite_code: inviteCode }), ...(signal ? { signal } : {}) });
+    async authRegister(username, password, inviteCode, email, signal) {
+      const body = await request("/api/v1/auth/register", {
+        ...json({ username, password, invite_code: inviteCode, ...(email !== undefined && email !== "" ? { email } : {}) }),
+        ...(signal ? { signal } : {}),
+      });
       return { required: true, user: parseAuthState(body).user };
+    },
+    async authForgot(email, signal) {
+      await request("/api/v1/auth/forgot", { ...json({ email }), ...(signal ? { signal } : {}) });
+    },
+    async authReset(token, newPassword, signal) {
+      await request("/api/v1/auth/reset", { ...json({ token, new_password: newPassword }), ...(signal ? { signal } : {}) });
     },
     async authLogout(signal) {
       await request("/api/v1/auth/logout", { ...json({}), ...(signal ? { signal } : {}) });

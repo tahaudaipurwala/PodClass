@@ -6,6 +6,8 @@ import { PublicSite, viewFromHash } from "./PublicSite";
 const api = () => ({
   authLogin: vi.fn(async () => ({ required: true, user: { id: "usr_0123456789abcdef", username: "alice" } })),
   authRegister: vi.fn(async () => ({ required: true, user: { id: "usr_0123456789abcdef", username: "newbie" } })),
+  authForgot: vi.fn(async () => undefined),
+  authReset: vi.fn(async () => undefined),
 });
 
 afterEach(() => {
@@ -17,6 +19,8 @@ describe("PublicSite", () => {
     expect(viewFromHash("")).toBe("home");
     expect(viewFromHash("#/signin")).toBe("signin");
     expect(viewFromHash("#/signup")).toBe("signup");
+    expect(viewFromHash("#/forgot")).toBe("forgot");
+    expect(viewFromHash("#/reset?token=abc")).toBe("reset");
     expect(viewFromHash("#/lesson/x")).toBe("home");
   });
 
@@ -36,11 +40,22 @@ describe("PublicSite", () => {
     render(<PublicSite api={a} onSignedIn={onSignedIn} />);
     expect(screen.getByRole("heading", { name: "Create your account" })).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Username"), "newbie");
+    await userEvent.type(screen.getByLabelText("Email"), "newbie@example.com");
     await userEvent.type(screen.getByLabelText("Password"), "a-long-enough-password");
     await userEvent.type(screen.getByLabelText(/Invite code/), "secret-invite");
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
-    expect(a.authRegister).toHaveBeenCalledWith("newbie", "a-long-enough-password", "secret-invite");
+    expect(a.authRegister).toHaveBeenCalledWith("newbie", "a-long-enough-password", "secret-invite", "newbie@example.com");
     expect(onSignedIn).toHaveBeenCalledWith({ required: true, user: { id: "usr_0123456789abcdef", username: "newbie" } });
+  });
+
+  it("shows the forgot-password and reset screens from their addresses", async () => {
+    window.location.hash = "#/forgot";
+    const { unmount } = render(<PublicSite api={api()} onSignedIn={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "Forgot your password?" })).toBeInTheDocument();
+    unmount();
+    window.location.hash = `#/reset?token=${"a".repeat(64)}`;
+    render(<PublicSite api={api()} onSignedIn={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "Choose a new password" })).toBeInTheDocument();
   });
 
   it("follows the address when it changes", async () => {

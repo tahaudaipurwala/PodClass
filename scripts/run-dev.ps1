@@ -59,7 +59,11 @@ try {
   $langs = (Invoke-RestMethod http://127.0.0.1:8080/api/v1/languages -TimeoutSec 5).languages
   $speak = ($langs | Where-Object { $_.speech } | ForEach-Object { $_.code }) -join ", "
   Write-Host "Backend is up and current. $($langs.Count) languages; spoken: $(if ($speak) { $speak } else { '(none - run scripts\setup-speech.ps1)' })"
-} catch { Write-Host "Backend answered, but it is OLD (no language list). Close every podclass_server window and run this again." }
+} catch {
+  $code = try { [int]$_.Exception.Response.StatusCode } catch { 0 }
+  if ($code -eq 401) { Write-Host "Backend is up. Sign-in is required, so the language list is not checked here (that is normal)." }
+  else { Write-Host "Backend answered, but it is OLD (no language list). Close every podclass_server window and run this again." }
+}
 # Streaming live call: a small Node relay that holds the Gemini key (read from backend\.env) and talks to Gemini Live.
 $rt = Join-Path $root "realtime"
 if (Test-Path $rt) {

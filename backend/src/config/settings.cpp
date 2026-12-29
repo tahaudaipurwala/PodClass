@@ -209,6 +209,18 @@ Settings load_settings(const EnvLookup& env) {
     }
     if (const auto a = non_empty(env, "PODCLASS_AUTH")) s.auth_required = (*a == "required");
     if (const auto c = non_empty(env, "PODCLASS_INVITE_CODE")) s.invite_code = *c;
+    if (const auto c = non_empty(env, "PODCLASS_OPEN_SIGNUP")) s.open_signup = (*c == "1" || *c == "true" || *c == "on");
+    if (const auto c = non_empty(env, "PODCLASS_MAX_USERS")) {
+        const int n = std::atoi(c->c_str());
+        if (n > 0 && n <= 1'000'000) s.max_users = n;
+    }
+    if (auto c = non_empty(env, "PODCLASS_PUBLIC_URL")) {
+        while (!c->empty() && c->back() == '/') c->pop_back();
+        s.public_url = *c;
+    }
+    s.brevo_api_key = non_empty(env, "BREVO_API_KEY").value_or("");
+    s.mail_from = non_empty(env, "PODCLASS_MAIL_FROM").value_or("");
+    s.mail_from_name = non_empty(env, "PODCLASS_MAIL_FROM_NAME").value_or("PodClass");
     if (const auto c = non_empty(env, "PODCLASS_ADMIN_USER")) s.admin_user = *c;
     if (const auto c = non_empty(env, "PODCLASS_CLONE_URL")) s.clone_url = *c;
     if (const auto c = non_empty(env, "PODCLASS_SECRET_KEY")) s.secret_key = *c;

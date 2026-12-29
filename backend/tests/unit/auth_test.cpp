@@ -6,6 +6,8 @@
 #include "services/auth_service.hpp"
 #include "storage/sqlite_lesson_repository.hpp"
 #include "util/crypto.hpp"
+#include <nlohmann/json.hpp>
+#include "services/mailer.hpp"
 
 using namespace podclass;
 using namespace podclass::services;
@@ -269,3 +271,170 @@ TEST(AuthAccount, SignOutEverywhereEndsEverySessionAndTheyAreCounted) {
     EXPECT_TRUE(f.auth.logout_everywhere(a->token).has_value());
 }
 
+
+// ---------------------------------------------------------------- email, open sign-up, "forgot password"
+namespace {
+
+struct FakeMailer final : IMailer {
+    std::vector<MailMessage> sent;
+    Result<void> send(const MailMessage& m) override {
+        sent.push_back(m);
+        return {};
+    }
+    [[nodiscard]] bool delivers() const override { return true; }
+};
+
+AuthOptions open_options() {
+    AuthOptions o = fast();
+    o.open_registration = true;
+    o.async_mail = false;  // the test reads the message at once
+    o.public_url = "https://podclass.example";
+    return o;
+}
+
+struct MailFixture {
+    std::shared_ptr<storage::SqliteLessonRepository> db = std::move(storage::SqliteLessonRepository::open({})).value();
+    std::shared_ptr<FakeMailer> mailer = std::make_shared<FakeMailer>();
+    std::int64_t clock = 1'000'000;
+    AuthService auth;
+    explicit MailFixture(AuthOptions o = open_options()) : auth(db, [this] { return clock; }, std::move(o), mailer) {}
+
+    [[nodiscard]] std::string last_token() const {
+        const auto& text = mailer->sent.back().text;
+        const auto at = text.find("token=");
+        return text.substr(at + 6, 64);
+    }
+};
+
+TEST(AuthEmail, AnAccountHasAnEmailAndSignsInWithEitherTheEmailOrTheUsername) {
+    MailFixture f;
+    ASSERT_TRUE(f.auth.register_user("alice", "correct horse battery", "", "Alice@Example.COM").has_value());
+    EXPECT_TRUE(f.auth.login("alice", "correct horse battery").has_value());
+    EXPECT_TRUE(f.auth.login("alice@example.com", "correct horse battery").has_value());
+    EXPECT_TRUE(f.auth.login("  ALICE@EXAMPLE.COM ", "correct horse battery").has_value());
+    EXPECT_FALSE(f.auth.login("alice@example.com", "not the password").has_value());
+    const auto user = f.db->find_user("alice").value();
+    ASSERT_TRUE(user.has_value());
+    EXPECT_EQ(user->email, "alice@example.com");
+}
+
+TEST(AuthEmail, AnEmailCanBelongToOnlyOneAccountAndMustLookLikeOne) {
+    MailFixture f;
+    ASSERT_TRUE(f.auth.register_user("alice", "correct horse battery", "", "a@example.com").has_value());
+    const auto twin = f.auth.register_user("bob", "another long password", "", "A@example.com");
+    ASSERT_FALSE(twin.has_value());
+    EXPECT_EQ(twin.error().code, ErrorCode::Conflict);
+    for (const char* bad : {"nope", "a@b", "@example.com", "a b@example.com", "a@@example.com", "a@example."}) {
+        EXPECT_FALSE(f.auth.register_user("carol", "yet another password", "", bad).has_value()) << bad;
+    }
+    EXPECT_FALSE(f.auth.register_user("dave@home", "yet another password", "", "d@example.com").has_value());
+}
+
+TEST(AuthOpenSignup, AnyoneMayRegisterWhenOpenAndTheLimitStillApplies) {
+    AuthOptions o = open_options();
+    o.max_users = 2;
+    MailFixture f(o);
+    EXPECT_TRUE(f.auth.register_user("alice", "correct horse battery", "", "a@example.com").has_value());
+    EXPECT_TRUE(f.auth.register_user("bob", "another long password", "", "b@example.com").has_value());
+    const auto third = f.auth.register_user("carol", "yet another password", "", "c@example.com");
+    ASSERT_FALSE(third.has_value());
+    EXPECT_EQ(third.error().code, ErrorCode::Unauthorized);
+}
+
+TEST(AuthOpenSignup, AnInviteCodeIsStillRequiredIfOneIsSet) {
+    AuthOptions o = open_options();
+    o.invite_code = "secret";
+    MailFixture f(o);
+    EXPECT_FALSE(f.auth.register_user("alice", "correct horse battery", "", "a@example.com").has_value());
+    EXPECT_TRUE(f.auth.register_user("alice", "correct horse battery", "secret", "a@example.com").has_value());
+}
+
+TEST(AuthReset, ForgotPasswordMailsAOneTimeLinkThatSetsANewPassword) {
+    MailFixture f;
+    const auto phone = f.auth.register_user("alice", "first-password-123", "", "alice@example.com");
+    ASSERT_TRUE(phone.has_value());
+    ASSERT_TRUE(f.auth.request_password_reset("Alice@Example.com").has_value());
+    ASSERT_EQ(f.mailer->sent.size(), 1U);
+    EXPECT_EQ(f.mailer->sent[0].to, "alice@example.com");
+    EXPECT_NE(f.mailer->sent[0].text.find("https://podclass.example/#/reset?token="), std::string::npos);
+
+    const auto token = f.last_token();
+    EXPECT_FALSE(f.auth.reset_password(token, "short").has_value());           // too short: the link is not used up
+    EXPECT_FALSE(f.auth.reset_password(token, "alice").has_value());
+    ASSERT_TRUE(f.auth.reset_password(token, "brand-new-password-9").has_value());
+    EXPECT_FALSE(f.auth.login("alice", "first-password-123").has_value());
+    EXPECT_TRUE(f.auth.login("alice@example.com", "brand-new-password-9").has_value());
+    EXPECT_FALSE(f.auth.authenticate(phone->token).value().has_value());      // other devices are signed out
+    EXPECT_FALSE(f.auth.reset_password(token, "another-new-password-1").has_value());  // works once
+}
+
+TEST(AuthReset, AnUnknownAddressGetsTheSameAnswerAndNoEmail) {
+    MailFixture f;
+    ASSERT_TRUE(f.auth.register_user("alice", "first-password-123", "", "alice@example.com").has_value());
+    EXPECT_TRUE(f.auth.request_password_reset("nobody@example.com").has_value());
+    EXPECT_TRUE(f.auth.request_password_reset("not an email").has_value());
+    EXPECT_TRUE(f.mailer->sent.empty());
+}
+
+TEST(AuthReset, ALinkExpiresAndANewRequestReplacesTheOldOne) {
+    MailFixture f;
+    ASSERT_TRUE(f.auth.register_user("alice", "first-password-123", "", "alice@example.com").has_value());
+    ASSERT_TRUE(f.auth.request_password_reset("alice@example.com").has_value());
+    const auto first = f.last_token();
+    ASSERT_TRUE(f.auth.request_password_reset("alice@example.com").has_value());
+    const auto second = f.last_token();
+    ASSERT_NE(first, second);
+    EXPECT_FALSE(f.auth.reset_password(first, "brand-new-password-9").has_value());
+    f.clock += 61 * 60;  // an hour and a minute later
+    EXPECT_FALSE(f.auth.reset_password(second, "brand-new-password-9").has_value());
+    EXPECT_FALSE(f.auth.reset_password("not-a-token", "brand-new-password-9").has_value());
+}
+
+TEST(AuthReset, ThreeRequestsAnHourPerAddressThenItWaits) {
+    MailFixture f;
+    ASSERT_TRUE(f.auth.register_user("alice", "first-password-123", "", "alice@example.com").has_value());
+    for (int i = 0; i < 3; ++i) EXPECT_TRUE(f.auth.request_password_reset("alice@example.com").has_value());
+    const auto fourth = f.auth.request_password_reset("alice@example.com");
+    ASSERT_FALSE(fourth.has_value());
+    EXPECT_EQ(fourth.error().code, ErrorCode::RateLimited);
+    f.clock += 3601;
+    EXPECT_TRUE(f.auth.request_password_reset("alice@example.com").has_value());
+}
+
+TEST(AuthReset, ResettingClearsALockout) {
+    MailFixture f;
+    ASSERT_TRUE(f.auth.register_user("alice", "first-password-123", "", "alice@example.com").has_value());
+    for (int i = 0; i < 5; ++i) EXPECT_FALSE(f.auth.login("alice", "wrong password!").has_value());
+    ASSERT_TRUE(f.auth.request_password_reset("alice@example.com").has_value());
+    ASSERT_TRUE(f.auth.reset_password(f.last_token(), "brand-new-password-9").has_value());
+    EXPECT_TRUE(f.auth.login("alice", "brand-new-password-9").has_value());
+}
+
+TEST(Mailer, BrevoGetsTheRightRequestAndAFailureIsReportedWithoutTheBody) {
+    struct Http final : providers::IHttpClient {
+        providers::HttpRequest seen;
+        int status = 201;
+        Result<providers::HttpResponse> send(const providers::HttpRequest& r, std::stop_token) override {
+            seen = r;
+            return providers::HttpResponse{status, R"({"message":"secret details"})"};
+        }
+    };
+    auto http = std::make_shared<Http>();
+    BrevoMailer mailer(http, BrevoConfig{"key-123", "hello@example.com", "PodClass"});
+    ASSERT_TRUE(mailer.send({"to@example.com", "Hi", "Body"}).has_value());
+    EXPECT_EQ(http->seen.url, "https://api.brevo.com/v3/smtp/email");
+    bool has_key = false;
+    for (const auto& [k, v] : http->seen.headers) has_key = has_key || (k == "api-key" && v == "key-123");
+    EXPECT_TRUE(has_key);
+    const auto body = nlohmann::json::parse(http->seen.body);
+    EXPECT_EQ(body["sender"]["email"], "hello@example.com");
+    EXPECT_EQ(body["to"][0]["email"], "to@example.com");
+    EXPECT_EQ(body["subject"], "Hi");
+    http->status = 401;
+    const auto failed = mailer.send({"to@example.com", "Hi", "Body"});
+    ASSERT_FALSE(failed.has_value());
+    EXPECT_NE(failed.error().message.find("401"), std::string::npos);
+    EXPECT_EQ(failed.error().message.find("secret"), std::string::npos);
+}
+
+}  // namespace

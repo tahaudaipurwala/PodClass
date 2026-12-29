@@ -28,8 +28,9 @@ std::string set_cookie(const std::string& value, int max_age, bool secure) {
            (secure ? "; Secure" : "");
 }
 
-json user_json(const std::string& id, const std::string& username, std::int64_t created_at = 0) {
+json user_json(const std::string& id, const std::string& username, std::int64_t created_at = 0, const std::string& email = "") {
     json j = {{"id", id}, {"username", username}};
+    if (!email.empty()) j["email"] = email;
     if (created_at > 0) j["created_at"] = created_at;
     return j;
 }
@@ -45,7 +46,7 @@ void register_auth_routes(Router& router, std::shared_ptr<services::AuthService>
                          json user = nullptr;
                          const auto token = cookie_value(request.header("cookie"), kCookie);
                          if (const auto found = auth->authenticate(token); found && found->has_value()) {
-                             user = user_json((*found)->id, (*found)->username, (*found)->created_at);
+                             user = user_json((*found)->id, (*found)->username, (*found)->created_at, (*found)->email);
                          }
                          json out = {{"auth_required", options.required}, {"user", user}};
                          if (!user.is_null()) {
@@ -55,7 +56,9 @@ void register_auth_routes(Router& router, std::shared_ptr<services::AuthService>
                          r.headers.emplace_back("Cache-Control", "no-store");
                          return r;
                      }});
-    auto credentials = [](const ApiRequest& request, std::string& username, std::string& password, std::string& invite) {
+    // "username" is the name to sign in with: for sign-in it may also be the email address.
+    auto credentials = [](const ApiRequest& request, std::string& username, std::string& password, std::string& invite,
+                          std::string& email) {
         const json body = json::parse(request.body, nullptr, false);
         if (!body.is_object() || !body.contains("username") || !body["username"].is_string() || !body.contains("password") ||
             !body["password"].is_string()) {
@@ -64,6 +67,7 @@ void register_auth_routes(Router& router, std::shared_ptr<services::AuthService>
         username = body["username"].get<std::string>();
         password = body["password"].get<std::string>();
         invite = body.contains("invite_code") && body["invite_code"].is_string() ? body["invite_code"].get<std::string>() : "";
+        email = body.contains("email") && body["email"].is_string() ? body["email"].get<std::string>() : "";
         return true;
     };
     auto signed_in = [options](const services::SignedIn& s) {
@@ -73,22 +77,45 @@ void register_auth_routes(Router& router, std::shared_ptr<services::AuthService>
         return r;
     };
     router.add(Route{Method::Post, "/api/v1/auth/register", [auth, credentials, signed_in](const ApiRequest& request) {
-                         std::string u, p, i;
-                         if (!credentials(request, u, p, i)) {
-                             return error_response(400, "invalid_argument", "send {\"username\", \"password\"}", false, request.request_id);
+                         std::string u, p, i, e;
+                         if (!credentials(request, u, p, i, e)) {
+                             return error_response(400, "invalid_argument", "send {\"username\", \"email\", \"password\"}", false, request.request_id);
                          }
-                         auto s = auth->register_user(u, p, i);
+                         auto s = auth->register_user(u, p, i, e);
                          if (!s) return error_response(s.error(), request.request_id);
                          return signed_in(*s);
                      }});
     router.add(Route{Method::Post, "/api/v1/auth/login", [auth, credentials, signed_in](const ApiRequest& request) {
-                         std::string u, p, i;
-                         if (!credentials(request, u, p, i)) {
+                         std::string u, p, i, e;
+                         if (!credentials(request, u, p, i, e)) {
                              return error_response(400, "invalid_argument", "send {\"username\", \"password\"}", false, request.request_id);
                          }
                          auto s = auth->login(u, p);
                          if (!s) return error_response(s.error(), request.request_id);
                          return signed_in(*s);
+                     }});
+    router.add(Route{Method::Post, "/api/v1/auth/forgot", [auth](const ApiRequest& request) {
+                         const json body = json::parse(request.body, nullptr, false);
+                         if (!body.is_object() || !body.contains("email") || !body["email"].is_string()) {
+                             return error_response(400, "invalid_argument", "send {\"email\"}", false, request.request_id);
+                         }
+                         const auto done = auth->request_password_reset(body["email"].get<std::string>());
+                         if (!done) return error_response(done.error(), request.request_id);
+                         auto r = json_response(200, {{"ok", true}});  // the same whether or not the address has an account
+                         r.headers.emplace_back("Cache-Control", "no-store");
+                         return r;
+                     }});
+    router.add(Route{Method::Post, "/api/v1/auth/reset", [auth](const ApiRequest& request) {
+                         const json body = json::parse(request.body, nullptr, false);
+                         if (!body.is_object() || !body.contains("token") || !body["token"].is_string() || !body.contains("new_password") ||
+                             !body["new_password"].is_string()) {
+                             return error_response(400, "invalid_argument", "send {\"token\", \"new_password\"}", false, request.request_id);
+                         }
+                         const auto done = auth->reset_password(body["token"].get<std::string>(), body["new_password"].get<std::string>());
+                         if (!done) return error_response(done.error(), request.request_id);
+                         auto r = json_response(200, {{"ok", true}});
+                         r.headers.emplace_back("Cache-Control", "no-store");
+                         return r;
                      }});
     router.add(Route{Method::Post, "/api/v1/auth/password", [auth](const ApiRequest& request) {
                          const json body = json::parse(request.body, nullptr, false);

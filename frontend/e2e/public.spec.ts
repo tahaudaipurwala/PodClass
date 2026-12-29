@@ -11,7 +11,7 @@ test("a signed-out visitor sees the landing page, signs up, and lands in the app
   let signedIn = false;
   await page.route("**/api/v1/auth/me", (r) => r.fulfill({ json: signedIn ? { auth_required: true, user: USER } : ME_SIGNED_OUT }));
   await page.route("**/api/v1/auth/register", (r) => {
-    expect(r.request().postDataJSON()).toMatchObject({ username: "newbie", invite_code: "let-me-in" });
+    expect(r.request().postDataJSON()).toMatchObject({ username: "newbie", email: "newbie@example.com", invite_code: "let-me-in" });
     signedIn = true;
     return r.fulfill({ json: { auth_required: true, user: USER } });
   });
@@ -28,7 +28,9 @@ test("a signed-out visitor sees the landing page, signs up, and lands in the app
   await page.getByRole("link", { name: "Get started" }).click();
   await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   await page.getByLabel("Username").fill("newbie");
+  await page.getByLabel("Email").fill("newbie@example.com");
   await page.getByLabel("Password").fill("a-long-enough-password");
+  await page.getByText("I have an invite code").click();
   await page.getByLabel(/Invite code/).fill("let-me-in");
   await page.getByRole("button", { name: "Create account" }).click();
 
@@ -48,4 +50,43 @@ test("sign in is reachable directly and has a way back", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sign in to PodClass" })).toBeVisible();
   await page.getByRole("link", { name: /Back to the home page/ }).click();
   await expect(page.getByRole("heading", { name: "Built to be trusted" })).toBeVisible();
+});
+
+test("forgot password: ask for the link, then choose a new password from it, and survive a reload", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.route("**/api/v1/auth/me", (r) => r.fulfill({ json: ME_SIGNED_OUT }));
+  let forgotBody: unknown = null;
+  let resetBody: unknown = null;
+  await page.route("**/api/v1/auth/forgot", (r) => { forgotBody = r.request().postDataJSON(); return r.fulfill({ json: { ok: true } }); });
+  await page.route("**/api/v1/auth/reset", (r) => { resetBody = r.request().postDataJSON(); return r.fulfill({ json: { ok: true } }); });
+
+  await page.goto("/#/signin");
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
+  await page.getByLabel("Email").fill("newbie@example.com");
+  await page.getByRole("button", { name: "Send me the link" }).click();
+  await expect(page.getByRole("status")).toContainText("If an account uses newbie@example.com");
+  expect(forgotBody).toEqual({ email: "newbie@example.com" });
+
+  const token = "0123456789abcdef".repeat(4);
+  await page.goto(`/#/reset?token=${token}`);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+  await page.getByLabel("New password").fill("brand-new-password-9");
+  await page.getByLabel("Type it again").fill("brand-new-password-9");
+  await page.getByRole("button", { name: "Save the new password" }).click();
+  await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible();
+  expect(resetBody).toEqual({ token, new_password: "brand-new-password-9" });
+  await page.getByRole("link", { name: "Sign in" }).first().click();
+  await expect(page.getByRole("heading", { name: "Sign in to PodClass" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a reset link that was cut off says so instead of showing a blank page", async ({ page }) => {
+  await page.route("**/api/v1/auth/me", (r) => r.fulfill({ json: ME_SIGNED_OUT }));
+  await page.goto("/#/reset?token=abc");
+  await expect(page.getByRole("heading", { name: "This link is not complete" })).toBeVisible();
 });
