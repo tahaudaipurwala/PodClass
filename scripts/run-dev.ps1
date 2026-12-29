@@ -47,6 +47,13 @@ if (-not $NoBuild) {
 if (-not (Test-Path $exe)) { Write-Host "Missing $exe : build the backend first."; exit 1 }
 
 $sherpa = $env:SHERPA_ONNX_ROOT
+# A speech-enabled build needs sherpa-onnx's DLLs next to the server program. Copy them there, wherever the unpacked
+# folder keeps them, so the server also starts when it is launched by hand ("sherpa-onnx-c-api.dll was not found").
+if ($sherpa -and (Test-Path $sherpa)) {
+  $dll = Get-ChildItem $sherpa -Recurse -Filter "sherpa-onnx-c-api.dll" -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($dll) { Copy-Item (Join-Path $dll.DirectoryName "*.dll") (Join-Path $root "backend\build\dev") -Force }
+  else { Write-Host "The speech library (sherpa-onnx-c-api.dll) is not under $sherpa. Run .\scripts\setup-speech.ps1 to download it." }
+}
 $pathAdd = if ($sherpa) { "`$env:PATH += ';$sherpa\lib'; " } else { "" }
 Start-Process powershell -ArgumentList "-NoExit","-Command","cd '$root\backend'; $pathAdd .\build\dev\podclass_server.exe --port 8080"
 $up = $false
