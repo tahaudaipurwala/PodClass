@@ -10,13 +10,13 @@
   NODE_VERSION = "22"
 
 # The app talks to /api on its own address, so sign-in cookies stay same-origin.
-# Replace https://YOUR-BACKEND-HOST with the public address of your PodClass server, then remove the leading "#".
+# The public address of the PodClass server (a Tailscale Funnel on the owner's PC). If that address changes, change it here.
 # (Netlify cannot read an environment variable here, the address has to be written in.)
-# [[redirects]]
-#   from = "/api/*"
-#   to = "https://YOUR-BACKEND-HOST/api/:splat"
-#   status = 200
-#   force = true
+[[redirects]]
+  from = "/api/*"
+  to = "https://taha.tailaeab2f.ts.net/api/:splat"
+  status = 200
+  force = true
 
 [[headers]]
   for = "/*"
