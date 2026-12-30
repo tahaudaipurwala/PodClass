@@ -37,7 +37,7 @@ Reading is slow and text-to-speech is passive. PodClass acts like a tutor: it re
 
 It is built free-first. Every cloud AI service is optional, and an AI model on your own computer ([Ollama](https://ollama.com)) is the permanent backup, so the app keeps answering when a free quota runs out.
 
-> **Status, stated plainly.** PodClass is feature-complete and heavily tested by automated checks. It has **not** yet been run with real users, on a real phone, or against every live AI provider. The [Known limitations](#known-limitations) section lists exactly what is and is not proven.
+> **Status, stated plainly.** PodClass is feature-complete and heavily tested by automated checks. According to the author, about 50 to 70 friends have also used it in informal testing, each with their own AI API key, and it worked. There has been no formal user study. The [Known limitations](#known-limitations) section lists what is not covered by automated or recorded checks.
 
 ---
 
@@ -189,7 +189,7 @@ Groq  ->  Gemini  ->  OpenAI  ->  Claude  ->  Ollama (always on, on your compute
 - Change the order with `PODCLASS_LLM_ORDER`. Details: [docs/PROVIDERS.md](docs/PROVIDERS.md).
 - A small local model is slower and simpler, and cannot read images (only Gemini can).
 
-> **What is and is not proven.** The switching logic is covered by automated tests that use **simulated** providers (rate-limit and error replies). It has not yet been exercised against the real Groq, Gemini, OpenAI or Claude limits, and Ollama has not been put through a long failover run. So this is a design goal, not a measured guarantee of no downtime: if every service fails and Ollama is not installed, a lesson fails with a clear message.
+> **What is and is not proven.** The switching logic is covered by automated tests that use **simulated** providers (rate-limit and error replies). There is no recorded run of it under real Groq, Gemini, OpenAI or Claude limits. So this is a design goal, not a measured guarantee of no downtime: if every service fails and Ollama is not installed, a lesson fails with a clear message.
 
 ---
 
@@ -257,11 +257,11 @@ Evidence and logs: [docs/testing/](docs/testing/), the per-phase reviews `docs/P
 
 What is **not** proven or not built, so you can decide with open eyes.
 
-**Never run by the author**
+**Not covered by automated tests or recorded checks**
 - **Phone apps on a device.** The Android and iOS projects pass source checks, but no app has been run on a phone. The iOS app has never been opened in Xcode.
 - **Container and reverse proxy.** The Docker files and proxy configs in `deploy/` were never built.
 - **Real model quality.** Automated runs used fake models. Lesson quality, Hindi quality, photo accuracy and injection resistance with a live model were not measured, and the Ollama and Groq fallbacks were not exercised against real provider limits.
-- **People.** No one has listened to a full 20-minute session, judged the voices, checked Hindi with a native speaker, or tested on Safari or Firefox.
+- **People.** Informal testing by friends (see the status note) is not recorded. No formal listening test of a full 20-minute session, no native-speaker check of Hindi, and no recorded test on Safari or Firefox.
 - **Real email.** Sign-up, sign-in by email or username and "Forgot password" were built and tested in the sandbox and run on the author's Windows PC. Sending the reset email through a real Brevo account has not been tried; without one, the link is printed in the server window.
 
 **Not built**
