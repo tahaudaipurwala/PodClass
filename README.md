@@ -177,7 +177,7 @@ Why these choices: [docs/adr/](docs/adr/) and [TECHNOLOGY_COMPARISON.md](TECHNOL
 
 ## AI providers and automatic failover
 
-Free AI tiers run out of credit or return `401` and `429` errors. PodClass handles this for you.
+Free AI tiers run out of credit or return `401` and `429` errors. PodClass is **designed** so a learner is not left waiting on one service: it moves to the next one.
 
 ```text
 Groq  ->  Gemini  ->  OpenAI  ->  Claude  ->  Ollama (always on, on your computer)
@@ -188,6 +188,8 @@ Groq  ->  Gemini  ->  OpenAI  ->  Claude  ->  Ollama (always on, on your compute
 - One cloud key is enough for a better experience; none is needed to use the app.
 - Change the order with `PODCLASS_LLM_ORDER`. Details: [docs/PROVIDERS.md](docs/PROVIDERS.md).
 - A small local model is slower and simpler, and cannot read images (only Gemini can).
+
+> **What is and is not proven.** The switching logic is covered by automated tests that use **simulated** providers (rate-limit and error replies). It has not yet been exercised against the real Groq, Gemini, OpenAI or Claude limits, and Ollama has not been put through a long failover run. So this is a design goal, not a measured guarantee of no downtime: if every service fails and Ollama is not installed, a lesson fails with a clear message.
 
 ---
 
@@ -260,11 +262,11 @@ What is **not** proven or not built, so you can decide with open eyes.
 - **Container and reverse proxy.** The Docker files and proxy configs in `deploy/` were never built.
 - **Real model quality.** Automated runs used fake models. Lesson quality, Hindi quality, photo accuracy and injection resistance with a live model were not measured, and the Ollama and Groq fallbacks were not exercised against real provider limits.
 - **People.** No one has listened to a full 20-minute session, judged the voices, checked Hindi with a native speaker, or tested on Safari or Firefox.
-- **Windows rebuild of the newest backend routes** (account password change, sign out everywhere) was not done in the build sandbox; the service layer was tested against real SQLite.
+- **Real email.** Sign-up, sign-in by email or username and "Forgot password" were built and tested in the sandbox and run on the author's Windows PC. Sending the reset email through a real Brevo account has not been tried; without one, the link is printed in the server window.
 
 **Not built**
 - The native apps cannot sign in to a remote server yet (the session is a same-site cookie); use the installed web app for accounts.
-- No "forgot password" email and no "delete account".
+- No "delete account". Accounts made before the email feature have no email, so they cannot use "Forgot password".
 - Background audio with the screen off on iOS, offline lessons inside the phone apps, and sync between devices.
 
 **Coverage**
